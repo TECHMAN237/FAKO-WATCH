@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fako Watch – Events</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FBF6F1}
+a{color:#B23F0A}a:hover{color:#8A2F06}
+button{font-family:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/fako-runtime.js"></script>
+<script type="text/x-dc-template" id="tpl-Sidebar">
+
+<nav aria-label="Main" style="font-family: Inter, system-ui, sans-serif; width: 88px; min-height: 900px; box-sizing: border-box; background: #2A1D17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0">
+<a href="index.html" aria-label="Fako Watch home" style="display: flex; padding: 4px"><svg width="40" height="30" viewBox="0 0 40 30" aria-hidden="true"><path d="M2 28 L15 9 L21 17 L26 11 L38 28 Z" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path><path d="M11 15 L15 9 L19 15" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path></svg></a>
+<div style="height: 14px"></div>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+<a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
+</sc-for>
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
+<div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="Analyst – Civil Protection Buea">CP</div>
+</nav>
+</script>
+<script>__dcRegister('Sidebar', document.getElementById('tpl-Sidebar').textContent, (function () {
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'monitor';
+    const defs = [
+      ['monitor', 'Monitor', 'index.html', 'M2 12h4l3-8 4 16 3-8h6'],
+      ['inbox', 'Inbox', 'inbox.html', 'M4 4h16v12H4zM4 12h5l2 3h2l2-3h5'],
+      ['events', 'Events', 'events.html', 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v4l3 2'],
+      ['sensors', 'Sensors', 'sensors.html', 'M12 3 3 20h18zM10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
+      ['alerts', 'Alerts', 'alerts.html', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
+      ['settings', 'Settings', 'settings.html', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2']
+    ];
+    const items = defs.map(([id, label, href, d]) => {
+      const on = id === active;
+      return {
+        label, href, d,
+        stroke: on ? '#F7935B' : '#D9C9BE',
+        style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
+      };
+    });
+    return { items };
+  }
+}
+
+return Component; })());</script>
+<script type="text/x-dc-template" id="tpl-Root">
+
+<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="events" hint-size="88px,900px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Correlated by the fusion engine</div>
+<h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Events</h1>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600">Last 7 days · 4 events</span>
+<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600">Event rate 1.4× baseline</span>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="Event list" style="flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{events}}" as="e" hint-placeholder-count="4">
+<button onClick="{{e.pick}}" style="{{e.cardStyle}}">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="font-size: 12px; font-weight: 700; color: #6B5A50">{{e.id}}</span><span style="{{e.statusStyle}}">{{e.status}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="{{e.levelStyle}}">{{e.level}}</span><span style="font-size: 18px; font-weight: 800">{{e.conf}}%</span></div>
+<div style="font-size: 13px; font-weight: 600; text-align: left">{{e.when}} · {{e.zone}}</div>
+<div style="font-size: 12px; color: #5E524B; text-align: left">{{e.sourcesLine}}</div>
+</button>
+</sc-for>
+</section>
+
+<section aria-label="Event detail" style="flex: 3 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span style="font-size: 13px; font-weight: 700; color: #6B5A50">{{ev.id}}</span><span style="{{ev.statusStyle}}">{{ev.status}}</span></div>
+<h2 style="margin: 0; font-size: 24px; font-weight: 800; color: #B23F0A">{{ev.level}}</h2>
+<div style="font-size: 14px; color: #5E524B">{{ev.when}} · {{ev.zone}}</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: #FFF3EA">
+<svg width="72" height="72" viewBox="0 0 84 84" role="img" aria-label="Confidence"><circle cx="42" cy="42" r="34" fill="none" stroke="#F6DCCB" stroke-width="9"></circle><circle cx="42" cy="42" r="34" fill="none" stroke="#F26A1B" stroke-width="9" stroke-linecap="round" stroke-dasharray="{{ev.dash}}" transform="rotate(-90 42 42)"></circle></svg>
+<div><div style="font-size: 26px; font-weight: 800">{{ev.conf}}%</div><div style="font-size: 12px; color: #6B5A50; font-weight: 600">confidence</div></div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Origin time</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.origin}}</div></div>
+<div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Epicenter</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.epi}}</div></div>
+<div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Uncertainty</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.unc}}</div></div>
+<div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Sources</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.sourcesLine}}</div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 800">Station arrivals (triangulation input)</h3>
+<sc-if value="{{ev.hasStations}}" hint-placeholder-val="{{ true }}">
+<div style="overflow-x: auto"><table style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px">
+<thead><tr style="text-align: left; color: #6B5A50; font-size: 12px"><th style="padding: 8px 10px">Station</th><th style="padding: 8px 10px">Distance</th><th style="padding: 8px 10px">P arrival</th><th style="padding: 8px 10px">S arrival</th><th style="padding: 8px 10px">Amplitude</th><th style="padding: 8px 10px">Frequency</th></tr></thead>
+<tbody><sc-for list="{{ev.stations}}" as="s" hint-placeholder-count="4"><tr style="border-top: 1px solid #F1E7DE"><td style="padding: 9px 10px; font-weight: 700">{{s.id}}</td><td style="padding: 9px 10px">{{s.dist}}</td><td style="padding: 9px 10px; font-variant-numeric: tabular-nums">{{s.p}}</td><td style="padding: 9px 10px; font-variant-numeric: tabular-nums">{{s.s}}</td><td style="padding: 9px 10px">{{s.amp}}</td><td style="padding: 9px 10px">{{s.f}}</td></tr></sc-for></tbody>
+</table></div>
+</sc-if>
+<sc-if value="{{ev.noStations}}" hint-placeholder-val="{{ false }}"><div style="padding: 12px; border-radius: 12px; background: #FBE4E1; color: #8A1F14; font-size: 13px">No station picked up a P-wave for this event.</div></sc-if>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 800">Seismoscopes</h3>
+<sc-for list="{{ev.scopes}}" as="c" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: #F2F8F7; font-size: 13px"><span style="font-weight: 700">{{c.id}}</span><span>{{c.v}}</span></div></sc-for>
+</div>
+<div style="flex: 2 1 340px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 800">Eyewitness answers by neighbourhood</h3>
+<sc-for list="{{ev.zones}}" as="z" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px">
+<span style="width: 92px; flex: none; font-weight: 700">{{z.name}}</span>
+<div style="flex: 1; height: 10px; border-radius: 5px; background: #F4ECE5"><div style="{{z.bar}}"></div></div>
+<span style="width: 26px; text-align: right; font-weight: 700">{{z.n}}</span>
+<span style="{{z.levelStyle}}">{{z.level}}</span>
+</div>
+</sc-for>
+<a href="inbox.html" style="font-size: 12px; font-weight: 700">See every report in the Inbox</a>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid #F1E7DE; padding-top: 16px">
+<a href="index.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Open on live map</a>
+<a href="index.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; color: #2A1D17; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Ask the AI about this event</a>
+<a href="alerts.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; background: #2A1D17; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Prepare alert</a>
+<button style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700">Download JSON</button>
+</div>
+</section>
+</div>
+</main>
+</div>
+</script>
+<script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 'EV-1207-01' }; }
+  renderVals() {
+    const E = [
+      { id: 'EV-1207-01', level: 'Level 4 – Strong', lv: 4, conf: 85, status: 'Confirmed', when: '7 Dec 2026, 18:14', zone: 'East flank · Buea, Muea', origin: '18:14:01 (UTC+1)', epi: '4.18°N 9.22°E', unc: '±3 km', sourcesLine: '4 stations · 2 scopes · 23 reports',
+        stations: [{ id: 'FKO-ST02', dist: '4.6 km', p: '18:14:03.2', s: '18:14:05.0', amp: '8 420 counts', f: '4.2 Hz' }, { id: 'FKO-ST03', dist: '5.2 km', p: '18:14:03.9', s: '18:14:06.1', amp: '6 910 counts', f: '3.9 Hz' }, { id: 'FKO-ST01', dist: '8.9 km', p: '18:14:05.8', s: '18:14:09.0', amp: '5 230 counts', f: '4.0 Hz' }, { id: 'FKO-ST04', dist: '10.3 km', p: '18:14:06.4', s: '—', amp: '3 880 counts', f: '4.4 Hz' }],
+        scopes: [{ id: 'FKO-SC01', v: '1.8 mm · NE' }, { id: 'FKO-SC03', v: '1.1 mm · E' }, { id: 'FKO-SC02', v: 'Offline' }],
+        zones: [['Molyko', 7, 'Strong'], ['Muea', 5, 'Strong'], ['Buea Town', 4, 'Moderate'], ['Bokwango', 3, 'Strong'], ['Mutengene', 2, 'Light'], ['Limbe', 1, 'Severe'], ['Tiko', 1, 'Moderate']] },
+      { id: 'EV-1205-02', level: 'Level 3 – Noticeable', lv: 3, conf: 78, status: 'Confirmed', when: '5 Dec 2026, 14:02', zone: 'Summit area · Bokwango', origin: '14:02:09 (UTC+1)', epi: '4.20°N 9.16°E', unc: '±4 km', sourcesLine: '3 stations · 1 scope · 9 reports',
+        stations: [{ id: 'FKO-ST04', dist: '3.8 km', p: '14:02:11.6', s: '14:02:13.0', amp: '2 110 counts', f: '5.1 Hz' }, { id: 'FKO-ST01', dist: '6.1 km', p: '14:02:12.3', s: '14:02:14.4', amp: '1 640 counts', f: '4.8 Hz' }, { id: 'FKO-ST03', dist: '9.7 km', p: '14:02:13.5', s: '—', amp: '980 counts', f: '4.6 Hz' }],
+        scopes: [{ id: 'FKO-SC01', v: '0.4 mm · N' }],
+        zones: [['Bokwango', 4, 'Light'], ['Buea Town', 3, 'Light'], ['Molyko', 2, 'Moderate']] },
+      { id: 'EV-1203-01', level: 'Unconfirmed tremor', lv: 1, conf: 22, status: 'Rejected', when: '3 Dec 2026, 22:45', zone: 'Tiko', origin: '—', epi: 'Not located', unc: '—', sourcesLine: '0 stations · 0 scopes · 1 report',
+        stations: [], scopes: [{ id: 'All seismoscopes', v: 'No motion' }], zones: [['Tiko', 1, 'Moderate']] },
+      { id: 'EV-1201-01', level: 'Instrument noise', lv: 1, conf: 12, status: 'Rejected', when: '1 Dec 2026, 09:15', zone: 'FKO-ST05 only', origin: '09:15:40 (UTC+1)', epi: 'Not located', unc: '—', sourcesLine: '1 station · 0 scopes · 0 reports',
+        stations: [{ id: 'FKO-ST05', dist: '—', p: 'Trigger only', s: '—', amp: '640 counts', f: '18 Hz (wind)' }], scopes: [{ id: 'All seismoscopes', v: 'No motion' }], zones: [] }
+    ];
+    const chip = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; ';
+    const st = { Confirmed: 'background: #E7F4EA; color: #1E6B34', Rejected: 'background: #EEE9E4; color: #4F453F' };
+    const lvS = { 4: 'background: #C9480E; color: #FFFFFF', 3: 'background: #FFF1D6; color: #7A4A00', 1: 'background: #EEE9E4; color: #4F453F' };
+    const zl = { Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
+    const decorate = (e) => {
+      const max = Math.max(1, ...e.zones.map((z) => z[1]));
+      return { ...e, statusStyle: chip + st[e.status], levelStyle: chip + lvS[e.lv],
+        dash: (2.136 * e.conf).toFixed(1) + ' 213.6', hasStations: e.stations.length > 0, noStations: e.stations.length === 0,
+        zones: e.zones.map(([name, n, level]) => ({ name, n, level, levelStyle: 'width: 76px; text-align: center; ' + chip + zl[level], bar: 'height: 10px; border-radius: 5px; background: #F26A1B; width: ' + Math.round((n / max) * 100) + '%' })) };
+    };
+    const events = E.map((e) => {
+      const on = e.id === this.state.sel;
+      return { ...decorate(e), pick: () => this.setState({ sel: e.id }),
+        cardStyle: 'display: flex; flex-direction: column; gap: 8px; align-items: flex-start; width: 100%; text-align: left; padding: 14px 16px; border-radius: 16px; font-family: inherit; color: #2A1D17; cursor: pointer; background: #FFFFFF; border: ' + (on ? '2px solid #C9480E' : '1px solid #EFE4DA') + '; box-shadow: ' + (on ? '0 6px 18px rgba(201,72,14,0.14)' : 'none') };
+    });
+    return { events, ev: decorate(E.find((e) => e.id === this.state.sel) || E[0]) };
+  }
+}
+
+return Component; })());</script>
+<script>__dcMount('Root');</script>
+</body>
+</html>

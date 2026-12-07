@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fako Watch – Alerts and thresholds</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FBF6F1}
+a{color:#B23F0A}a:hover{color:#8A2F06}
+button{font-family:inherit;cursor:pointer}
+input[type=range]{accent-color:#C9480E;width:100%}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/fako-runtime.js"></script>
+<script type="text/x-dc-template" id="tpl-Sidebar">
+
+<nav aria-label="Main" style="font-family: Inter, system-ui, sans-serif; width: 88px; min-height: 900px; box-sizing: border-box; background: #2A1D17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0">
+<a href="index.html" aria-label="Fako Watch home" style="display: flex; padding: 4px"><svg width="40" height="30" viewBox="0 0 40 30" aria-hidden="true"><path d="M2 28 L15 9 L21 17 L26 11 L38 28 Z" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path><path d="M11 15 L15 9 L19 15" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path></svg></a>
+<div style="height: 14px"></div>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+<a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
+</sc-for>
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
+<div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="Analyst – Civil Protection Buea">CP</div>
+</nav>
+</script>
+<script>__dcRegister('Sidebar', document.getElementById('tpl-Sidebar').textContent, (function () {
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'monitor';
+    const defs = [
+      ['monitor', 'Monitor', 'index.html', 'M2 12h4l3-8 4 16 3-8h6'],
+      ['inbox', 'Inbox', 'inbox.html', 'M4 4h16v12H4zM4 12h5l2 3h2l2-3h5'],
+      ['events', 'Events', 'events.html', 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v4l3 2'],
+      ['sensors', 'Sensors', 'sensors.html', 'M12 3 3 20h18zM10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
+      ['alerts', 'Alerts', 'alerts.html', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
+      ['settings', 'Settings', 'settings.html', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2']
+    ];
+    const items = defs.map(([id, label, href, d]) => {
+      const on = id === active;
+      return {
+        label, href, d,
+        stroke: on ? '#F7935B' : '#D9C9BE',
+        style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
+      };
+    });
+    return { items };
+  }
+}
+
+return Component; })());</script>
+<script type="text/x-dc-template" id="tpl-Root">
+
+<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="alerts" hint-size="88px,900px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header>
+<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Automatic thresholds · public alerts</div>
+<h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Alerts</h1>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="Alert rules" style="flex: 1 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Alert rules</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Auto-alert when confidence ≥<strong>{{conf}}%</strong></span><input type="range" min="50" max="100" value="{{conf}}" onChange="{{onConf}}"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">…and level ≥<strong>Level {{lvl}}</strong></span><input type="range" min="1" max="5" value="{{lvl}}" onChange="{{onLvl}}"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Minimum independent sources<strong>{{src}} of 3</strong></span><input type="range" min="1" max="3" value="{{src}}" onChange="{{onSrc}}"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Duplicate report window<strong>{{dup}} s</strong></span><input type="range" min="30" max="300" step="30" value="{{dup}}" onChange="{{onDup}}"></label>
+<div style="padding: 12px 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; line-height: 1.5">Reports alone or a single instrument alone never trigger an alert. Volcanic signs (ash, gas, rockfall) always go to an analyst first.</div>
+<div style="padding: 12px 14px; border-radius: 14px; background: #FFF3EA; font-size: 13px; line-height: 1.5"><strong>Swarm watch:</strong> notify geophysicists when the event rate is above 3× the 7-day baseline. Now: 1.4×.</div>
+</section>
+
+<section aria-label="Public alert composer" style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Public alert · EV-1207-01</h2>
+<a href="events.html" style="font-size: 12px; font-weight: 700">Level 4 – Strong · 85% confidence</a>
+</div>
+<div role="tablist" aria-label="Language" style="display: inline-flex; align-self: flex-start; background: #F4ECE5; border-radius: 12px; padding: 3px">
+<sc-for list="{{langs}}" as="l" hint-placeholder-count="3"><button role="tab" onClick="{{l.pick}}" style="{{l.style}}">{{l.label}}</button></sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<label style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #6B5A50">Message
+<textarea rows="6" value="{{msg}}" onChange="{{onMsg}}" style="font-family: inherit; font-size: 14px; line-height: 1.5; color: #2A1D17; border: 1px solid #E3D6CB; border-radius: 12px; padding: 12px; resize: vertical"></textarea>
+<span style="font-weight: 600">{{chars}} characters · {{parts}} SMS part(s)</span>
+</label>
+<div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 700; color: #6B5A50">Phone preview</span>
+<div style="background: #2A1D17; border-radius: 22px; padding: 14px">
+<div style="background: #FFFFFF; border-radius: 14px; padding: 12px; display: flex; gap: 10px">
+<div style="width: 34px; height: 34px; flex: none; border-radius: 10px; background: #F26A1B; display: flex; align-items: center; justify-content: center"><svg width="18" height="14" viewBox="0 0 40 30" aria-hidden="true"><path d="M2 28 L15 9 L21 17 L26 11 L38 28 Z" fill="#FFFFFF"></path></svg></div>
+<div style="font-size: 12px; line-height: 1.45"><strong>Fako Watch</strong><br>{{msg}}</div>
+</div>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 700; color: #6B5A50">Target zones</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{zones}}" as="z" hint-placeholder-count="6"><button aria-pressed="{{z.on}}" onClick="{{z.toggle}}" style="{{z.style}}">{{z.name}}</button></sc-for></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #C9480E">App push</label>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #C9480E">SMS (works without data)</label>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #C9480E">Responders only</label>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #F1E7DE; padding-top: 16px">
+<div style="font-size: 14px"><strong>≈ {{recipients}}</strong> recipients</div>
+<sc-if value="{{notSent}}" hint-placeholder-val="{{ true }}"><button onClick="{{send}}" style="min-height: 48px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; padding: 0 22px; font-size: 15px; font-weight: 800">Send alert</button></sc-if>
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}"><span role="status" style="padding: 12px 16px; border-radius: 12px; background: #E7F4EA; color: #1E6B34; font-size: 14px; font-weight: 700">Sent at 18:22 · delivery report in History</span></sc-if>
+</div>
+</section>
+</div>
+
+<section aria-label="Alert history" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box">
+<h2 style="margin: 0 0 10px; font-size: 17px; font-weight: 800">History</h2>
+<div style="overflow-x: auto"><table style="width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px">
+<thead><tr style="text-align: left; color: #6B5A50; font-size: 12px"><th style="padding: 8px 10px">Sent</th><th style="padding: 8px 10px">Event</th><th style="padding: 8px 10px">Zones</th><th style="padding: 8px 10px">Channels</th><th style="padding: 8px 10px">Delivered</th><th style="padding: 8px 10px">By</th></tr></thead>
+<tbody>
+<tr style="border-top: 1px solid #F1E7DE"><td style="padding: 10px">5 Dec, 14:09</td><td style="padding: 10px; font-weight: 700">EV-1205-02 · Level 3</td><td style="padding: 10px">Buea, Bokwango</td><td style="padding: 10px">Push</td><td style="padding: 10px">3 912 / 4 050</td><td style="padding: 10px">Auto-rule</td></tr>
+<tr style="border-top: 1px solid #F1E7DE"><td style="padding: 10px">2 Dec, 10:00</td><td style="padding: 10px; font-weight: 700">Weekly report</td><td style="padding: 10px">All zones</td><td style="padding: 10px">Push · SMS</td><td style="padding: 10px">11 204 / 11 830</td><td style="padding: 10px">Civil Protection Buea</td></tr>
+</tbody></table></div>
+</section>
+</main>
+</div>
+</script>
+<script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { conf: 80, lvl: 3, src: 2, dup: 60, lang: 'EN', sent: false, zones: { Buea: true, Muea: true, Molyko: true, Bokwango: true, Limbe: false, Tiko: false, Mutengene: false } }; }
+  renderVals() {
+    const M = {
+      EN: 'Alert: Level 4 (strong) earthquake felt at 18:14 in Buea, Muea and Molyko. Stay calm, keep away from damaged buildings and follow Fako Watch for updates.',
+      FR: 'Alerte : séisme fort (niveau 4) ressenti à 18h14 à Buea, Muea et Molyko. Restez calmes, éloignez-vous des bâtiments endommagés et suivez Fako Watch.',
+      Pidgin: 'Alert: strong shaking (Level 4) don happen for 18:14 for Buea, Muea and Molyko. No panic, comot near any broken house, follow Fako Watch for news.'
+    };
+    const pop = { Buea: 4200, Muea: 900, Molyko: 2100, Bokwango: 700, Limbe: 2600, Tiko: 1500, Mutengene: 1100 };
+    const edits = this.state.edits || {};
+    const msg = edits[this.state.lang] ?? M[this.state.lang];
+    const seg = (on) => 'border: 0; border-radius: 9px; padding: 7px 14px; font-size: 12px; font-weight: 700; background: ' + (on ? '#FFFFFF' : 'transparent') + '; color: #2A1D17; box-shadow: ' + (on ? '0 1px 3px rgba(42,29,23,0.15)' : 'none');
+    const zones = Object.keys(pop).map((name) => {
+      const on = !!this.state.zones[name];
+      return { name, on, toggle: () => this.setState({ zones: { ...this.state.zones, [name]: !on } }),
+        style: 'min-height: 38px; border-radius: 999px; padding: 0 14px; font-size: 13px; font-weight: 700; border: 1px solid ' + (on ? '#C9480E' : '#E3D6CB') + '; background: ' + (on ? '#FFF3EA' : '#FFFFFF') + '; color: ' + (on ? '#9E3808' : '#2A1D17') };
+    });
+    const total = Object.keys(pop).filter((z) => this.state.zones[z]).reduce((a, z) => a + pop[z], 0);
+    const num = (k) => (e) => this.setState({ [k]: Number(e.target.value) });
+    return {
+      conf: this.state.conf, lvl: this.state.lvl, src: this.state.src, dup: this.state.dup,
+      onConf: num('conf'), onLvl: num('lvl'), onSrc: num('src'), onDup: num('dup'),
+      langs: ['EN', 'FR', 'Pidgin'].map((l) => ({ label: l, pick: () => this.setState({ lang: l }), style: seg(this.state.lang === l) })),
+      msg, chars: msg.length, onMsg: (e) => this.setState({ edits: { ...edits, [this.state.lang]: e.target.value } }), parts: Math.ceil(msg.length / 160),
+      zones, recipients: total.toLocaleString('en-US').replace(/,/g, ' '),
+      sent: this.state.sent, notSent: !this.state.sent, send: () => this.setState({ sent: true })
+    };
+  }
+}
+
+return Component; })());</script>
+<script>__dcMount('Root');</script>
+</body>
+</html>

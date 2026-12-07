@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fako Watch – Settings</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FBF6F1}
+a{color:#B23F0A}a:hover{color:#8A2F06}
+button{font-family:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/fako-runtime.js"></script>
+<script type="text/x-dc-template" id="tpl-Sidebar">
+
+<nav aria-label="Main" style="font-family: Inter, system-ui, sans-serif; width: 88px; min-height: 900px; box-sizing: border-box; background: #2A1D17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0">
+<a href="index.html" aria-label="Fako Watch home" style="display: flex; padding: 4px"><svg width="40" height="30" viewBox="0 0 40 30" aria-hidden="true"><path d="M2 28 L15 9 L21 17 L26 11 L38 28 Z" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path><path d="M11 15 L15 9 L19 15" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path></svg></a>
+<div style="height: 14px"></div>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+<a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
+</sc-for>
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
+<div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="Analyst – Civil Protection Buea">CP</div>
+</nav>
+</script>
+<script>__dcRegister('Sidebar', document.getElementById('tpl-Sidebar').textContent, (function () {
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'monitor';
+    const defs = [
+      ['monitor', 'Monitor', 'index.html', 'M2 12h4l3-8 4 16 3-8h6'],
+      ['inbox', 'Inbox', 'inbox.html', 'M4 4h16v12H4zM4 12h5l2 3h2l2-3h5'],
+      ['events', 'Events', 'events.html', 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v4l3 2'],
+      ['sensors', 'Sensors', 'sensors.html', 'M12 3 3 20h18zM10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
+      ['alerts', 'Alerts', 'alerts.html', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
+      ['settings', 'Settings', 'settings.html', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2']
+    ];
+    const items = defs.map(([id, label, href, d]) => {
+      const on = id === active;
+      return {
+        label, href, d,
+        stroke: on ? '#F7935B' : '#D9C9BE',
+        style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
+      };
+    });
+    return { items };
+  }
+}
+
+return Component; })());</script>
+<script type="text/x-dc-template" id="tpl-Root">
+
+<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="settings" hint-size="88px,900px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header>
+<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Integrations · resilience · team</div>
+<h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Settings</h1>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="Integrations" style="flex: 1 1 460px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Integrations</h2>
+<sc-for list="{{integrations}}" as="i" hint-placeholder-count="5">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #FBF6F1">
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-size: 14px; font-weight: 700">{{i.name}}</span><span style="font-size: 12px; color: #5E524B">{{i.detail}}</span></div>
+<span style="{{i.style}}">{{i.status}}</span>
+</div>
+</sc-for>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #6B5A50">Google Maps API key
+<input type="password" value="AIzaSyXXXXXXXXXXXXXXXXXXXX" style="min-height: 42px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 13px"></label>
+</section>
+
+<div style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section aria-label="Resilience" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Resilience and low bandwidth</h2>
+<sc-for list="{{toggles}}" as="t" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">{{t.name}}</span><span style="font-size: 12px; color: #5E524B">{{t.detail}}</span></div>
+<button role="switch" aria-checked="{{t.on}}" aria-label="{{t.name}}" onClick="{{t.flip}}" style="{{t.track}}"><span style="{{t.knob}}"></span></button>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Team" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 17px; font-weight: 800">Team</h2><button style="min-height: 38px; border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 10px; padding: 0 12px; font-size: 12px; font-weight: 700; color: #2A1D17">Invite</button></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #F1E7DE; font-size: 13px"><span><strong>Civil Protection Buea</strong> · analyst desk</span><span style="color: #5E524B">Admin</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #F1E7DE; font-size: 13px"><span><strong>Geophysics team</strong> · [UNIVERSITY / INSTITUTE]</span><span style="color: #5E524B">Analyst</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #F1E7DE; font-size: 13px"><span><strong>Responders · Limbe, Tiko</strong></span><span style="color: #5E524B">Responder view</span></div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</script>
+<script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: { auto: true, queue: true, smsFallback: true, textOnly: false, aiOffline: true } }; }
+  renderVals() {
+    const chip = 'padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; ';
+    const ok = chip + 'background: #E7F4EA; color: #1E6B34';
+    const sim = chip + 'background: #FFF1D6; color: #7A4A00';
+    const integrations = [
+      { name: 'Seismic station feed', detail: 'FDSN replay · network XB (2005–2007) via MQTT topic fako/station/#', status: 'Receiving', style: ok },
+      { name: 'Seismoscopes (ESP32)', detail: 'MQTT topic fako/seismoscope/# · 2 of 3 online', status: 'Receiving', style: ok },
+      { name: 'SMS gateway', detail: 'Android phone gateway · +237 6•• •• •• 12 · keyword FAKO', status: 'Connected', style: ok },
+      { name: 'USSD menu', detail: 'Short code [USSD CODE] · simulated for the demo', status: 'Simulated', style: sim },
+      { name: 'AI agent', detail: '[AI PROVIDER] · explains results, never computes them', status: 'Connected', style: ok },
+      { name: 'Google Maps + deck.gl', detail: 'Maps JavaScript API · heatmap drawn with deck.gl', status: 'Active', style: ok }
+    ];
+    const defs = [
+      ['auto', 'Auto low-bandwidth mode', 'Switch to the text map below 256 kbps'],
+      ['queue', 'Offline queue', 'Keep reports and readings on the device and sync when the network returns'],
+      ['smsFallback', 'SMS fallback for alerts', 'Send alerts by SMS when push is not delivered in 60 s'],
+      ['textOnly', 'Text-only dashboard', 'Hide the map and charts for responders on 2G'],
+      ['aiOffline', 'Template text when the AI is unreachable', 'The fusion engine keeps running; explanations use fixed templates']
+    ];
+    const toggles = defs.map(([k, name, detail]) => {
+      const on = !!this.state.t[k];
+      return { name, detail, on, flip: () => this.setState({ t: { ...this.state.t, [k]: !on } }),
+        track: 'flex: none; width: 50px; height: 30px; border-radius: 999px; border: 0; padding: 3px; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? '#C9480E' : '#CFC3B9'),
+        knob: 'width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.2)' };
+    });
+    return { integrations, toggles };
+  }
+}
+
+return Component; })());</script>
+<script>__dcMount('Root');</script>
+</body>
+</html>
