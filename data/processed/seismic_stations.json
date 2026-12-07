@@ -1,0 +1,100 @@
+{
+  "dataset": "Fako Watch seismic stations",
+  "provenance": "real_xb_2005_2007",
+  "network": "XB",
+  "citation": "Wiens, D., & Nyblade, A. (2005). Broadband Seismic Investigation of the Cameroon Volcanic Line [Dataset]. International Federation of Digital Seismograph Networks. https://doi.org/10.7914/SN/XB_2005",
+  "generatedAt": "2026-12-07T20:48:15Z",
+  "summit": {
+    "latitude": 4.2,
+    "longitude": 9.17
+  },
+  "stations": [
+    {
+      "stationId": "XB_CM09",
+      "network": "XB",
+      "station": "CM09",
+      "latitude": 4.234,
+      "longitude": 9.328,
+      "elevationM": 354.0,
+      "distanceKmFromSummit": 17.9,
+      "channels": [
+        "BHZ",
+        "LHZ"
+      ],
+      "sampleRatesHz": [
+        1.0,
+        40.0
+      ],
+      "sensor": "Streckeisen STS-2/Reftek 130 Datalogger",
+      "operatingFrom": "2005-01-13T15:02:00.000Z",
+      "operatingTo": "2007-02-28T23:59:59.000Z",
+      "deviceKind": "station",
+      "daysWithData": [
+        "2005-09-15",
+        "2006-02-15",
+        "2006-03-15",
+        "2006-04-15",
+        "2006-05-15",
+        "2006-06-15",
+        "2006-07-15",
+        "2006-08-15"
+      ]
+    },
+    {
+      "stationId": "XB_CM13",
+      "network": "XB",
+      "station": "CM13",
+      "latitude": 4.588,
+      "longitude": 9.462,
+      "elevationM": 167.0,
+      "distanceKmFromSummit": 53.9,
+      "channels": [
+        "BHZ",
+        "LHZ"
+      ],
+      "sampleRatesHz": [
+        1.0,
+        40.0
+      ],
+      "sensor": "Guralp CMG3ESP/Reftek 130 Datalogger; Guralp CMG3T/Reftek 130 Datalogger",
+      "operatingFrom": "2006-01-11T15:03:00.000Z",
+      "operatingTo": "2007-02-28T23:59:59.000Z",
+      "deviceKind": "station",
+      "daysWithData": [
+        "2006-02-15",
+        "2006-04-15",
+        "2006-05-15",
+        "2006-06-15",
+        "2006-07-15",
+        "2006-08-15",
+        "2006-10-15"
+      ]
+    },
+    {
+      "stationId": "XB_CM08",
+      "network": "XB",
+      "station": "CM08",
+      "latitude": 3.909,
+      "longitude": 9.863,
+      "elevationM": 46.0,
+      "distanceKmFromSummit": 83.4,
+      "channels": [
+        "BHZ",
+        "LHZ"
+      ],
+      "sampleRatesHz": [
+        1.0,
+        40.0
+      ],
+      "sensor": "Guralp CMG3ESP/Reftek 130 Datalogger",
+      "operatingFrom": "2006-01-13T17:26:00.000Z",
+      "operatingTo": "2007-02-28T23:59:59.000Z",
+      "deviceKind": "station",
+      "daysWithData": [
+        "2006-02-15",
+        "2006-04-15",
+        "2006-05-15"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,425 @@
+{
+  "dataset": "Fako Watch seismic station readings",
+  "contract": "Each item of readings[] is a SeismicReading, schemaVersion 1.0 (Fako_Watch_PRD.md section 14.2).",
+  "provenance": "real_xb_2005_2007",
+  "network": "XB",
+  "fallbackUsed": false,
+  "citation": "Wiens, D., & Nyblade, A. (2005). Broadband Seismic Investigation of the Cameroon Volcanic Line [Dataset]. International Federation of Digital Seismograph Networks. https://doi.org/10.7914/SN/XB_2005",
+  "doi": "10.7914/SN/XB_2005",
+  "generatedAt": "2026-12-07T20:48:15Z",
+  "generator": "scripts/detect_events.py",
+  "downloadedAt": "2026-12-07T19:47:54Z",
+  "detection": {
+    "bandpassHz": [
+      2.0,
+      10.0
+    ],
+    "trigger": "recstalta",
+    "staS": 0.5,
+    "ltaS": 10.0,
+    "thrOn": 3.0,
+    "thrOff": 1.0,
+    "minStations": 3,
+    "maxTriggerLengthS": 60.0,
+    "maxPickSpreadS": 20.0,
+    "pickLeadS": 5.0,
+    "pickLagS": 15.0,
+    "minSnr": 4.0,
+    "minBestSnr": 10.0,
+    "clearSnr": 6.0,
+    "moveoutMinVelocityKmS": 5.0,
+    "moveoutToleranceS": 1.0,
+    "edgeGuardS": 60.0,
+    "snrWindowS": 5.0,
+    "pPicker": "onset of the strongest STA/LTA peak near the trigger, refined with AIC (obspy aic_simple)"
+  },
+  "catalogCheck": {
+    "provider": "USGS ComCat",
+    "checked": true,
+    "matched": 0,
+    "toleranceS": 15.0,
+    "catalogEventsConsidered": 17
+  },
+  "notes": [
+    "All readings are real archived waveform data; none are synthetic. 'source': 'replay' marks archived data that will be replayed into the ingestion API.",
+    "amplitude.value is the peak absolute value, in raw counts, of the band-passed vertical trace in the amplitudeWindow after P.",
+    "pgvCmS is the peak ground velocity after removing the instrument response (0.5-1 Hz high-pass). It is omitted when the response is unavailable.",
+    "sArrival is null for every reading: only vertical components were downloaded, so S waves cannot be picked reliably.",
+    "Detected events can include regional and teleseismic earthquakes as well as local Mount Cameroon events. events[].catalogMatch names the USGS earthquake when the first P matches its predicted iasp91 arrival; null means no catalog match (often a small local event, which USGS does not list).",
+    "events[].snrByStation is the peak band-passed amplitude in the snrWindowS after P divided by the noise standard deviation in the 10 s before P.",
+    "events[].pickQuality: 'clear' picks (SNR >= clearSnr) sit on a visible arrival. 'weak' picks are at noise level: the station triggered, but its pArrival may not be the true P onset, so give weak picks little or no weight in triangulation. The three XB stations are 42-88 km apart, so small local events are often clear at only one or two of them."
+  ],
+  "amplitudeWindowS": 20.0,
+  "days": [
+    {
+      "date": "2005-09-15",
+      "stations": [
+        "XB_CM09"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-02-15",
+      "stations": [
+        "XB_CM08",
+        "XB_CM09",
+        "XB_CM13"
+      ],
+      "events": 3,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-03-15",
+      "stations": [
+        "XB_CM09"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-04-15",
+      "stations": [
+        "XB_CM08",
+        "XB_CM09",
+        "XB_CM13"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-05-15",
+      "stations": [
+        "XB_CM08",
+        "XB_CM09",
+        "XB_CM13"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-06-15",
+      "stations": [
+        "XB_CM09",
+        "XB_CM13"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-07-15",
+      "stations": [
+        "XB_CM09",
+        "XB_CM13"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-08-15",
+      "stations": [
+        "XB_CM09",
+        "XB_CM13"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    },
+    {
+      "date": "2006-10-15",
+      "stations": [
+        "XB_CM13"
+      ],
+      "events": 0,
+      "catalogMatches": 0
+    }
+  ],
+  "events": [
+    {
+      "eventRef": "xb_evt_20060215T003653",
+      "triggerTime": "2006-02-15T00:36:53.665Z",
+      "durationS": 5.6,
+      "coincidenceSum": 3.0,
+      "stations": [
+        "XB_CM09",
+        "XB_CM13",
+        "XB_CM08"
+      ],
+      "snrByStation": {
+        "XB_CM09": 15.2,
+        "XB_CM13": 4.0,
+        "XB_CM08": 5.6
+      },
+      "pickQuality": {
+        "XB_CM09": "clear",
+        "XB_CM13": "weak",
+        "XB_CM08": "weak"
+      },
+      "firstPArrival": "2006-02-15T00:36:53.515Z",
+      "pickSpreadS": 2.95,
+      "readingIds": [
+        "xb_evt_20060215T003653_CM09",
+        "xb_evt_20060215T003653_CM13",
+        "xb_evt_20060215T003653_CM08"
+      ],
+      "catalogMatch": null
+    },
+    {
+      "eventRef": "xb_evt_20060215T080232",
+      "triggerTime": "2006-02-15T08:02:32.190Z",
+      "durationS": 5.53,
+      "coincidenceSum": 3.0,
+      "stations": [
+        "XB_CM09",
+        "XB_CM13",
+        "XB_CM08"
+      ],
+      "snrByStation": {
+        "XB_CM09": 4.1,
+        "XB_CM13": 12.5,
+        "XB_CM08": 4.8
+      },
+      "pickQuality": {
+        "XB_CM09": "weak",
+        "XB_CM13": "clear",
+        "XB_CM08": "weak"
+      },
+      "firstPArrival": "2006-02-15T08:02:30.265Z",
+      "pickSpreadS": 6.05,
+      "readingIds": [
+        "xb_evt_20060215T080232_CM09",
+        "xb_evt_20060215T080232_CM13",
+        "xb_evt_20060215T080232_CM08"
+      ],
+      "catalogMatch": null
+    },
+    {
+      "eventRef": "xb_evt_20060215T084346",
+      "triggerTime": "2006-02-15T08:43:46.515Z",
+      "durationS": 12.97,
+      "coincidenceSum": 3.0,
+      "stations": [
+        "XB_CM08",
+        "XB_CM09",
+        "XB_CM13"
+      ],
+      "snrByStation": {
+        "XB_CM08": 5.3,
+        "XB_CM09": 21.5,
+        "XB_CM13": 4.2
+      },
+      "pickQuality": {
+        "XB_CM08": "weak",
+        "XB_CM09": "clear",
+        "XB_CM13": "weak"
+      },
+      "firstPArrival": "2006-02-15T08:43:42.165Z",
+      "pickSpreadS": 9.88,
+      "readingIds": [
+        "xb_evt_20060215T084346_CM08",
+        "xb_evt_20060215T084346_CM09",
+        "xb_evt_20060215T084346_CM13"
+      ],
+      "catalogMatch": null
+    }
+  ],
+  "readings": [
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T003653_CM09",
+      "regionId": "fako",
+      "stationId": "XB_CM09",
+      "location": {
+        "latitude": 4.234,
+        "longitude": 9.328,
+        "elevationM": 354.0
+      },
+      "recordedAt": "2006-02-15T00:36:53.515Z",
+      "pArrival": "2006-02-15T00:36:53.515Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 82.0,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 2.24,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 9.581e-06
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T003653_CM13",
+      "regionId": "fako",
+      "stationId": "XB_CM13",
+      "location": {
+        "latitude": 4.588,
+        "longitude": 9.462,
+        "elevationM": 167.0
+      },
+      "recordedAt": "2006-02-15T00:36:53.665Z",
+      "pArrival": "2006-02-15T00:36:53.665Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 185.6,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 4.47,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 1.865e-05
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T003653_CM08",
+      "regionId": "fako",
+      "stationId": "XB_CM08",
+      "location": {
+        "latitude": 3.909,
+        "longitude": 9.863,
+        "elevationM": 46.0
+      },
+      "recordedAt": "2006-02-15T00:36:56.465Z",
+      "pArrival": "2006-02-15T00:36:56.465Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 514.7,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 4.47,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 4.998e-05
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T080232_CM09",
+      "regionId": "fako",
+      "stationId": "XB_CM09",
+      "location": {
+        "latitude": 4.234,
+        "longitude": 9.328,
+        "elevationM": 354.0
+      },
+      "recordedAt": "2006-02-15T08:02:30.265Z",
+      "pArrival": "2006-02-15T08:02:30.265Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 65.5,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 4.22,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 1.171e-05
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T080232_CM13",
+      "regionId": "fako",
+      "stationId": "XB_CM13",
+      "location": {
+        "latitude": 4.588,
+        "longitude": 9.462,
+        "elevationM": 167.0
+      },
+      "recordedAt": "2006-02-15T08:02:32.990Z",
+      "pArrival": "2006-02-15T08:02:32.990Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 1783.2,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 6.46,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 0.0001469
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T080232_CM08",
+      "regionId": "fako",
+      "stationId": "XB_CM08",
+      "location": {
+        "latitude": 3.909,
+        "longitude": 9.863,
+        "elevationM": 46.0
+      },
+      "recordedAt": "2006-02-15T08:02:36.315Z",
+      "pArrival": "2006-02-15T08:02:36.315Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 1330.0,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 14.41,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 0.000175
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T084346_CM08",
+      "regionId": "fako",
+      "stationId": "XB_CM08",
+      "location": {
+        "latitude": 3.909,
+        "longitude": 9.863,
+        "elevationM": 46.0
+      },
+      "recordedAt": "2006-02-15T08:43:42.165Z",
+      "pArrival": "2006-02-15T08:43:42.165Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 5010.4,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 4.97,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 0.0004365
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T084346_CM09",
+      "regionId": "fako",
+      "stationId": "XB_CM09",
+      "location": {
+        "latitude": 4.234,
+        "longitude": 9.328,
+        "elevationM": 354.0
+      },
+      "recordedAt": "2006-02-15T08:43:46.990Z",
+      "pArrival": "2006-02-15T08:43:46.990Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 2225.3,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 1.74,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 0.0003304
+    },
+    {
+      "schemaVersion": "1.0",
+      "readingId": "xb_evt_20060215T084346_CM13",
+      "regionId": "fako",
+      "stationId": "XB_CM13",
+      "location": {
+        "latitude": 4.588,
+        "longitude": 9.462,
+        "elevationM": 167.0
+      },
+      "recordedAt": "2006-02-15T08:43:52.040Z",
+      "pArrival": "2006-02-15T08:43:52.040Z",
+      "sArrival": null,
+      "amplitude": {
+        "value": 2584.3,
+        "unit": "counts"
+      },
+      "dominantFrequencyHz": 13.42,
+      "mode": "parametric",
+      "source": "replay",
+      "pgvCmS": 0.0002835
+    }
+  ]
+}

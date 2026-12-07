@@ -4,6 +4,15 @@ node_modules/
 dist/
 web-build/
 
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Raw seismic downloads (miniSEED, StationXML): large, re-created by scripts/fetch_seismic_xb.py.
+# data/processed/ stays committed.
+data/raw/
+
 # Local-only files
 expo-go-qr.png
 *.log
@@ -22,3 +31,4 @@ Thumbs.db
 *.mobileprovision
 google-services.json
 GoogleService-Info.plist
+station_keys.json
