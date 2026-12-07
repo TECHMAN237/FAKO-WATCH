@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Fako Watch – Sign in</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+:root {
+  --ink: #2A1D17; --ink-2: #4A3329; --ink-3: #33241D; --cream: #FBF6F1; --card: #FFFFFF;
+  --line: #EFE4DA; --field: #E3D6CB; --muted: #6B5A50; --muted-2: #5E524B; --on-ink: #F5ECE6; --on-ink-muted: #D9C9BE;
+  --orange: #F26A1B; --orange-soft: #F7935B; --primary: #C9480E; --primary-hover: #B23F0A; --link: #B23F0A;
+  --ok-bg: #E7F4EA; --ok: #1E6B34; --err-bg: #FDECEA; --err: #A12A1B; --info-bg: #FFF1D6; --info: #7A4A00;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--cream); color: var(--ink); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+
+.shell { min-height: 100vh; display: flex; flex-wrap: wrap; }
+
+/* Brand panel */
+.brand { flex: 1 1 440px; position: relative; overflow: hidden; background: var(--ink); color: var(--on-ink); padding: 40px 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; }
+.brand-ridge { position: absolute; inset: auto 0 0 0; width: 100%; height: 62%; pointer-events: none; }
+.brand > :not(.brand-ridge) { position: relative; }
+.wordmark { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.tag { padding: 4px 10px; border-radius: 999px; background: var(--ink-2); color: var(--orange-soft); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.lead { margin: 0; max-width: 460px; font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+.lead em { font-style: normal; color: var(--orange); }
+.sub { margin: 14px 0 0; max-width: 440px; font-size: 15px; line-height: 1.55; color: var(--on-ink-muted); }
+.trace { display: block; width: 100%; max-width: 520px; height: 64px; }
+.foot { display: flex; flex-direction: column; gap: 12px; }
+.note { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--on-ink-muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC27A; flex: none; }
+
+/* Form panel */
+.panel { flex: 1 1 460px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
+.card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
+.eyebrow { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+h1 { margin: 4px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; }
+.hint { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted-2); }
+form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label, .label-row { font-size: 13px; font-weight: 700; color: var(--ink); }
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.input-wrap { position: relative; display: flex; }
+input[type=email], input[type=password], input[type=text] {
+  width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--field); border-radius: 12px;
+  background: var(--card); color: var(--ink); font: inherit; font-size: 16px; transition: border-color .15s, box-shadow .15s;
+}
+.input-wrap input { padding-right: 72px; }
+input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 106, 27, 0.25); }
+.toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.toggle:hover { background: var(--cream); color: var(--ink); }
+
+.btn { min-height: 48px; padding: 0 18px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.btn:disabled { opacity: 0.65; cursor: progress; }
+.btn-primary { border: 0; background: var(--primary); color: #FFFFFF; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-secondary { border: 1.5px solid var(--field); background: var(--card); color: var(--ink); }
+.btn-secondary:hover:not(:disabled) { border-color: var(--muted); }
+.linkish { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.linkish:hover { color: #8A2F06; text-decoration: underline; }
+:focus-visible { outline: 3px solid var(--orange-soft); outline-offset: 2px; }
+input:focus-visible { outline: none; }
+
+.divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.msg { padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.msg:empty { display: none; }
+.msg.error { background: var(--err-bg); color: var(--err); }
+.msg.success { background: var(--ok-bg); color: var(--ok); }
+.msg.info { background: var(--info-bg); color: var(--info); }
+
+.sent-icon { width: 56px; height: 56px; border-radius: 16px; background: #FFE9DC; display: flex; align-items: center; justify-content: center; }
+.loading { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.spinner { width: 18px; height: 18px; border: 2.5px solid var(--field); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.small { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0; }
+
+@media (max-width: 760px) {
+  .shell { align-content: flex-start; }
+  .brand { flex-basis: 100%; padding: 22px 20px; gap: 14px; }
+  .brand-ridge, .foot, .sub { display: none; }
+  .lead { font-size: 20px; }
+  .panel { padding: 28px 16px 40px; align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="brand" aria-label="Fako Watch">
+    <svg class="brand-ridge" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 300 L0 230 L120 150 L190 200 L330 40 L420 150 L470 110 L600 210 L600 300 Z" fill="#33241D"></path>
+      <path d="M0 300 L0 270 L140 210 L240 250 L360 170 L450 230 L600 190 L600 300 Z" fill="#3B2A22"></path>
+    </svg>
+    <div class="wordmark">
+      <svg width="40" height="30" viewBox="0 0 40 30" aria-hidden="true"><path d="M2 28 L15 9 L21 17 L26 11 L38 28 Z" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path><path d="M11 15 L15 9 L19 15" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path></svg>
+      Fako Watch <span class="tag">Admin</span>
+    </div>
+    <div>
+      <p class="lead">Live seismic and volcanic monitoring for <em>Mount Cameroon</em>.</p>
+      <p class="sub">Stations, seismoscopes and eyewitness reports in one place, for Civil Protection and the geophysics team.</p>
+    </div>
+    <div class="foot">
+      <svg class="trace" viewBox="0 0 520 64" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 32 H170 L178 27 L185 38 L192 22 L199 44 L207 14 L215 52 L223 8 L231 58 L239 20 L247 44 L255 28 L263 37 L271 30 L279 34 H520" fill="none" stroke="#F26A1B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+      </svg>
+      <span class="note"><span class="dot"></span>Rates current activity only. Never predicts eruptions.</span>
+    </div>
+  </aside>
+
+  <main class="panel">
+    <div class="card">
+      <div id="message" class="msg" role="status" aria-live="polite"></div>
+
+      <section id="view-loading" class="loading" aria-label="Loading"><span class="spinner" aria-hidden="true"></span>Checking your session…</section>
+
+      <section id="view-signin" hidden>
+        <div class="eyebrow">Analyst console</div>
+        <h1>Sign in</h1>
+        <p class="hint">Use the email address your team admin invited.</p>
+        <form id="signin-form" novalidate style="margin-top: 20px">
+          <div class="field">
+            <label for="signin-email">Email</label>
+            <input id="signin-email" type="email" name="email" autocomplete="email" inputmode="email" required>
+          </div>
+          <div class="field">
+            <div class="label-row"><label for="signin-password">Password</label><button type="button" class="linkish" id="to-forgot">Forgot password?</button></div>
+            <div class="input-wrap">
+              <input id="signin-password" type="password" name="password" autocomplete="current-password" required>
+              <button type="button" class="toggle" data-toggle="signin-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button id="signin-submit" type="submit" class="btn btn-primary">Sign in</button>
+          <div class="divider">or</div>
+          <button id="magic-link" type="button" class="btn btn-secondary">Email me a sign-in link</button>
+        </form>
+      </section>
+
+      <section id="view-forgot" hidden>
+        <div class="eyebrow">Password help</div>
+        <h1>Reset your password</h1>
+        <p class="hint">Enter your email. We will send a link to choose a new password.</p>
+        <form id="forgot-form" novalidate style="margin-top: 20px">
+          <div class="field">
+            <label for="forgot-email">Email</label>
+            <input id="forgot-email" type="email" name="email" autocomplete="email" inputmode="email" required>
+          </div>
+          <button id="forgot-submit" type="submit" class="btn btn-primary">Send reset link</button>
+          <button type="button" class="linkish back" style="align-self: flex-start">Back to sign in</button>
+        </form>
+      </section>
+
+      <section id="view-sent" hidden>
+        <div class="sent-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"></path><path d="M3 7l9 6 9-6"></path></svg></div>
+        <h1 style="margin-top: 16px">Check your inbox</h1>
+        <p class="hint" id="sent-text"></p>
+        <p class="small" style="margin-top: 12px">Nothing after a few minutes? Check your spam folder, then try again.</p>
+        <button type="button" class="btn btn-secondary back" style="margin-top: 20px; width: 100%">Back to sign in</button>
+      </section>
+
+      <section id="view-set-password" hidden>
+        <div class="eyebrow">Account</div>
+        <h1 id="set-password-title">Set a new password</h1>
+        <p class="hint">For <strong id="set-password-email"></strong>. Use at least 8 characters.</p>
+        <form id="password-form" novalidate style="margin-top: 20px">
+          <div class="field">
+            <label for="new-password">New password</label>
+            <div class="input-wrap">
+              <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+              <button type="button" class="toggle" data-toggle="new-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="confirm-password">Confirm password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <button id="password-submit" type="submit" class="btn btn-primary">Save and continue</button>
+        </form>
+      </section>
+
+      <noscript><div class="msg error">Fako Watch admin needs JavaScript to sign in.</div></noscript>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="assets/auth-config.js"></script>
+<script src="assets/auth.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var VIEWS = ['loading', 'signin', 'forgot', 'sent', 'set-password'];
+  var A = window.FakoAuth;
+  var params = new URLSearchParams(location.search);
+  var msg = $('message');
+
+  function show(view) {
+    VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== view; });
+    var first = $('view-' + view).querySelector('input');
+    if (first) first.focus();
+  }
+  function setMessage(kind, text) {
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+    msg.textContent = text || '';
+  }
+  function busy(btn, on, label) {
+    if (on) { btn.dataset.label = btn.textContent; btn.textContent = label; btn.disabled = true; }
+    else { if (btn.dataset.label) btn.textContent = btn.dataset.label; btn.disabled = false; }
+  }
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+  function friendly(error) {
+    var code = (error && error.code) || '';
+    var text = (error && error.message) || '';
+    var status = error && error.status;
+    if (code === 'invalid_credentials' || /invalid login credentials/i.test(text)) return 'Email or password is incorrect.';
+    if (code === 'email_not_confirmed' || /email not confirmed/i.test(text)) return 'This email is not confirmed yet. Open the invitation email first, or ask an admin to send it again.';
+    if (status === 429 || /rate limit/i.test(text) || code.indexOf('over_') === 0) return 'Too many attempts. Wait a minute, then try again.';
+    if (code === 'same_password') return 'Choose a password different from your current one.';
+    if (code === 'weak_password') return text || 'This password is too weak. Use a longer one.';
+    if ((error && error.name === 'AuthRetryableFetchError') || status === 0 || /failed to fetch|network/i.test(text)) return 'Cannot reach the sign-in service. Check your connection and try again.';
+    return text || 'Something went wrong. Try again.';
+  }
+  function isUnknownUser(error) {
+    var code = (error && error.code) || '';
+    return code === 'otp_disabled' || code === 'user_not_found' || /signups? not allowed/i.test((error && error.message) || '');
+  }
+  function fail(btn) { return function (err) { busy(btn, false); setMessage('error', friendly(err)); }; }
+  function showSent(text) { $('sent-text').textContent = text; setMessage(); show('sent'); }
+
+  if (!A) { $('view-loading').hidden = true; setMessage('error', 'The sign-in script did not load. Reload the page.'); return; }
+
+  var next = A.safeNext(params.get('next'));
+  var hp = A.hashParams();            // read before the Supabase client consumes the hash
+  var linkType = hp.get('type');
+  var linkError = hp.get('error_description');
+  var client;
+  try { client = A.client(); } catch (e) { $('view-loading').hidden = true; setMessage('error', e.message); return; }
+
+  if (params.get('signedout')) setMessage('info', 'You are signed out.');
+
+  client.auth.getSession().then(function (res) {
+    var session = res && res.data ? res.data.session : null;
+    // The client has read any email-link tokens or errors by now; keep them out of the address bar.
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (linkError) {
+      setMessage('error', /expired|invalid/i.test(linkError) ? 'This email link is invalid or has expired. Request a new one below.' : linkError);
+    }
+    if (linkType === 'invite' || linkType === 'recovery') {
+      if (session) {
+        $('set-password-title').textContent = linkType === 'invite' ? 'Welcome. Set your password' : 'Set a new password';
+        $('set-password-email').textContent = session.user.email || '';
+        show('set-password');
+        return;
+      }
+      setMessage('error', 'This email link is invalid or has expired. Request a new one below.');
+    } else if (session) {
+      location.replace(next);
+      return;
+    }
+    show('signin');
+  }, function () { show('signin'); });
+
+  $('signin-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('signin-email').value.trim();
+    var password = $('signin-password').value;
+    if (!validEmail(email)) { setMessage('error', 'Enter a valid email address.'); $('signin-email').focus(); return; }
+    if (!password) { setMessage('error', 'Enter your password.'); $('signin-password').focus(); return; }
+    var btn = $('signin-submit');
+    busy(btn, true, 'Signing in…'); setMessage();
+    client.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
+      if (r.error) { busy(btn, false); setMessage('error', friendly(r.error)); return; }
+      location.replace(next);
+    }, fail(btn));
+  });
+
+  $('magic-link').addEventListener('click', function () {
+    var email = $('signin-email').value.trim();
+    if (!validEmail(email)) { setMessage('error', 'Enter your email above, then ask for a sign-in link.'); $('signin-email').focus(); return; }
+    var btn = this;
+    busy(btn, true, 'Sending link…'); setMessage();
+    client.auth.signInWithOtp({
+      email: email,
+      options: { shouldCreateUser: false, emailRedirectTo: new URL(next, location.href).href }
+    }).then(function (r) {
+      busy(btn, false);
+      // Same answer for unknown addresses, so the form does not reveal who has an account.
+      if (r.error && !isUnknownUser(r.error)) { setMessage('error', friendly(r.error)); return; }
+      showSent('If ' + email + ' has access to Fako Watch, a sign-in link is on its way. Open it to sign in. The link works once.');
+    }, fail(btn));
+  });
+
+  $('to-forgot').addEventListener('click', function () {
+    $('forgot-email').value = $('signin-email').value.trim();
+    setMessage(); show('forgot');
+  });
+
+  $('forgot-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('forgot-email').value.trim();
+    if (!validEmail(email)) { setMessage('error', 'Enter a valid email address.'); $('forgot-email').focus(); return; }
+    var btn = $('forgot-submit');
+    busy(btn, true, 'Sending…'); setMessage();
+    client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }).then(function (r) {
+      busy(btn, false);
+      if (r.error && !isUnknownUser(r.error)) { setMessage('error', friendly(r.error)); return; }
+      showSent('If ' + email + ' has an account, a link to choose a new password is on its way.');
+    }, fail(btn));
+  });
+
+  $('password-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = $('new-password').value;
+    if (pw.length < 8) { setMessage('error', 'Use at least 8 characters.'); $('new-password').focus(); return; }
+    if (pw !== $('confirm-password').value) { setMessage('error', 'The two passwords do not match.'); $('confirm-password').focus(); return; }
+    var btn = $('password-submit');
+    busy(btn, true, 'Saving…'); setMessage();
+    client.auth.updateUser({ password: pw }).then(function (r) {
+      if (r.error) { busy(btn, false); setMessage('error', friendly(r.error)); return; }
+      location.replace(next);
+    }, fail(btn));
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.back'), function (b) {
+    b.addEventListener('click', function () { setMessage(); show('signin'); });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-toggle]'), function (b) {
+    b.addEventListener('click', function () {
+      var input = $(b.getAttribute('data-toggle'));
+      var reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      b.textContent = reveal ? 'Hide' : 'Show';
+      b.setAttribute('aria-pressed', String(reveal));
+      b.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+    });
+  });
+})();
+</script>
+</body>
+</html>

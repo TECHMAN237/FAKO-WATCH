@@ -15,6 +15,9 @@ input[type=range]{accent-color:#C9480E;width:100%}
 </head>
 <body>
 <div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="assets/auth-config.js"></script>
+<script src="assets/auth.js"></script>
 <script src="assets/fako-runtime.js"></script>
 <script type="text/x-dc-template" id="tpl-Sidebar">
 
@@ -26,7 +29,8 @@ input[type=range]{accent-color:#C9480E;width:100%}
 </sc-for>
 <div style="flex: 1"></div>
 <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
-<div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="Analyst – Civil Protection Buea">CP</div>
+<div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="{{userEmail}}">{{initials}}</div>
+<button type="button" onClick="{{signOut}}" title="Sign out of Fako Watch" style="width: 72px; padding: 8px 0 2px; border: 0; border-radius: 12px; background: transparent; color: #D9C9BE; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9C9BE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H9"></path></svg>Sign out</button>
 </nav>
 </script>
 <script>__dcRegister('Sidebar', document.getElementById('tpl-Sidebar').textContent, (function () {
@@ -49,7 +53,7 @@ class Component extends DCLogic {
         style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
       };
     });
-    return { items };
+    return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut() };
   }
 }
 
@@ -159,6 +163,6 @@ class Component extends DCLogic {
 }
 
 return Component; })());</script>
-<script>__dcMount('Root');</script>
+<script>FakoAuth.requireSession().then(function () { __dcMount('Root'); });</script>
 </body>
 </html>

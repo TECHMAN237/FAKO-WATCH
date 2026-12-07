@@ -28,6 +28,8 @@ Scan the QR code with Expo Go on a phone connected to the same Wi-Fi. Sign in wi
 
 The analyst and admin dashboard lives in [`admin-web/`](admin-web/). It is a static site (plain HTML, CSS and JavaScript) with no dependencies and no build step. It has six pages: live monitor, data inbox, events, sensors, alerts and settings. All data shown is sample data for now.
 
+Every page requires sign-in by email through Supabase Auth (`admin-web/login.html`). Accounts are created by an admin in Supabase, and public sign-up must be turned off there. The one-time Supabase setup is in [`admin-web/README.md`](admin-web/README.md#sign-in-supabase-auth).
+
 Run it locally:
 
 ```bash
