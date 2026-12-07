@@ -10,7 +10,7 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 
 | File | Page |
 |---|---|
-| `login.html` | Sign in with email and password or with an emailed link, reset a password, set a password from an invitation |
+| `login.html` | Sign in with email and password, reset a forgotten password, set a password from an invitation |
 | `index.html` | Live monitor: data inbox, map, AI analysis + "Ask the AI" chat, timeline |
 | `inbox.html` | Full data inbox (stations, seismoscopes, reports) with report detail |
 | `events.html` | Correlated events: station arrivals, seismoscopes, answers by neighbourhood |
@@ -43,7 +43,7 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 3. **Add team members.** Authentication → Users:
    - **Add user → Create new user:** set an email and password and tick **Auto Confirm User**. They can sign in right away, with no email needed.
    - **Invite user:** they get an email, land on the sign-in page and choose their password.
-4. **Email delivery.** Supabase's built-in email sender is for testing: it sends only a few emails per hour and only to members of your Supabase organization. Before real use, set up your own SMTP under Authentication → Emails → SMTP Settings. Emailed sign-in links, password resets and invitations depend on it.
+4. **Email delivery.** Supabase's built-in email sender is for testing: it sends only a few emails per hour and only to members of your Supabase organization. Before real use, set up your own SMTP under Authentication → Emails → SMTP Settings. Password resets and invitations depend on it. Sign-in itself is by password only and needs no email.
 
 ### What sign-in does and does not protect
 

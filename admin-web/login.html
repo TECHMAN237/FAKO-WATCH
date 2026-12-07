@@ -67,9 +67,6 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px
 :focus-visible { outline: 3px solid var(--orange-soft); outline-offset: 2px; }
 input:focus-visible { outline: none; }
 
-.divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; font-weight: 600; }
-.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-
 .msg { padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
 .msg:empty { display: none; }
 .msg.error { background: var(--err-bg); color: var(--err); }
@@ -138,8 +135,6 @@ input:focus-visible { outline: none; }
             </div>
           </div>
           <button id="signin-submit" type="submit" class="btn btn-primary">Sign in</button>
-          <div class="divider">or</div>
-          <button id="magic-link" type="button" class="btn btn-secondary">Email me a sign-in link</button>
         </form>
       </section>
 
@@ -279,22 +274,6 @@ input:focus-visible { outline: none; }
     client.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
       if (r.error) { busy(btn, false); setMessage('error', friendly(r.error)); return; }
       location.replace(next);
-    }, fail(btn));
-  });
-
-  $('magic-link').addEventListener('click', function () {
-    var email = $('signin-email').value.trim();
-    if (!validEmail(email)) { setMessage('error', 'Enter your email above, then ask for a sign-in link.'); $('signin-email').focus(); return; }
-    var btn = this;
-    busy(btn, true, 'Sending link…'); setMessage();
-    client.auth.signInWithOtp({
-      email: email,
-      options: { shouldCreateUser: false, emailRedirectTo: new URL(next, location.href).href }
-    }).then(function (r) {
-      busy(btn, false);
-      // Same answer for unknown addresses, so the form does not reveal who has an account.
-      if (r.error && !isUnknownUser(r.error)) { setMessage('error', friendly(r.error)); return; }
-      showSent('If ' + email + ' has access to Fako Watch, a sign-in link is on its way. Open it to sign in. The link works once.');
     }, fail(btn));
   });
 
