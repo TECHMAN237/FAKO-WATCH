@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Local-only files
+expo-go-qr.png
+*.log
+.DS_Store
+Thumbs.db
+
+# Secrets and machine-specific settings
+.env
+.env*.local
+.claude/settings.local.json
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist

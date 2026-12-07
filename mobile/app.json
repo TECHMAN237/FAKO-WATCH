@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "Fako Watch",
+    "slug": "fako-watch",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "fakowatch",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "org.fakowatch.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Fako Watch uses your location only to place your eyewitness report more precisely.",
+        "NSPhotoLibraryUsageDescription": "Fako Watch lets you attach photos and videos as evidence to your report.",
+        "NSCameraUsageDescription": "Fako Watch lets you take a photo as evidence for your report."
+      }
+    },
+    "android": {
+      "package": "org.fakowatch.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F15A0A",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      "expo-secure-store",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAF7F2"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Fako Watch uses your location only to place your eyewitness report more precisely."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fako Watch lets you attach photos and videos as evidence to your report.",
+          "cameraPermission": "Fako Watch lets you take a photo as evidence for your report."
+        }
+      ]
+    ]
+  }
+}
