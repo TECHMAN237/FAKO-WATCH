@@ -109,7 +109,8 @@ export function validateReport(r: ReportDraft, who: ReporterState, recent: Recen
     lat = zone.lat; lon = zone.lon; locationSource = 'zone';
     checks.push({ ok: true, text: `Zone ${zone.name} geocoded to ${zone.lat.toFixed(3)}, ${zone.lon.toFixed(3)} (approximate centre).` });
   } else {
-    checks.push({ ok: false, text: 'No zone and no GPS: place unknown.' });
+    flags.push('no_location'); rejected = true;
+    checks.push({ ok: false, text: 'No zone and no GPS: place unknown, logged only.' });
   }
 
   // Region

@@ -128,7 +128,7 @@ interface Draft {
   residualByPick: Map<string, number>; droppedPicks: Set<string>; crowdZoneId: string | null; matchId: string | null;
 }
 
-const BAD_FLAGS = new Set(['out_of_region', 'rate_limited', 'late', 'unverified']);
+const BAD_FLAGS = new Set(['out_of_region', 'rate_limited', 'late', 'unverified', 'no_location']);
 
 export function mergeSettings(partial?: Partial<FusionSettings>): FusionSettings {
   return { ...DEFAULT_SETTINGS, ...(partial ?? {}), grid: { ...DEFAULT_SETTINGS.grid, ...((partial?.grid as Partial<GridBox>) ?? {}) } };

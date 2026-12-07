@@ -6,6 +6,24 @@
   // working directory name when running `supabase init`.
   "project_id": "MVP",
 
+  // Every Fako Watch function checks its own caller (device key, webhook secret, internal secret from Vault,
+  // or a staff session verified with auth.getUser + app_metadata.role), so the gateway JWT check is off.
+  "functions": {
+    "ingest-station": { "verify_jwt": false },
+    "ingest-seismoscope": { "verify_jwt": false },
+    "sensor-heartbeat": { "verify_jwt": false },
+    "submit-report": { "verify_jwt": false },
+    "sms-webhook": { "verify_jwt": false },
+    "ussd-webhook": { "verify_jwt": false },
+    "extract-report-tags": { "verify_jwt": false },
+    "fusion-run": { "verify_jwt": false },
+    "evaluate-alerts": { "verify_jwt": false },
+    "send-alert": { "verify_jwt": false },
+    "explain-event": { "verify_jwt": false },
+    "ask-ai": { "verify_jwt": false },
+    "get-config": { "verify_jwt": false }
+  },
+
   "api": {
     "enabled": true,
     // Port to use for the API URL.
