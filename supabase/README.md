@@ -1,16 +1,17 @@
 # Fako Watch backend (Supabase)
 
-Postgres (schema, RLS, RPCs, triggers, pg_cron, pg_net), 13 Edge Functions (Deno/TypeScript) and a
-deterministic fusion engine in pure TypeScript. Project: `zxcqrrzeygbhdfaqflrj`.
+Postgres (schema, RLS, RPCs, triggers, pg_cron, pg_net), Edge Functions (Deno/TypeScript), a
+deterministic fusion engine in pure TypeScript and an AI analyst that explains its results. Project: `zxcqrrzeygbhdfaqflrj`.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `migrations/` | Schema, reference data, RLS + database API, triggers + cron, phone identity, grants |
-| `functions/_shared/` | Fusion engine (`fusion.ts`, `locate.ts`, `intensity.ts`), report validation (`reports.ts`), SMS parser, USSD menu, alert rules and templates, Gemini (`ai.ts`), SMS adapter, ingestion pipeline |
+| `functions/_shared/` | Fusion engine (`fusion.ts`, `locate.ts`, `intensity.ts`), report validation (`reports.ts`), SMS parser, USSD menu, alert rules and templates, SMS adapter, ingestion pipeline |
+| `functions/_shared/ai/` | AI analyst: system prompt, task instructions, zod + Gemini schemas, context builder, Gemini client, post-checks, template fallbacks |
 | `functions/<name>/index.ts` | One Edge Function each (list below) |
-| `functions/tests/core.test.ts` | Unit tests (Bun) |
+| `functions/tests/core.test.ts`, `ai.test.ts` | Unit tests (Bun) |
 | `../scripts/*.ts` | Device provisioning, simulators, end-to-end demo, RLS checks |
 
 ## Edge Functions
@@ -28,9 +29,11 @@ All are deployed with `verify_jwt = false` and check their caller themselves: a 
 | `fusion-run` | triggers, pg_cron, analysts | correlation of a time window; lock; then alerts and AI for changed events |
 | `evaluate-alerts` | fusion, analysts | applies the active alert rule |
 | `send-alert` | alerts trigger | SMS by zone and language + app inbox; delivery logged |
-| `explain-event` | fusion, analysts | Gemini `{summary, flags[]}`, 5 s timeout, template fallback; `diagnose` lists usable models |
-| `ask-ai` | analysts | answer from DB context, cites event codes, stored in `ai_messages` |
-| `extract-report-tags` | analysts | duration, sound, signs from free text (Gemini JSON schema, regex fallback) |
+| `explain-event` | fusion, analysts | EXPLAIN_EVENT: verdict, summary, evidence with refs, flags, actions, public summary → `events.ai_analysis`; `diagnose` lists usable models |
+| `ask-ai` | analysts | ASK_AI: answer from the event (or 24 h overview) context, sources, confidence note, follow-ups; stored in `ai_messages` |
+| `extract-report-tags` | report trigger, analysts | EXTRACT_REPORT_TAGS on report free text → `reports.ai_tags`; injection → `suspicious_content`; volcanic sign → urgent notification |
+| `draft-public-alert` | analysts | DRAFT_PUBLIC_ALERT: EN/FR title, body, SMS (≤ 160, ASCII) and tips for the alert composer; `[EXERCISE]` on simulations; a human still approves |
+| `weekly-summary` | pg_cron (Monday 07:01 UTC), analysts | WEEKLY_SUMMARY of confirmed real events into the weekly app message |
 | `get-config` | staff browsers | Maps browser key + non-secret runtime settings |
 
 ## Fusion engine (deterministic, never the LLM)
@@ -43,7 +46,7 @@ All numbers are settings (`regions.fusion`, `alert_rules`). Defaults follow PRD 
 - **Expected intensity:** `MMI(R) = MMI_ref − log2(R / R_ref) + site_correction`. The reference is the nearest station's instrumental MMI (Worden et al. 2012 from PGV/PGA), else the nearest seismoscope. R is the hypocentral distance including elevation. A report at least 2 MMI above the expected value → `implausible_intensity`, weight × 0.3, status `review`.
 - **Felt validation:** ≥ 5 different reporters in a zone after removing duplicates and implausible reports, and a weighted felt share ≥ 60%. Uses the weighted median MMI.
 - **Confidence:** `min(100, S + K + min(30, E) − P)`.
-  - S = 50 with ≥ 2 stations; K = 20 with ≥ 1 seismoscope; E = 15 for a trusted observer + 15 per felt-validated zone; P = 10 when half the reports are implausible.
+  - S = 40 with ≥ 2 stations; K = 30 with ≥ 1 seismoscope; E = 15 for a trusted observer + 15 per felt-validated zone (at most 30); P = 10 when half the reports are implausible.
   - No instrument → capped at 40.
   - A stale/offline station within 30 km → `provisional`, capped at 85.
   - Duplicates are never linked.
@@ -58,11 +61,24 @@ All numbers are settings (`regions.fusion`, `alert_rules`). Defaults follow PRD 
   - Level 4–5 ≥ 70% → analyst approval, plus a responder "pending" SMS.
   - Below 70% → Level 3 actions, plus an analyst page.
 
+## AI analyst (explains, never decides)
+
+The fusion engine sets level, confidence, location and status; the AI only explains them. Every call goes through `runTask()` in `_shared/ai/index.ts`:
+
+1. **Context:** `context-loader.ts` reads the database and `context-builder.ts` builds the JSON the model sees (event, score breakdown, stations, seismoscopes, report summary and up to 30 reports, sensors, swarm rate, similar events, alert rule). Report text is wrapped in `<<<UNTRUSTED_TEXT>>>…<<<END>>>`, phone numbers are masked and reports are cited as `R-XXXXXX`.
+2. **Prompt:** the system prompt (`system-prompt.ts`) plus the task instructions and few-shot examples (`tasks.ts`); the user turn is `<task name language audience />`, `<context>…</context>` and, for ASK_AI, `<question>`.
+3. **Gemini:** `gemini.ts`, model `GEMINI_MODEL` (default `gemini-flash-lite-latest`), temperature 0.2, JSON with a `responseSchema`, 5 s per attempt (10 s for EXPLAIN_EVENT, 8 s for drafts and questions), 1 retry.
+4. **Checks** (`validate.ts`): the zod schema, then the answer is rejected when it writes a number, level or ID that is not in the context, a phone number, or a prediction / "safe" claim. Some fields are corrected instead (verdict from status and confidence, `[EXERCISE]` prefix, list lengths).
+5. **Fallback:** a rejected or failed answer is replaced by a template built from the same context (`fallbacks.ts`). The stored output says which one was used (`source`: the model name or `template:<reason>`) and why (`rejected`).
+
+The free Gemini tier sometimes answers 429 or 503: the dashboard then shows the template, marked as such.
+
 ## Commands
 
 ```bash
-# Unit tests (fusion, location, confidence, dedup, trust, SMS parser, USSD, alert rules)
-bun test supabase/functions/tests
+# Unit tests (fusion, location, confidence, dedup, trust, SMS parser, USSD, alert rules, AI checks and fallbacks)
+(cd supabase/functions/tests && npm install)   # zod for the AI tests, once
+bun test supabase/functions/tests/core.test.ts supabase/functions/tests/ai.test.ts
 
 # Migrations
 # Normal network: CLI (access token in SUPABASE_ACCESS_TOKEN or `npx supabase login`)
@@ -96,7 +112,7 @@ python scripts/replay_seismic.py --endpoint https://zxcqrrzeygbhdfaqflrj.supabas
 | USSD | Simulated (same format as aggregators) | Register `ussd-webhook?key=…` as the callback of a USSD service code |
 | Push | Alerts go to the app inbox (`app_messages`) | The mobile backend adds device registration and Expo push |
 | Reporter identity | `REPORTER_VERIFICATION=mock` (app sends its phone) | Phone sign-in with SMS code (mobile backend), then `REPORTER_VERIFICATION=otp` |
-| AI | Gemini `gemini-flash-lite-latest` (`gemini-2.5-flash` is no longer available to new keys) | — (templates are used when Gemini fails) |
+| AI | Gemini `gemini-flash-lite-latest` (`gemini-2.5-flash` is no longer available to new keys) | — (templates are used when Gemini fails or an answer fails the checks) |
 | Maps | `GOOGLE_MAPS_BROWSER_KEY` secret, served by `get-config` | Restrict the key to the Vercel domain in Google Cloud |
 
 ## Data rules
