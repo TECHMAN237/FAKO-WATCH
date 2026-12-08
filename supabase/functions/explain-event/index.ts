@@ -1,10 +1,13 @@
 // POST /explain-event { eventId, force?, language? } — EXPLAIN_EVENT: verdict, headline, summary, key evidence,
-// flags, recommended actions, data-quality note, public summary. Gemini (strict JSON, 5 s, 1 retry), checked against
-// the engine's numbers; a template built from the engine values replaces any answer that differs.
-// { diagnose: true, probe?: [models] } lists the models this key can call (never returns the key).
+// flags, recommended actions, data-quality note, public summary. Gemini (strict JSON, 10 s per attempt, 1 retry on the
+// next model of the chain), checked against the engine's numbers; a template built from the engine values replaces any
+// answer that differs.
+// { diagnose: true, probe?: [models] } lists the models this key can call and, with probe, how each one answers right
+// now (status, ms). It never returns the key.
 import { serve, json, readJson, HttpError, env } from '../_shared/http.ts';
 import { db, requireInternalOrUser } from '../_shared/db.ts';
 import { explainIfNeeded } from '../_shared/pipeline.ts';
+import { modelChain, probeModels } from '../_shared/ai/gemini.ts';
 
 serve(async (req) => {
   await requireInternalOrUser(req, ['admin', 'analyst']);
@@ -14,7 +17,9 @@ serve(async (req) => {
     const body = res.ok ? await res.json() : null;
     const models = (body?.models ?? []).filter((m: { supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes('generateContent'))
       .map((m: { name: string }) => m.name.replace('models/', ''));
-    return json({ configuredModel: env('GEMINI_MODEL', 'gemini-flash-lite-latest'), keyStatus: res.status, models });
+    const probe = Array.isArray(b.probe) ? b.probe.filter((m) => typeof m === 'string' && /^[\w.-]{3,80}$/.test(m)) : [];
+    return json({ configuredModel: env('GEMINI_MODEL', 'gemini-flash-lite-latest'), chain: modelChain(), keyStatus: res.status, models,
+      probe: probe.length ? await probeModels(probe) : undefined });
   }
   if (!b.eventId) throw new HttpError(400, 'validation_failed', [{ field: 'eventId', message: 'required' }]);
   const language = b.language === 'fr' ? 'fr' : 'en';
