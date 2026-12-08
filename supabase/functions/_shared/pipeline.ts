@@ -119,11 +119,16 @@ export async function explainIfNeeded(eventId: string, force = false, language: 
   if (!ev || ev.status === 'noise') return 'skipped';
   const inputHash = hashString(JSON.stringify([ev.level, ev.confidence, ev.status, ev.classification, ev.stationCount, ev.seismoscopeCount,
     ev.linkedReportCount, ev.provisional, ev.visibleSigns, ev.confidenceBreakdown, ev.uncertaintyRadiusKm, language])).toString(36);
-  const { data: row } = await db().from('events').select('ai_input_hash').eq('id', eventId).maybeSingle();
+  const { data: row } = await db().from('events').select('ai_input_hash, run_id').eq('id', eventId).maybeSingle();
   if (!force && row?.ai_input_hash === inputHash) return 'unchanged';
   if (!opts.final) {
     const { data: last } = await db().from('ai_analyses').select('created_at').eq('event_id', eventId).order('seq', { ascending: false }).limit(1).maybeSingle();
     if (last) await sleep(ANALYSIS_MIN_GAP_MS - (Date.now() - Date.parse(last.created_at)));
+    // After a Stop, the only analysis of the run is the final one (simulation-stop); the database refuses others too.
+    if (row?.run_id) {
+      const { data: run } = await db().from('simulation_runs').select('status').eq('id', row.run_id).maybeSingle();
+      if (run && (run.status === 'stopping' || run.status === 'stopped')) return 'run_stopped';
+    }
   }
   const ctx = await loadEventContext(eventId);
   if (!ctx) return 'skipped';

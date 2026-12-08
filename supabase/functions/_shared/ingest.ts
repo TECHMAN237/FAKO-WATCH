@@ -20,6 +20,8 @@ export interface IngestInput {
   evidencePaths?: string[];
   /** Signed-in app user (mobile backend). Null for SMS, USSD and the demo/web form. */
   userId?: string | null;
+  /** Simulation run (simulation-start only): tagged at insert, so a stopped run's late report is dropped by the database. */
+  runId?: string | null;
 }
 
 export interface IngestResult {
@@ -116,7 +118,7 @@ export async function ingestReport(inp: IngestInput): Promise<IngestResult> {
     sound: soundList.includes('boom') ? 'boom' : soundList[0] ?? null, sounds: soundList, visible_signs: [...signs],
     evidence_paths: inp.evidencePaths ?? [], tags_source: tagsSource,
     status: v.status, flags: v.flags, base_weight: v.weight, weight: v.weight, validation_checks: v.checks, checks: v.checks,
-    provenance: inp.provenance, user_id: inp.userId ?? null,
+    provenance: inp.provenance, user_id: inp.userId ?? null, run_id: inp.runId ?? null,
   }).select(COLUMNS).single();
   if (error) {
     // A concurrent retry of the same queued report: return the stored one.

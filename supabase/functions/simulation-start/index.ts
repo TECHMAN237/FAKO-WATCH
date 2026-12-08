@@ -185,7 +185,7 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
         clientReportId: `${runId.replace(/-/g, '').slice(0, 12)}-${r.label}`.slice(0, 64), zoneId: r.zoneId, lat: null, lon: null,
         feltAtMs: r.feltAt, offsetMinutes: 60, sentAtMs: Date.now(), clientQueued: false, shaking: r.shaking, sounds: [], signs: [],
         freeText: null, rawText: r.channel === 'sms' ? `FAKO ${['none', 'light', 'moderate', 'strong', 'severe'].indexOf(r.shaking)} ${r.zoneId.toUpperCase()}` : null,
-        durationS: null, language: 'en',
+        durationS: null, language: 'en', runId,
       });
       await db().from('reports').update({ run_id: runId, provenance: 'simulated_report' }).eq('id', res.id);
       sentReports++;
@@ -197,7 +197,11 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
   tasks.sort((a, b) => a.at - b.at);
   for (const t of tasks) {
     await waitUntil(runId, t.at); // also the stop check before each pick, Wokwi check, fallback and report
-    try { await t.run(); } catch (e) { await step(runId, 'warning', `A step failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn'); }
+    try { await t.run(); } catch (e) {
+      // A stop during the step makes the database drop its row (halted-run guard): not a failure.
+      if (await isStopped(runId)) throw new Stopped();
+      await step(runId, 'warning', `A step failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
+    }
   }
 
   // ── Fusion, AI, alerts ──
