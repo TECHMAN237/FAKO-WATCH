@@ -9,6 +9,8 @@
 //   6. calls fusion-run and explain-event; alert evaluation runs as usual, and the database marks every alert on a
 //      simulated event as an exercise (test recipients only, see _shared/exercise.ts).
 // Every step is appended to simulation_runs.steps, which the dashboard follows with Realtime.
+// A run can be stopped from the dashboard (simulation-stop sets status 'stopped'): the background work re-reads the
+// status before every step (and every second while it waits) and ends there, without overwriting 'stopped'.
 // GET /simulation-start → presets, XB events and defaults for the dashboard panel.
 import { serve, json, readJson, HttpError, env } from '../_shared/http.ts';
 import { db, requireUser, rpc } from '../_shared/db.ts';
@@ -24,8 +26,28 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const STALE_RUN_MS = 3 * 60_000;
 const ACK_GRACE_MS = 5_000;       // Wokwi must have picked the command up 5 s after fire_at
 const READING_GRACE_MS = 20_000;  // …and sent its reading 20 s after fire_at
+const ACTIVE = ['starting', 'running', 'fusing'];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 const hhmmss = (ms: number) => new Date(ms + 3600_000).toISOString().slice(11, 19); // Africa/Douala
+
+/** Thrown when the run was stopped from the dashboard (simulation-stop): the background work ends quietly. */
+class Stopped extends Error { constructor() { super('stopped'); } }
+/** True when the run was stopped, or deleted by a reset. A failed read does not stop the run. */
+async function isStopped(runId: string): Promise<boolean> {
+  const { data, error } = await db().from('simulation_runs').select('status').eq('id', runId).maybeSingle();
+  if (error) return false;
+  return !data || data.status === 'stopped';
+}
+async function checkStop(runId: string) { if (await isStopped(runId)) throw new Stopped(); }
+/** Sleeps until `at`, checking every second whether the run was stopped. */
+async function waitUntil(runId: string, at: number) {
+  for (;;) {
+    await checkStop(runId);
+    const left = at - Date.now();
+    if (left <= 0) return;
+    await sleep(Math.min(left, 1000));
+  }
+}
 
 async function step(runId: string, key: string, label: string, detail: Record<string, unknown> = {}, state: 'ok' | 'wait' | 'warn' | 'fail' = 'ok') {
   await rpc('sim_step', { p_run: runId, p_key: key, p_label: label, p_detail: detail, p_state: state }).catch((e) => console.error('sim_step', e));
@@ -70,7 +92,7 @@ serve(async (req) => {
 
   // A run that died (function killed, deploy…) must not block the next one forever.
   await db().from('simulation_runs').update({ status: 'failed', error: 'Timed out (no progress for 3 minutes).', finished_at: new Date().toISOString() })
-    .in('status', ['starting', 'running', 'fusing']).lt('created_at', new Date(Date.now() - STALE_RUN_MS).toISOString());
+    .in('status', ACTIVE).lt('created_at', new Date(Date.now() - STALE_RUN_MS).toISOString());
 
   const id = crypto.randomUUID();
   const code = 'SIM-' + id.slice(0, 4).toUpperCase();
@@ -87,9 +109,11 @@ serve(async (req) => {
   await step(id, 'started', `${code} started by ${user.email ?? user.role}`, { scenario: params.scenario, origin: new Date(plan.originMs).toISOString() });
 
   const work = execute(id, code, plan, params, user.id).catch(async (e) => {
+    if (e instanceof Stopped || await isStopped(id)) { console.log('simulation', code, 'stopped from the dashboard'); return; }
     console.error('simulation', id, e);
     await step(id, 'failed', `Run failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'fail');
-    await db().from('simulation_runs').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), finished_at: new Date().toISOString() }).eq('id', id);
+    await db().from('simulation_runs').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), finished_at: new Date().toISOString() })
+      .eq('id', id).in('status', ACTIVE);
   });
   if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work); else await work;
 
@@ -100,7 +124,8 @@ serve(async (req) => {
 });
 
 async function execute(runId: string, code: string, plan: SimPlan, p: SimParams, userId: string) {
-  await db().from('simulation_runs').update({ status: 'running' }).eq('id', runId);
+  await db().from('simulation_runs').update({ status: 'running' }).eq('id', runId).eq('status', 'starting');
+  await checkStop(runId);
   const ep = plan.epicenter;
   if (plan.scenario === 'replay_xb') {
     await step(runId, 'scenario', `Replay of real XB event ${plan.xb!.eventRef} from ${plan.xb!.source} (original origin ${plan.xb!.originalOrigin.slice(0, 19)}Z), re-timed to ${hhmmss(plan.originMs)}`,
@@ -181,24 +206,27 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
 
   tasks.sort((a, b) => a.at - b.at);
   for (const t of tasks) {
-    await sleep(t.at - Date.now());
+    await waitUntil(runId, t.at); // also the stop check before each pick, Wokwi check, fallback and report
     try { await t.run(); } catch (e) { await step(runId, 'warning', `A step failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn'); }
   }
 
   // ── Fusion, AI, alerts ──
   // Fusion already ran after every insert (and explained changed events with the AI); this final pass makes sure the
   // last reports are counted. Phase timings go to the function log.
+  await checkStop(runId);
   const tFusion = Date.now();
   console.log('simulation', code, 'tasks done', Math.round((tFusion - plan.originMs) / 1000) + p.leadS, 's after start');
-  await db().from('simulation_runs').update({ status: 'fusing' }).eq('id', runId);
+  await db().from('simulation_runs').update({ status: 'fusing' }).eq('id', runId).eq('status', 'running');
   const from = new Date(plan.originMs - 15 * 60_000).toISOString(), to = new Date(plan.originMs + 15 * 60_000).toISOString();
   let fusion: any = null;
   for (let i = 0; i < 12; i++) {
+    await checkStop(runId);
     fusion = await callFunction('fusion-run', { from, to, reason: `simulation:${code}` });
     if (!fusion?.skipped) break;
     await sleep(1500);
   }
   console.log('simulation', code, 'final fusion pass', Date.now() - tFusion, 'ms');
+  await checkStop(runId);
   const { data: evs } = await db().from('events').select('id, code, status, level, confidence, classification, station_count, seismoscope_count, linked_report_count, score_breakdown, radius_km, provisional')
     .eq('run_id', runId);
   const events = (evs ?? []).sort((a, b) => (b.station_count + b.seismoscope_count + b.linked_report_count) - (a.station_count + a.seismoscope_count + a.linked_report_count));
@@ -222,12 +250,13 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     // The AI summary (fresh for the final state; usually already written by a fusion pass) and the alert delivery
     // are independent: wait for both at once.
     const tEnd = Date.now();
+    // Never rejects; writes nothing on a run stopped meanwhile.
     const aiDone = (async () => {
       try {
         const ai = await callFunction('explain-event', { eventId: main.id, force: false });
-        await step(runId, 'ai_summary', `AI summary ready (${ai?.source ?? 'n/a'})`, { summary: ai?.summary ?? null, source: ai?.source ?? null });
+        if (!(await isStopped(runId))) await step(runId, 'ai_summary', `AI summary ready (${ai?.source ?? 'n/a'})`, { summary: ai?.summary ?? null, source: ai?.source ?? null });
       } catch (e) {
-        await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
+        if (!(await isStopped(runId))) await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
       }
       console.log('simulation', code, 'explain-event', Date.now() - tEnd, 'ms');
     })();
@@ -236,6 +265,7 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     let alerts: any[] = [];
     let delivered = new Set<string>();
     for (let i = 0; i < 12; i++) {
+      await checkStop(runId);
       const [{ data, error: aErr }, { data: runRow }] = await Promise.all([
         db().from('alerts').select('id, kind, level, status, exercise, recipients, delivered').eq('event_id', main.id),
         db().from('simulation_runs').select('steps').eq('id', runId).single(),
@@ -248,6 +278,7 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     }
     console.log('simulation', code, 'alert wait', Date.now() - tEnd, 'ms', JSON.stringify(alerts.map((a) => [a.kind, a.status, delivered.has(a.id)])));
     await aiDone;
+    await checkStop(runId);
     if (!alerts.length) {
       const why = main.classification === 'instrumental_only' ? 'instrument-only event (nobody felt it): never an automatic alert'
         : main.level < 3 ? `Level ${main.level} is below the alert threshold` : 'the alert rule did not ask for one';
@@ -274,11 +305,13 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     db().from('reports').select('id', { count: 'exact', head: true }).eq('run_id', runId),
   ]);
   const { data: scopeRow } = await db().from('seismoscope_readings').select('provenance').eq('run_id', runId).limit(1).maybeSingle();
-  await db().from('simulation_runs').update({
+  // Only an active run becomes 'done': a stop that arrived during the last phase is kept.
+  const { data: finished } = await db().from('simulation_runs').update({
     status: 'done', finished_at: new Date().toISOString(),
     summary: { stationReadings: picks ?? 0, seismoscopeReadings: scopes ?? 0, seismoscopeSource: scopeRow?.provenance ?? null, reports: reports ?? 0,
       events: events.length, eventId: main?.id ?? null, eventCode: main?.code ?? null, status: main?.status ?? null, level: main?.level ?? null, confidence: main?.confidence ?? null },
-  }).eq('id', runId);
+  }).eq('id', runId).in('status', ACTIVE).select('id');
+  if (!finished?.length) throw new Stopped();
   console.log('simulation', code, 'summary written', Date.now() - tSummary, 'ms');
   await step(runId, 'done', `${code} finished in ${Math.round((Date.now() - plan.originMs + p.leadS * 1000) / 1000)} s`);
 }

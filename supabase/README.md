@@ -35,6 +35,7 @@ All are deployed with `verify_jwt = false` and check their caller themselves: a 
 | `draft-public-alert` | analysts | DRAFT_PUBLIC_ALERT: EN/FR title, body, SMS (≤ 160, ASCII) and tips for the alert composer; `[EXERCISE]` on simulations; a human still approves |
 | `weekly-summary` | pg_cron (Monday 07:01 UTC), analysts | WEEKLY_SUMMARY of confirmed real events into the weekly app message |
 | `get-config` | staff browsers | Maps browser key + non-secret runtime settings |
+| `simulation-start` / `simulation-stop` / `simulation-reset` | admin, analyst (reset: admin) | drill through the real backend (`SIMULATION_ENABLED=true`); stop ends the active run at its next step and cancels its Wokwi command and unsent [EXERCISE] alerts; reset deletes simulated rows only (see `admin-web/README.md`, `docs/DEMO.md`) |
 
 ## Fusion engine (deterministic, never the LLM)
 

@@ -1,5 +1,5 @@
 // Security checks for the live simulation (PRD-style PASS/FAIL list, exit 1 on failure):
-// only signed-in admin/analyst can start a run, only admin can reset, devices only reach their own commands,
+// only signed-in admin/analyst can start or stop a run, only admin can reset, devices only reach their own commands,
 // and anon has no access to simulation_runs / device_commands.
 // Usage: bun scripts/check_sim_security.ts   (FAKO_ADMIN_EMAIL / FAKO_ADMIN_PASSWORD; device keys file for the device checks)
 import { existsSync } from 'node:fs';
@@ -11,7 +11,7 @@ const req = async (url: string, init: RequestInit = {}) => { const r = await fet
 const json = { 'Content-Type': 'application/json' };
 
 // Edge Functions: no session / anon key / a device key instead of a staff session.
-for (const [name, body] of [['simulation-start', { scenario: 'synthetic' }], ['simulation-reset', { all: true }]] as const) {
+for (const [name, body] of [['simulation-start', { scenario: 'synthetic' }], ['simulation-stop', {}], ['simulation-reset', { all: true }]] as const) {
   const none = await req(`${FN}/${name}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
   check(`${name} without a session is refused`, none.status === 401, `HTTP ${none.status}`);
   const anon = await req(`${FN}/${name}`, { method: 'POST', headers: { ...json, apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${PUBLISHABLE_KEY}` }, body: JSON.stringify(body) });
