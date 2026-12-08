@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, CloudOff, Info } from 'lucide-react-native';
+import { AlertCircle, Check, CloudOff, Info } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
@@ -8,13 +8,25 @@ import { ReportProgress } from '@/components/report/ReportProgress';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { Screen } from '@/components/ui/Screen';
 import { SecondaryButton } from '@/components/ui/SecondaryButton';
+import { useNetwork } from '@/store/NetworkProvider';
+import { useReports } from '@/store/ReportsProvider';
 import { colors, radius, spacing, typography } from '@/theme';
 
-/** Step 3 — Report Submitted (or saved offline). */
+/** Step 3 — Report Submitted (or saved offline, or refused by the server). */
 export default function ReportSubmittedScreen() {
   const router = useRouter();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const { lastSubmitted } = useReports();
+  const { isOnline } = useNetwork();
   const queued = mode === 'queued';
+  const failed = mode === 'failed';
+
+  const title = failed ? 'Report Not Accepted' : queued ? 'Report Saved' : 'Report Submitted';
+  const message = failed
+    ? `The server did not accept this report: ${(lastSubmitted?.syncError?.message ?? 'unknown reason').replace(/\.$/, '')}. It stays in My Reports.`
+    : queued
+      ? `${isOnline === false ? 'You are offline. ' : 'We could not reach the server. '}Your report is saved on your phone with the time you felt the event, and it will be sent automatically.`
+      : 'Our analysts have received your report and will take it into consideration.';
 
   const done = () => {
     router.dismissAll();
@@ -33,18 +45,22 @@ export default function ReportSubmittedScreen() {
         <ReportProgress step={3} />
         <View style={styles.center}>
           <Animated.View entering={ZoomIn.duration(500)} style={styles.badge}>
-            {queued ? <CloudOff size={40} color={colors.primary} strokeWidth={2.5} /> : <Check size={44} color={colors.primary} strokeWidth={3} />}
+            {failed ? (
+              <AlertCircle size={42} color={colors.danger} strokeWidth={2.5} />
+            ) : queued ? (
+              <CloudOff size={40} color={colors.primary} strokeWidth={2.5} />
+            ) : (
+              <Check size={44} color={colors.primary} strokeWidth={3} />
+            )}
           </Animated.View>
           <Animated.Text entering={FadeInDown.delay(150).duration(400)} style={styles.title}>
-            {queued ? 'Report Saved' : 'Report Submitted'}
+            {title}
           </Animated.Text>
           <Animated.Text entering={FadeInDown.delay(220).duration(400)} style={styles.thanks}>
             Thank you!
           </Animated.Text>
           <Animated.Text entering={FadeInDown.delay(280).duration(400)} style={styles.message}>
-            {queued
-              ? 'You are offline. Your report is saved on your phone with the time you felt the event, and it will be sent automatically when you reconnect.'
-              : 'Our analysts have received your report and will take it into consideration.'}
+            {message}
           </Animated.Text>
 
           <Animated.View entering={FadeInDown.delay(360).duration(400)} style={styles.note}>

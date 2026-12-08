@@ -49,7 +49,7 @@ export default function SettingsScreen() {
             <Text style={styles.rowLabel}>Language</Text>
             <View style={styles.inlineChips}>
               <Chip label="English" size="sm" selected={user.language === 'en'} onPress={() => void updateProfile({ language: 'en' })} style={styles.chip} />
-              <Chip label="Pidgin" size="sm" selected={user.language === 'pidgin'} onPress={() => void updateProfile({ language: 'pidgin' })} />
+              <Chip label="Français" size="sm" selected={user.language === 'fr'} onPress={() => void updateProfile({ language: 'fr' })} />
             </View>
           </View>
           <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/(home)/profile/edit')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>

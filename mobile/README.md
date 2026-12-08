@@ -40,7 +40,8 @@ src/
   data/                     zones, report option labels, realistic mock data
   services/
     auth/                   AuthService interface · MockAuthService · provider switch (mock | firebase)
-    reports/                ReportService interface · MockReportService
+    reports/                ReportService interface · SupabaseReportService (default) · MockReportService
+    backend/                Supabase project URL + publishable key
     content/                ContentService (activity status, inbox, alerts, weekly reports)
     storage/                AsyncStorage + SecureStore wrappers, storage keys
   store/                    NetworkProvider · AuthProvider · ContentProvider · ReportsProvider (draft + offline queue)
@@ -61,6 +62,8 @@ assets/images/              photography (credits in CREDITS.md)
 ## Backend integration points
 
 - `src/services/auth/index.ts` — implement `FirebaseAuthService` (phone sign-in) and set `AUTH_PROVIDER = 'firebase'`.
-- `src/services/reports/` — replace `MockReportService` with Firestore / HTTP calls (multipart upload for media).
+- `src/services/reports/` — reports go to the Supabase `submit-report` Edge Function (demo mode: the signed-in
+  phone number is sent in the body). Media are uploaded afterwards to the signed URLs it returns. Set
+  `EXPO_PUBLIC_REPORT_BACKEND=mock` in `.env` to use `MockReportService` instead.
 - `src/services/content/ContentService.ts` — fetch activity status, inbox, alerts and weekly reports from the backend.
 - Push notifications (expo-notifications) and SMS inbox reading (Android dev build) are not part of this phase.

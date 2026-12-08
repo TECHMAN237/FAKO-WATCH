@@ -10,6 +10,8 @@
 body{margin:0;background:#FBF6F1}
 a{color:#B23F0A}a:hover{color:#8A2F06}
 button{font-family:inherit;cursor:pointer}
+button:disabled{opacity:.6;cursor:progress}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #F7935B;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -17,6 +19,7 @@ button{font-family:inherit;cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script src="assets/auth-config.js"></script>
 <script src="assets/auth.js"></script>
+<script src="assets/fako-api.js"></script>
 <script src="assets/fako-runtime.js"></script>
 <script type="text/x-dc-template" id="tpl-Sidebar">
 
@@ -70,67 +73,132 @@ return Component; })());</script>
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
 <section aria-label="Integrations" style="flex: 1 1 460px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Integrations</h2>
-<sc-for list="{{integrations}}" as="i" hint-placeholder-count="5">
+<sc-for list="{{integrations}}" as="i" hint-placeholder-count="6">
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #FBF6F1">
-<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-size: 14px; font-weight: 700">{{i.name}}</span><span style="font-size: 12px; color: #5E524B">{{i.detail}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 240px"><span style="font-size: 14px; font-weight: 700">{{i.name}}</span><span style="font-size: 12px; color: #5E524B">{{i.detail}}</span></div>
 <span style="{{i.style}}">{{i.status}}</span>
 </div>
 </sc-for>
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #6B5A50">Google Maps API key
-<input type="password" value="AIzaSyXXXXXXXXXXXXXXXXXXXX" style="min-height: 42px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 13px"></label>
+<div style="font-size: 12px; color: #6B5A50; line-height: 1.5">API keys (Gemini, Google Maps, SMS provider) are stored as Supabase Edge Function secrets, never in this page or the repository. The Maps key must also be restricted to this site in Google Cloud.</div>
 </section>
 
 <div style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
 <section aria-label="Resilience" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Resilience and low bandwidth</h2>
-<sc-for list="{{toggles}}" as="t" hint-placeholder-count="5">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0">
-<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">{{t.name}}</span><span style="font-size: 12px; color: #5E524B">{{t.detail}}</span></div>
-<button role="switch" aria-checked="{{t.on}}" aria-label="{{t.name}}" onClick="{{t.flip}}" style="{{t.track}}"><span style="{{t.knob}}"></span></button>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">Low-bandwidth mode (this browser)</span><span style="font-size: 12px; color: #5E524B">No map tiles and no live socket: the dashboard polls a summary under 5 KB every 60 s. {{autoNote}}</span></div>
+<button type="button" role="switch" aria-checked="{{lb}}" aria-label="Low-bandwidth mode" onClick="{{flipLb}}" style="{{lbTrack}}"><span style="width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.2)"></span></button>
 </div>
-</sc-for>
+<sc-for list="{{always}}" as="t"><div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid #F1E7DE"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">{{t.name}}</span><span style="font-size: 12px; color: #5E524B">{{t.detail}}</span></div><span style="padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: #E7F4EA; color: #1E6B34">Always on</span></div></sc-for>
 </section>
 
 <section aria-label="Team" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 17px; font-weight: 800">Team</h2><button style="min-height: 38px; border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 10px; padding: 0 12px; font-size: 12px; font-weight: 700; color: #2A1D17">Invite</button></div>
-<div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #F1E7DE; font-size: 13px"><span><strong>Civil Protection Buea</strong> · analyst desk</span><span style="color: #5E524B">Admin</span></div>
-<div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #F1E7DE; font-size: 13px"><span><strong>Geophysics team</strong> · [UNIVERSITY / INSTITUTE]</span><span style="color: #5E524B">Analyst</span></div>
-<div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #F1E7DE; font-size: 13px"><span><strong>Responders · Limbe, Tiko</strong></span><span style="color: #5E524B">Responder view</span></div>
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Team and roles</h2>
+<div style="font-size: 13px">Signed in as <strong>{{me}}</strong> · role <strong>{{myRole}}</strong></div>
+<div style="font-size: 12px; color: #5E524B; line-height: 1.5">Create accounts in Supabase → Authentication → Users (public sign-up should stay off), then set their role here. Admin: everything; analyst: dashboard and approvals; responder: events and alerts only.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<input type="email" aria-label="Account email" placeholder="name@example.org" value="{{roleEmail}}" onChange="{{onRoleEmail}}" style="flex: 1 1 200px; min-height: 42px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 14px">
+<select aria-label="Role" value="{{roleValue}}" onChange="{{onRoleValue}}" style="min-height: 42px; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 10px; font-family: inherit; font-size: 14px"><option value="analyst">Analyst</option><option value="responder">Responder</option><option value="admin">Admin</option><option value="observer">Observer</option></select>
+<button type="button" onClick="{{setRole}}" disabled="{{busy}}" style="min-height: 42px; border: 0; border-radius: 12px; padding: 0 14px; background: #2A1D17; color: #FFFFFF; font-size: 13px; font-weight: 700">Set role</button>
+</div>
 </section>
 </div>
 </div>
+
+<section aria-label="SMS subscribers" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 17px; font-weight: 800">SMS subscribers</h2><span style="font-size: 12px; color: #6B5A50">Numbers are encrypted in the database and only shown masked.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<input type="tel" aria-label="Phone number" placeholder="6XX XX XX XX or +237…" value="{{subPhone}}" onChange="{{onSubPhone}}" style="flex: 1 1 180px; min-height: 42px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 14px">
+<select aria-label="Zone" value="{{subZone}}" onChange="{{onSubZone}}" style="min-height: 42px; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 10px; font-family: inherit; font-size: 14px"><option value="all">All zones</option><sc-for list="{{zoneOptions}}" as="z"><option value="{{z.id}}">{{z.name}}</option></sc-for></select>
+<select aria-label="Language" value="{{subLang}}" onChange="{{onSubLang}}" style="min-height: 42px; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 10px; font-family: inherit; font-size: 14px"><option value="en">English</option><option value="fr">Français</option></select>
+<select aria-label="Role" value="{{subRole}}" onChange="{{onSubRole}}" style="min-height: 42px; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 10px; font-family: inherit; font-size: 14px"><option value="resident">Resident</option><option value="responder">Responder</option></select>
+<label style="display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 600"><input type="checkbox" checked="{{subTest}}" onChange="{{flipSubTest}}" style="width: 18px; height: 18px; accent-color: #C9480E">Test number</label>
+<button type="button" onClick="{{addSub}}" disabled="{{busy}}" style="min-height: 42px; border: 0; border-radius: 12px; padding: 0 14px; background: #C9480E; color: #FFFFFF; font-size: 13px; font-weight: 700">Add or update</button>
+</div>
+<sc-if value="{{noSubs}}"><div style="font-size: 13px; color: #5E524B">No subscriber yet.</div></sc-if>
+<sc-for list="{{subs}}" as="s"><div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 8px 0; border-top: 1px solid #F1E7DE; font-size: 13px"><span style="font-weight: 700; font-variant-numeric: tabular-nums">{{s.masked}}</span><span>{{s.role}}</span><span>{{s.zones}}</span><span>{{s.lang}}</span><span style="color: #6B5A50">{{s.flags}}</span></div></sc-for>
+</section>
+
+<section aria-label="Device keys" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Device ingest keys</h2>
+<div style="font-size: 12px; color: #5E524B; line-height: 1.5">Each station and seismoscope sends with its own key (<code>Authorization: Bearer &lt;key&gt;</code>). Keys are generated by <code>bun scripts/provision_devices.ts</code>; only their SHA-256 is stored.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{devices}}" as="d"><span style="{{d.style}}" title="{{d.title}}">{{d.code}}</span></sc-for></div>
+</section>
 </main>
 </div>
 </script>
 <script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+const A = window.FakoApi;
+const CHIP = 'padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; ';
+const OK = CHIP + 'background: #E7F4EA; color: #1E6B34', SIM = CHIP + 'background: #FFF1D6; color: #7A4A00', BAD = CHIP + 'background: #FDECEA; color: #A12A1B';
+
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { t: { auto: true, queue: true, smsFallback: true, textOnly: false, aiOffline: true } }; }
+  constructor(props) {
+    super(props);
+    this.state = { cfg: {}, sensors: null, subs: [], zones: [], role: '', busy: false,
+      roleEmail: '', roleValue: 'analyst', subPhone: '', subZone: 'all', subLang: 'en', subRole: 'resident', subTest: false };
+    A.config().then((cfg) => this.setState({ cfg })).catch(() => {});
+    A.zones().then((zones) => this.setState({ zones: zones.filter((z) => z.id !== 'other') })).catch(() => {});
+    FakoAuth.client().auth.getSession().then((r) => this.setState({ role: ((r.data.session || {}).user || {}).app_metadata ? r.data.session.user.app_metadata.role : '' }));
+    this.load();
+    A.live(['sensors'], () => this.load(), 2000);
+  }
+  async load() {
+    try {
+      const [sensors, subs] = await Promise.all([A.rpc('get_sensors'), A.rpc('get_subscribers').catch(() => [])]);
+      this.setState({ sensors, subs });
+    } catch (e) { A.toast(e.message, 'error'); }
+  }
+  async run(label, call) {
+    this.setState({ busy: true });
+    try { await call(); A.toast(label); await this.load(); } catch (e) { A.toast(e.message, 'error'); }
+    this.setState({ busy: false });
+  }
   renderVals() {
-    const chip = 'padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; ';
-    const ok = chip + 'background: #E7F4EA; color: #1E6B34';
-    const sim = chip + 'background: #FFF1D6; color: #7A4A00';
-    const integrations = [
-      { name: 'Seismic station feed', detail: 'FDSN replay · network XB (2005–2007) via MQTT topic fako/station/#', status: 'Receiving', style: ok },
-      { name: 'Seismoscopes (ESP32)', detail: 'MQTT topic fako/seismoscope/# · 2 of 3 online', status: 'Receiving', style: ok },
-      { name: 'SMS gateway', detail: 'Android phone gateway · +237 6•• •• •• 12 · keyword FAKO', status: 'Connected', style: ok },
-      { name: 'USSD menu', detail: 'Short code [USSD CODE] · simulated for the demo', status: 'Simulated', style: sim },
-      { name: 'AI agent', detail: '[AI PROVIDER] · explains results, never computes them', status: 'Connected', style: ok },
-      { name: 'Google Maps + deck.gl', detail: 'Maps JavaScript API · heatmap drawn with deck.gl', status: 'Active', style: ok }
-    ];
-    const defs = [
-      ['auto', 'Auto low-bandwidth mode', 'Switch to the text map below 256 kbps'],
-      ['queue', 'Offline queue', 'Keep reports and readings on the device and sync when the network returns'],
-      ['smsFallback', 'SMS fallback for alerts', 'Send alerts by SMS when push is not delivered in 60 s'],
-      ['textOnly', 'Text-only dashboard', 'Hide the map and charts for responders on 2G'],
-      ['aiOffline', 'Template text when the AI is unreachable', 'The fusion engine keeps running; explanations use fixed templates']
-    ];
-    const toggles = defs.map(([k, name, detail]) => {
-      const on = !!this.state.t[k];
-      return { name, detail, on, flip: () => this.setState({ t: { ...this.state.t, [k]: !on } }),
-        track: 'flex: none; width: 50px; height: 30px; border-radius: 999px; border: 0; padding: 3px; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? '#C9480E' : '#CFC3B9'),
-        knob: 'width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.2)' };
-    });
-    return { integrations, toggles };
+    const s = this.state, c = s.cfg, list = (s.sensors && s.sensors.sensors) || [];
+    const live = list.filter((x) => x.provenance !== 'real_xb_2005_2007');
+    const stations = live.filter((x) => x.type === 'station'), scopes = live.filter((x) => x.type === 'seismoscope');
+    const online = (xs) => xs.filter((x) => x.status === 'online').length;
+    const lastSeen = (xs) => { const t = xs.map((x) => x.lastSeen).filter(Boolean).sort().pop(); return t ? 'last data ' + A.ago(t) : 'no data yet'; };
+    const readings = (xs) => xs.reduce((a, x) => a + (x.readings24h || 0), 0);
+    const names = Object.fromEntries(s.zones.map((z) => [z.id, z.name]));
+    const provider = c.smsProvider || 'mock';
+    const lb = A.lowBandwidth();
+    return {
+      integrations: [
+        { name: 'Seismic station feed', detail: 'HTTPS ingest-station, one key per station · ' + online(stations) + ' of ' + stations.length + ' online · ' + readings(stations) + ' readings in 24 h · ' + lastSeen(stations), status: online(stations) ? 'Receiving' : 'Idle', style: online(stations) ? OK : SIM },
+        { name: 'Seismoscopes (ESP32)', detail: 'HTTPS ingest-seismoscope, batches from the offline queue · ' + online(scopes) + ' of ' + scopes.length + ' online · ' + lastSeen(scopes), status: online(scopes) ? 'Receiving' : 'Idle', style: online(scopes) ? OK : SIM },
+        { name: 'SMS gateway', detail: 'Provider: ' + provider + ' · keyword ' + (c.smsKeyword || 'FAKO') + ' · ' + (c.alertsLive ? 'LIVE: every subscriber can receive SMS' : 'test mode: only ' + (c.testNumbersConfigured || 0) + ' test number(s) can receive SMS'), status: provider === 'mock' ? 'Simulated' : c.alertsLive ? 'Live' : 'Test mode', style: provider === 'mock' ? SIM : c.alertsLive ? BAD : OK },
+        { name: 'USSD menu', detail: 'ussd-webhook (zone → level → sound → signs → send), same format as USSD aggregators', status: 'Simulated', style: SIM },
+        { name: 'AI agent', detail: 'Gemini ' + (c.aiModel || '') + ' · explains results, never computes them · template text when unavailable', status: c.aiConfigured ? 'Connected' : 'Templates only', style: c.aiConfigured ? OK : SIM },
+        { name: 'Google Maps + deck.gl', detail: 'Maps JavaScript API with a deck.gl HeatmapLayer · key in Supabase secrets', status: c.googleMapsKey ? 'Active' : 'No key', style: c.googleMapsKey ? OK : BAD },
+        { name: 'Reporter verification', detail: c.reporterVerification === 'mock' ? 'Demo mode: app reports carry the phone number (no SMS code yet). SMS and USSD use the sender number.' : 'Phone numbers verified by SMS code', status: c.reporterVerification === 'mock' ? 'Demo' : 'Verified', style: c.reporterVerification === 'mock' ? SIM : OK }
+      ],
+      lb: String(lb), autoNote: navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || '')) ? 'A slow connection was detected.' : '',
+      flipLb: () => A.setLowBandwidth(!lb),
+      lbTrack: 'flex: none; width: 50px; height: 30px; border-radius: 999px; border: 0; padding: 3px; display: flex; justify-content: ' + (lb ? 'flex-end' : 'flex-start') + '; background: ' + (lb ? '#C9480E' : '#CFC3B9'),
+      always: [
+        { name: 'Offline queue (app and sensors)', detail: 'Reports and readings wait on the device and are accepted up to 72 h late, idempotently.' },
+        { name: 'Template text when the AI is unreachable', detail: 'The fusion engine keeps running; explanations fall back to fixed templates after 5 s.' },
+        { name: 'SMS reporting and USSD', detail: 'Residents without data can report with "FAKO 3 BUEA" or the USSD menu.' }
+      ],
+      me: FakoAuth.email(), myRole: s.role || '—', busy: s.busy,
+      roleEmail: s.roleEmail, onRoleEmail: (e) => this.setState({ roleEmail: e.target.value }),
+      roleValue: s.roleValue, onRoleValue: (e) => this.setState({ roleValue: e.target.value }),
+      setRole: () => this.run('Role updated. The person must sign in again.', () => A.rpc('set_user_role', { p_email: s.roleEmail.trim(), p_role: s.roleValue })),
+      zoneOptions: s.zones.map((z) => ({ id: z.id, name: z.name })),
+      subPhone: s.subPhone, onSubPhone: (e) => this.setState({ subPhone: e.target.value }),
+      subZone: s.subZone, onSubZone: (e) => this.setState({ subZone: e.target.value }),
+      subLang: s.subLang, onSubLang: (e) => this.setState({ subLang: e.target.value }),
+      subRole: s.subRole, onSubRole: (e) => this.setState({ subRole: e.target.value }),
+      subTest: s.subTest, flipSubTest: () => this.setState({ subTest: !s.subTest }),
+      addSub: () => this.run('Subscriber saved', async () => { await A.rpc('admin_add_subscriber', { p_phone: s.subPhone, p_zones: [s.subZone], p_language: s.subLang, p_role: s.subRole, p_test: s.subTest }); this.setState({ subPhone: '' }); }),
+      noSubs: s.subs.length === 0,
+      subs: s.subs.map((x) => ({ masked: x.masked, role: x.role, zones: x.zones.map((z) => z === 'all' ? 'All zones' : names[z] || z).join(', '), lang: x.language === 'fr' ? 'Français' : 'English',
+        flags: [x.testNumber ? 'test number' : '', x.active ? '' : 'inactive'].filter(Boolean).join(' · ') })),
+      devices: list.map((d) => ({ code: d.code, title: (d.hasKey ? 'key set' : 'no key') + ' · ' + d.provenance,
+        style: CHIP + (d.hasKey ? 'background: #E7F4EA; color: #1E6B34' : 'background: #FDECEA; color: #A12A1B') }))
+    };
   }
 }
 

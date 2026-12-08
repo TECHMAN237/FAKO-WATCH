@@ -55,8 +55,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (restoredSession && cachedUser) {
         const remoteUser = await auth.restoreSession(restoredSession).catch(() => null);
         if (cancelled) return;
+        const restored = remoteUser ?? cachedUser;
         setSession(restoredSession);
-        setUser(remoteUser ?? cachedUser);
+        // Profiles cached before Pidgin was removed fall back to English.
+        setUser(restored.language === 'en' || restored.language === 'fr' ? restored : { ...restored, language: 'en' });
         setStatus('signed_in');
         return;
       }

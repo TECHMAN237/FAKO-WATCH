@@ -7,7 +7,7 @@ export class MockReportService implements ReportService {
   async submit(report: EyewitnessReport): Promise<SubmitReportResult> {
     await wait(1200);
     if (!report.zoneId) throw new Error('Zone is required');
-    return { serverId: createId('srv'), acceptedAt: new Date().toISOString() };
+    return { serverId: createId('srv'), acceptedAt: new Date().toISOString(), outcome: report.outcome ?? 'needs_review' };
   }
 
   async listMine(userId: string): Promise<EyewitnessReport[]> {

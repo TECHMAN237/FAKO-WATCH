@@ -21,6 +21,7 @@ const OUTCOME_TEXT: Record<string, { label: string; tone: 'green' | 'orange' | '
   counts_toward_event: { label: 'Counted in an event', tone: 'green', explain: 'Your report matched our instruments and other reports. It helped confirm an event.' },
   needs_review: { label: 'Under review', tone: 'orange', explain: 'An analyst is checking your report against the instruments.' },
   logged_only: { label: 'Received', tone: 'neutral', explain: 'Your report was recorded. Single reports do not trigger alerts, but they still help us.' },
+  received: { label: 'Received', tone: 'neutral', explain: 'Your report reached us. We are comparing it with our instruments and other reports.' },
 };
 
 export default function ReportDetailScreen() {
@@ -42,8 +43,16 @@ export default function ReportDetailScreen() {
               <Text style={styles.caption}>Status</Text>
               {report.syncStatus === 'synced' ? (
                 <>
-                  <Badge label={OUTCOME_TEXT[report.outcome ?? 'logged_only'].label} tone={OUTCOME_TEXT[report.outcome ?? 'logged_only'].tone} style={styles.badge} />
-                  <Text style={styles.explain}>{OUTCOME_TEXT[report.outcome ?? 'logged_only'].explain}</Text>
+                  <Badge label={OUTCOME_TEXT[report.outcome ?? 'received'].label} tone={OUTCOME_TEXT[report.outcome ?? 'received'].tone} style={styles.badge} />
+                  <Text style={styles.explain}>{OUTCOME_TEXT[report.outcome ?? 'received'].explain}</Text>
+                </>
+              ) : report.syncError?.permanent && report.syncStatus === 'failed' ? (
+                <>
+                  <Badge label="Not accepted" tone="red" style={styles.badge} />
+                  <Text style={styles.explain}>The server did not accept this report: {report.syncError.message}</Text>
+                  {isOnline ? (
+                    <SecondaryButton label="Try again" icon={<RefreshCw size={16} color={colors.text} />} onPress={() => void retryReport(report.id)} style={styles.retry} />
+                  ) : null}
                 </>
               ) : (
                 <>

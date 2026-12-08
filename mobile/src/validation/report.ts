@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const ZONE_IDS = ['buea', 'molyko', 'muea', 'bokwango', 'limbe', 'tiko', 'mutengene', 'other'] as const;
+export const ZONE_IDS = ['buea', 'molyko', 'muea', 'bokwango', 'limbe', 'tiko', 'mutengene', 'ekona', 'other'] as const;
 export const SHAKING_LEVELS = ['none', 'light', 'moderate', 'strong', 'severe'] as const;
 export const SOUND_TYPES = ['rumble', 'boom'] as const;
 export const VISIBLE_SIGNS = ['gas_smoke', 'ash_dust', 'rockfall'] as const;
@@ -16,6 +16,7 @@ export const mediaSchema = z.object({
   uri: z.string().min(1),
   type: z.enum(['image', 'video']),
   fileName: z.string().optional(),
+  mimeType: z.string().optional(),
   fileSize: z.number().optional(),
   durationMs: z.number().optional(),
   width: z.number().optional(),

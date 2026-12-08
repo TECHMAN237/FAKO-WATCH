@@ -9,7 +9,7 @@ export const profileSchema = z.object({
     .max(60, 'Keep your name under 60 characters.'),
   zoneId: z.enum(ZONE_IDS, { message: 'Choose your area.' }),
   locationLabel: z.string().trim().max(80, 'Keep the location short.').optional().or(z.literal('')),
-  language: z.enum(['en', 'pidgin']),
+  language: z.enum(['en', 'fr']),
 });
 
 export type ProfileFormValues = z.infer<typeof profileSchema>;

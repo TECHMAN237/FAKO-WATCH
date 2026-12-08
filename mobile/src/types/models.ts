@@ -23,7 +23,7 @@ export const ACTIVITY_MEANING: Record<ActivityLevel, string> = {
   5: 'Very strong or damaging shaking, or confirmed volcanic signs such as ash or gas.',
 };
 
-export type ZoneId = 'buea' | 'molyko' | 'muea' | 'bokwango' | 'limbe' | 'tiko' | 'mutengene' | 'other';
+export type ZoneId = 'buea' | 'molyko' | 'muea' | 'bokwango' | 'limbe' | 'tiko' | 'mutengene' | 'ekona' | 'other';
 
 export interface Zone {
   id: ZoneId;
@@ -31,7 +31,7 @@ export interface Zone {
 }
 
 export type UserRole = 'resident' | 'observer' | 'analyst' | 'admin';
-export type Language = 'en' | 'pidgin';
+export type Language = 'en' | 'fr';
 
 export interface User {
   id: string;
@@ -91,6 +91,7 @@ export interface ReportMedia {
   uri: string;
   type: 'image' | 'video';
   fileName?: string;
+  mimeType?: string;
   fileSize?: number;
   durationMs?: number;
   width?: number;
@@ -99,6 +100,15 @@ export interface ReportMedia {
 
 export type ReportOutcome = 'logged_only' | 'needs_review' | 'counts_toward_event';
 export type ReportSyncStatus = 'queued' | 'syncing' | 'synced' | 'failed';
+/** Status returned by the backend (`submit-report`). `pending` means not matched to an event yet. */
+export type ReportServerStatus = 'pending' | 'linked' | 'review' | 'duplicate' | 'rejected';
+
+export interface ReportSyncError {
+  code: string;
+  message: string;
+  /** True when the server refused the report (4xx): it is not retried automatically. */
+  permanent: boolean;
+}
 
 export interface EyewitnessReport {
   id: string;
@@ -116,6 +126,14 @@ export interface EyewitnessReport {
   syncStatus: ReportSyncStatus;
   outcome?: ReportOutcome;
   linkedEventId?: string;
+  /** E.164 phone of the person who made the report (demo backend identifies reporters by phone). */
+  reporterPhone?: string;
+  language?: Language;
+  /** True once the report had to wait in the offline queue (sent later than created). */
+  clientQueued?: boolean;
+  serverId?: string;
+  serverStatus?: ReportServerStatus;
+  syncError?: ReportSyncError;
 }
 
 export interface SeismicEvent {
@@ -144,7 +162,7 @@ export interface Alert {
   whatIsHappening: string;
   whatToDo: string[];
   messageEn: string;
-  messagePidgin: string;
+  messageFr: string;
 }
 
 export type NotificationKind = 'activity' | 'weekly' | 'all_clear';
@@ -174,7 +192,7 @@ export interface WeeklyReport {
   feltInTown: boolean;
   whatToDo: string[];
   summaryEn: string;
-  summaryPidgin: string;
+  summaryFr: string;
 }
 
 export interface ActivityStatus {

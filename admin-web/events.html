@@ -10,6 +10,8 @@
 body{margin:0;background:#FBF6F1}
 a{color:#B23F0A}a:hover{color:#8A2F06}
 button{font-family:inherit;cursor:pointer}
+button:disabled{opacity:.6;cursor:progress}
+textarea:focus,button:focus-visible{outline:3px solid #F7935B;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -17,6 +19,7 @@ button{font-family:inherit;cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script src="assets/auth-config.js"></script>
 <script src="assets/auth.js"></script>
+<script src="assets/fako-api.js"></script>
 <script src="assets/fako-runtime.js"></script>
 <script type="text/x-dc-template" id="tpl-Sidebar">
 
@@ -67,17 +70,23 @@ return Component; })());</script>
 <div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Correlated by the fusion engine</div>
 <h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Events</h1>
 </div>
-<div style="display: flex; gap: 8px; flex-wrap: wrap">
-<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600">Last 7 days · 4 events</span>
-<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600">Event rate 1.4× baseline</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600">{{countLabel}}</span>
+<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600">{{rateLabel}}</span>
+<span style="{{liveStyle}}">{{liveLabel}}</span>
 </div>
 </header>
 
+<sc-if value="{{error}}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 12px 14px; border-radius: 12px; background: #FDECEA; color: #A12A1B; font-size: 14px">{{error}}</div></sc-if>
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}"><div style="padding: 14px; color: #6B5A50; font-size: 14px">Loading events…</div></sc-if>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><div style="padding: 18px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EFE4DA; color: #5E524B; font-size: 14px">No event in the last 7 days. Run <code>bun scripts/demo.ts</code> for a simulated scenario.</div></sc-if>
+
+<sc-if value="{{hasEvents}}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
 <section aria-label="Event list" style="flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
 <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
-<button onClick="{{e.pick}}" style="{{e.cardStyle}}">
-<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="font-size: 12px; font-weight: 700; color: #6B5A50">{{e.id}}</span><span style="{{e.statusStyle}}">{{e.status}}</span></div>
+<button type="button" onClick="{{e.pick}}" style="{{e.cardStyle}}" aria-pressed="{{e.on}}">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="font-size: 12px; font-weight: 700; color: #6B5A50">{{e.code}} <sc-if value="{{e.sim}}"><span style="padding: 1px 6px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 10px; font-weight: 800">SIM</span></sc-if></span><span style="{{e.statusStyle}}">{{e.status}}</span></div>
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="{{e.levelStyle}}">{{e.level}}</span><span style="font-size: 18px; font-weight: 800">{{e.conf}}%</span></div>
 <div style="font-size: 13px; font-weight: 600; text-align: left">{{e.when}} · {{e.zone}}</div>
 <div style="font-size: 12px; color: #5E524B; text-align: left">{{e.sourcesLine}}</div>
@@ -86,9 +95,11 @@ return Component; })());</script>
 </section>
 
 <section aria-label="Event detail" style="flex: 3 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<sc-if value="{{noDetail}}" hint-placeholder-val="{{ false }}"><div style="color: #6B5A50; font-size: 14px">Loading the event…</div></sc-if>
+<sc-if value="{{ev}}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center">
 <div style="display: flex; flex-direction: column; gap: 6px">
-<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span style="font-size: 13px; font-weight: 700; color: #6B5A50">{{ev.id}}</span><span style="{{ev.statusStyle}}">{{ev.status}}</span></div>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span style="font-size: 13px; font-weight: 700; color: #6B5A50">{{ev.code}}</span><span style="{{ev.statusStyle}}">{{ev.status}}</span><span style="padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #F4ECE5; color: #4F453F">{{ev.classification}}</span><sc-if value="{{ev.sim}}"><span style="padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #E8E4FF; color: #3D2E91" title="Simulated data (provenance simulator)">SIM</span></sc-if><sc-if value="{{ev.provisional}}"><span style="padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #FFF1D6; color: #7A4A00" title="{{ev.provisionalWhy}}">Provisional</span></sc-if></div>
 <h2 style="margin: 0; font-size: 24px; font-weight: 800; color: #B23F0A">{{ev.level}}</h2>
 <div style="font-size: 14px; color: #5E524B">{{ev.when}} · {{ev.zone}}</div>
 </div>
@@ -98,19 +109,29 @@ return Component; })());</script>
 </div>
 </div>
 
-<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; font-weight: 700">
+<sc-for list="{{ev.breakdown}}" as="b"><span style="{{b.style}}">{{b.label}}</span></sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px">
 <div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Origin time</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.origin}}</div></div>
 <div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Epicenter</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.epi}}</div></div>
 <div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Uncertainty</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.unc}}</div></div>
 <div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Sources</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.sourcesLine}}</div></div>
 </div>
 
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: #F7F3FF">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap"><h3 style="margin: 0; font-size: 15px; font-weight: 800">AI explanation</h3><span style="font-size: 12px; color: #5E524B">{{ev.aiSource}}</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5">{{ev.aiSummary}}</p>
+<sc-for list="{{ev.aiFlags}}" as="f"><div style="font-size: 13px; color: #4F3B8F">• {{f.text}}</div></sc-for>
+</div>
+
 <div style="display: flex; flex-direction: column; gap: 8px">
 <h3 style="margin: 0; font-size: 15px; font-weight: 800">Station arrivals (triangulation input)</h3>
 <sc-if value="{{ev.hasStations}}" hint-placeholder-val="{{ true }}">
 <div style="overflow-x: auto"><table style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px">
-<thead><tr style="text-align: left; color: #6B5A50; font-size: 12px"><th style="padding: 8px 10px">Station</th><th style="padding: 8px 10px">Distance</th><th style="padding: 8px 10px">P arrival</th><th style="padding: 8px 10px">S arrival</th><th style="padding: 8px 10px">Amplitude</th><th style="padding: 8px 10px">Frequency</th></tr></thead>
-<tbody><sc-for list="{{ev.stations}}" as="s" hint-placeholder-count="4"><tr style="border-top: 1px solid #F1E7DE"><td style="padding: 9px 10px; font-weight: 700">{{s.id}}</td><td style="padding: 9px 10px">{{s.dist}}</td><td style="padding: 9px 10px; font-variant-numeric: tabular-nums">{{s.p}}</td><td style="padding: 9px 10px; font-variant-numeric: tabular-nums">{{s.s}}</td><td style="padding: 9px 10px">{{s.amp}}</td><td style="padding: 9px 10px">{{s.f}}</td></tr></sc-for></tbody>
+<thead><tr style="text-align: left; color: #6B5A50; font-size: 12px"><th style="padding: 8px 10px">Station</th><th style="padding: 8px 10px">Distance</th><th style="padding: 8px 10px">P arrival</th><th style="padding: 8px 10px">S arrival</th><th style="padding: 8px 10px">PGV / amplitude</th><th style="padding: 8px 10px">Residual</th></tr></thead>
+<tbody><sc-for list="{{ev.stations}}" as="s" hint-placeholder-count="4"><tr style="border-top: 1px solid #F1E7DE"><td style="padding: 9px 10px; font-weight: 700">{{s.id}}</td><td style="padding: 9px 10px">{{s.dist}}</td><td style="padding: 9px 10px; font-variant-numeric: tabular-nums">{{s.p}}</td><td style="padding: 9px 10px; font-variant-numeric: tabular-nums">{{s.s}}</td><td style="padding: 9px 10px">{{s.amp}}</td><td style="{{s.resStyle}}">{{s.res}}</td></tr></sc-for></tbody>
 </table></div>
 </sc-if>
 <sc-if value="{{ev.noStations}}" hint-placeholder-val="{{ false }}"><div style="padding: 12px; border-radius: 12px; background: #FBE4E1; color: #8A1F14; font-size: 13px">No station picked up a P-wave for this event.</div></sc-if>
@@ -119,7 +140,8 @@ return Component; })());</script>
 <div style="display: flex; flex-wrap: wrap; gap: 16px">
 <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px">
 <h3 style="margin: 0; font-size: 15px; font-weight: 800">Seismoscopes</h3>
-<sc-for list="{{ev.scopes}}" as="c" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: #F2F8F7; font-size: 13px"><span style="font-weight: 700">{{c.id}}</span><span>{{c.v}}</span></div></sc-for>
+<sc-for list="{{ev.scopes}}" as="c" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #F2F8F7; font-size: 13px"><span style="font-weight: 700">{{c.id}}</span><span>{{c.v}}</span></div></sc-for>
+<sc-if value="{{ev.noScopes}}"><div style="font-size: 13px; color: #6B5A50">No seismoscope record linked.</div></sc-if>
 </div>
 <div style="flex: 2 1 340px; display: flex; flex-direction: column; gap: 8px">
 <h3 style="margin: 0; font-size: 15px; font-weight: 800">Eyewitness answers by neighbourhood</h3>
@@ -127,59 +149,200 @@ return Component; })());</script>
 <div style="display: flex; align-items: center; gap: 10px; font-size: 13px">
 <span style="width: 92px; flex: none; font-weight: 700">{{z.name}}</span>
 <div style="flex: 1; height: 10px; border-radius: 5px; background: #F4ECE5"><div style="{{z.bar}}"></div></div>
-<span style="width: 26px; text-align: right; font-weight: 700">{{z.n}}</span>
-<span style="{{z.levelStyle}}">{{z.level}}</span>
+<span style="width: 26px; text-align: right; font-weight: 700" title="different reporters">{{z.n}}</span>
+<span style="{{z.levelStyle}}" title="{{z.title}}">{{z.level}}</span>
 </div>
 </sc-for>
+<div style="font-size: 12px; color: #6B5A50">{{ev.zoneLegend}}</div>
 <a href="inbox.html" style="font-size: 12px; font-weight: 700">See every report in the Inbox</a>
 </div>
 </div>
 
-<div style="display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid #F1E7DE; padding-top: 16px">
-<a href="index.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Open on live map</a>
-<a href="index.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; color: #2A1D17; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Ask the AI about this event</a>
-<a href="alerts.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; background: #2A1D17; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Prepare alert</a>
-<button style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700">Download JSON</button>
+<sc-if value="{{ev.hasAlerts}}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 800">Alerts for this event</h3>
+<sc-for list="{{ev.alerts}}" as="a"><div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FBF6F1"><span style="font-weight: 700">{{a.kind}}</span><span>Level {{a.level}}</span><span style="{{a.statusStyle}}">{{a.status}}</span><sc-if value="{{a.exercise}}"><span style="padding: 1px 6px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 10px; font-weight: 800">EXERCISE</span></sc-if><span style="color: #5E524B">{{a.detail}}</span></div></sc-for>
 </div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #F1E7DE; padding-top: 16px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 800">Ask the AI about this event</h3>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<textarea aria-label="Question for the AI" rows="2" value="{{question}}" onChange="{{onQuestion}}" placeholder="Why is the confidence what it is? Which zones felt it?" style="flex: 1 1 320px; min-height: 44px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 10px 12px; font-family: inherit; font-size: 14px; resize: vertical"></textarea>
+<button type="button" onClick="{{ask}}" disabled="{{asking}}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #2A1D17; color: #FFFFFF; font-size: 14px; font-weight: 700">{{askLabel}}</button>
+</div>
+<sc-if value="{{answer}}">
+<div style="padding: 12px 14px; border-radius: 12px; background: #F7F3FF; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 8px">
+<div>{{answer.text}}</div>
+<div style="font-size: 12px; color: #5E524B">Sources: {{answer.sources}} · {{answer.source}}</div>
+<div style="display: flex; gap: 8px; align-items: center; font-size: 12px"><span>Was this useful?</span><button type="button" onClick="{{answer.up}}" aria-pressed="{{answer.isUp}}" style="min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; font-weight: 700">Yes</button><button type="button" onClick="{{answer.down}}" aria-pressed="{{answer.isDown}}" style="min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; font-weight: 700">No</button><span style="color: #1E6B34">{{answer.thanks}}</span></div>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid #F1E7DE; padding-top: 16px">
+<a href="{{ev.mapHref}}" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Open on live map</a>
+<button type="button" onClick="{{confirm}}" disabled="{{busy}}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #1E6B34; color: #FFFFFF; font-size: 14px; font-weight: 700">Confirm event</button>
+<button type="button" onClick="{{noise}}" disabled="{{busy}}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700">Mark as noise</button>
+<button type="button" onClick="{{reject}}" disabled="{{busy}}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #A12A1B; font-size: 14px; font-weight: 700">Reject</button>
+<button type="button" onClick="{{reexplain}}" disabled="{{busy}}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700">Refresh AI explanation</button>
+<a href="{{ev.alertHref}}" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; background: #2A1D17; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Prepare alert</a>
+<button type="button" onClick="{{download}}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700">Download JSON</button>
+</div>
+</sc-if>
 </section>
 </div>
+</sc-if>
 </main>
 </div>
 </script>
 <script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+const A = window.FakoApi;
+const CHIP = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; ';
+const STATUS = { confirmed: ['Confirmed', 'background: #E7F4EA; color: #1E6B34'], unverified: ['Unverified', 'background: #FFF1D6; color: #7A4A00'],
+  rejected: ['Rejected', 'background: #EEE9E4; color: #4F453F'], noise: ['Noise', 'background: #EEE9E4; color: #4F453F'] };
+const LEVEL_STYLE = { 1: 'background: #EEE9E4; color: #4F453F', 2: 'background: #E7F4EA; color: #1E6B34', 3: 'background: #FFF1D6; color: #7A4A00', 4: 'background: #C9480E; color: #FFFFFF', 5: 'background: #8E1B12; color: #FFFFFF' };
+const SHAKE = [[2, 'None'], [3.5, 'Light'], [5, 'Moderate'], [6.5, 'Strong'], [99, 'Severe']];
+const SHAKE_STYLE = { None: 'background: #EEE9E4; color: #4F453F', Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
+const ALERT_STYLE = { sent: 'background: #E7F4EA; color: #1E6B34', pending_approval: 'background: #FFF1D6; color: #7A4A00', queued: 'background: #FFF1D6; color: #7A4A00', cancelled: 'background: #EEE9E4; color: #4F453F', failed: 'background: #FDECEA; color: #A12A1B' };
+const shakeWord = (m) => m == null ? '—' : SHAKE.find(([t]) => m < t)[1];
+
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { sel: 'EV-1207-01' }; }
-  renderVals() {
-    const E = [
-      { id: 'EV-1207-01', level: 'Level 4 – Strong', lv: 4, conf: 85, status: 'Confirmed', when: '7 Dec 2026, 18:14', zone: 'East flank · Buea, Muea', origin: '18:14:01 (UTC+1)', epi: '4.18°N 9.22°E', unc: '±3 km', sourcesLine: '4 stations · 2 scopes · 23 reports',
-        stations: [{ id: 'FKO-ST02', dist: '4.6 km', p: '18:14:03.2', s: '18:14:05.0', amp: '8 420 counts', f: '4.2 Hz' }, { id: 'FKO-ST03', dist: '5.2 km', p: '18:14:03.9', s: '18:14:06.1', amp: '6 910 counts', f: '3.9 Hz' }, { id: 'FKO-ST01', dist: '8.9 km', p: '18:14:05.8', s: '18:14:09.0', amp: '5 230 counts', f: '4.0 Hz' }, { id: 'FKO-ST04', dist: '10.3 km', p: '18:14:06.4', s: '—', amp: '3 880 counts', f: '4.4 Hz' }],
-        scopes: [{ id: 'FKO-SC01', v: '1.8 mm · NE' }, { id: 'FKO-SC03', v: '1.1 mm · E' }, { id: 'FKO-SC02', v: 'Offline' }],
-        zones: [['Molyko', 7, 'Strong'], ['Muea', 5, 'Strong'], ['Buea Town', 4, 'Moderate'], ['Bokwango', 3, 'Strong'], ['Mutengene', 2, 'Light'], ['Limbe', 1, 'Severe'], ['Tiko', 1, 'Moderate']] },
-      { id: 'EV-1205-02', level: 'Level 3 – Noticeable', lv: 3, conf: 78, status: 'Confirmed', when: '5 Dec 2026, 14:02', zone: 'Summit area · Bokwango', origin: '14:02:09 (UTC+1)', epi: '4.20°N 9.16°E', unc: '±4 km', sourcesLine: '3 stations · 1 scope · 9 reports',
-        stations: [{ id: 'FKO-ST04', dist: '3.8 km', p: '14:02:11.6', s: '14:02:13.0', amp: '2 110 counts', f: '5.1 Hz' }, { id: 'FKO-ST01', dist: '6.1 km', p: '14:02:12.3', s: '14:02:14.4', amp: '1 640 counts', f: '4.8 Hz' }, { id: 'FKO-ST03', dist: '9.7 km', p: '14:02:13.5', s: '—', amp: '980 counts', f: '4.6 Hz' }],
-        scopes: [{ id: 'FKO-SC01', v: '0.4 mm · N' }],
-        zones: [['Bokwango', 4, 'Light'], ['Buea Town', 3, 'Light'], ['Molyko', 2, 'Moderate']] },
-      { id: 'EV-1203-01', level: 'Unconfirmed tremor', lv: 1, conf: 22, status: 'Rejected', when: '3 Dec 2026, 22:45', zone: 'Tiko', origin: '—', epi: 'Not located', unc: '—', sourcesLine: '0 stations · 0 scopes · 1 report',
-        stations: [], scopes: [{ id: 'All seismoscopes', v: 'No motion' }], zones: [['Tiko', 1, 'Moderate']] },
-      { id: 'EV-1201-01', level: 'Instrument noise', lv: 1, conf: 12, status: 'Rejected', when: '1 Dec 2026, 09:15', zone: 'FKO-ST05 only', origin: '09:15:40 (UTC+1)', epi: 'Not located', unc: '—', sourcesLine: '1 station · 0 scopes · 0 reports',
-        stations: [{ id: 'FKO-ST05', dist: '—', p: 'Trigger only', s: '—', amp: '640 counts', f: '18 Hz (wind)' }], scopes: [{ id: 'All seismoscopes', v: 'No motion' }], zones: [] }
-    ];
-    const chip = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; ';
-    const st = { Confirmed: 'background: #E7F4EA; color: #1E6B34', Rejected: 'background: #EEE9E4; color: #4F453F' };
-    const lvS = { 4: 'background: #C9480E; color: #FFFFFF', 3: 'background: #FFF1D6; color: #7A4A00', 1: 'background: #EEE9E4; color: #4F453F' };
-    const zl = { Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
-    const decorate = (e) => {
-      const max = Math.max(1, ...e.zones.map((z) => z[1]));
-      return { ...e, statusStyle: chip + st[e.status], levelStyle: chip + lvS[e.lv],
-        dash: (2.136 * e.conf).toFixed(1) + ' 213.6', hasStations: e.stations.length > 0, noStations: e.stations.length === 0,
-        zones: e.zones.map(([name, n, level]) => ({ name, n, level, levelStyle: 'width: 76px; text-align: center; ' + chip + zl[level], bar: 'height: 10px; border-radius: 5px; background: #F26A1B; width: ' + Math.round((n / max) * 100) + '%' })) };
+  constructor(props) {
+    super(props);
+    const q = new URLSearchParams(location.search);
+    this.state = { list: [], sel: q.get('event'), detail: null, zoneNames: {}, loading: true, error: null, busy: false,
+      question: '', asking: false, answer: null, live: A.lowBandwidth() ? 'polling' : 'connecting' };
+    A.zones().then((zs) => this.setState({ zoneNames: Object.fromEntries(zs.map((z) => [z.id, z.name])) })).catch(() => {});
+    this.load();
+    A.live(['events', 'alerts'], () => this.load(), 1200);
+    setInterval(() => this.setState({ live: A.lowBandwidth() ? 'polling' : A.connection.realtime }), 3000);
+  }
+  async load() {
+    try {
+      const list = await A.rpc('get_events', { p_from: new Date(Date.now() - 7 * 86400e3).toISOString(), p_to: new Date(Date.now() + 3600e3).toISOString(), p_status: null, p_limit: 100 });
+      const sel = this.state.sel && list.some((e) => e.id === this.state.sel) ? this.state.sel : (list[0] && list[0].id) || null;
+      this.setState({ list, sel, loading: false, error: null });
+      if (sel) this.loadDetail(sel);
+    } catch (e) { this.setState({ loading: false, error: 'Could not load events: ' + e.message }); }
+  }
+  async loadDetail(id) {
+    try { const detail = await A.rpc('get_event', { p_id: id }); if (this.state.sel === id) this.setState({ detail }); }
+    catch (e) { A.toast(e.message, 'error'); }
+  }
+  pick(id) { this.setState({ sel: id, detail: null, answer: null }); history.replaceState(null, '', '?event=' + id); this.loadDetail(id); }
+  async act(label, call) {
+    this.setState({ busy: true });
+    try { await call(); A.toast(label); await this.load(); } catch (e) { A.toast(e.message, 'error'); }
+    this.setState({ busy: false });
+  }
+  async ask() {
+    const question = this.state.question.trim();
+    if (!question || !this.state.sel) return;
+    this.setState({ asking: true });
+    try {
+      const r = await A.fn('ask-ai', { question, eventId: this.state.sel, threadId: this.state.threadId });
+      this.setState({ answer: { ...r, feedback: null }, threadId: r.threadId });
+    } catch (e) { A.toast(e.message, 'error'); }
+    this.setState({ asking: false });
+  }
+  async feedback(kind) {
+    const a = this.state.answer;
+    if (!a || !a.messageId) return;
+    try { await A.rpc('ai_feedback', { p_message_id: a.messageId, p_feedback: kind, p_correction: null }); this.setState({ answer: { ...a, feedback: kind } }); }
+    catch (e) { A.toast(e.message, 'error'); }
+  }
+  card(e, names) {
+    const [status, statusStyle] = STATUS[e.status] || [e.status, STATUS.unverified[1]];
+    const zones = (e.affectedZones || []).map((z) => names[z] || z);
+    return {
+      id: e.id, code: e.code, status, statusStyle: CHIP + statusStyle, sim: e.provenance === 'simulator' || e.simulated === true,
+      level: 'Level ' + e.level + ' – ' + A.levelName(e.level), lv: e.level, levelStyle: CHIP + (LEVEL_STYLE[e.level] || LEVEL_STYLE[1]),
+      conf: e.confidence, when: A.dateTime(e.originTime),
+      zone: zones.length ? zones.slice(0, 3).join(', ') + (zones.length > 3 ? ' +' + (zones.length - 3) : '') : (e.locationMethod === 'centroid_fallback' ? 'approximate area' : 'no zone affected'),
+      sourcesLine: e.stationCount + ' stations · ' + e.seismoscopeCount + ' scopes · ' + e.linkedReportCount + ' reports'
     };
-    const events = E.map((e) => {
-      const on = e.id === this.state.sel;
-      return { ...decorate(e), pick: () => this.setState({ sel: e.id }),
+  }
+  renderVals() {
+    const s = this.state, names = s.zoneNames;
+    const events = s.list.map((e) => {
+      const c = this.card(e, names), on = e.id === s.sel;
+      return { ...c, on: String(on), pick: () => this.pick(e.id),
         cardStyle: 'display: flex; flex-direction: column; gap: 8px; align-items: flex-start; width: 100%; text-align: left; padding: 14px 16px; border-radius: 16px; font-family: inherit; color: #2A1D17; cursor: pointer; background: #FFFFFF; border: ' + (on ? '2px solid #C9480E' : '1px solid #EFE4DA') + '; box-shadow: ' + (on ? '0 6px 18px rgba(201,72,14,0.14)' : 'none') };
     });
-    return { events, ev: decorate(E.find((e) => e.id === this.state.sel) || E[0]) };
+    const last24 = s.list.filter((e) => Date.now() - Date.parse(e.originTime) < 86400e3 && e.status !== 'noise').length;
+    const perDay = s.list.filter((e) => e.status !== 'noise').length / 7;
+    const d = s.detail;
+    let ev = null;
+    if (d) {
+      const b = d.confidenceBreakdown || {};
+      const zs = (d.intensityByZone || []).slice().sort((x, y) => y.reporters - x.reporters);
+      const max = Math.max(1, ...zs.map((z) => z.reporters));
+      ev = {
+        ...this.card(d, names),
+        classification: (d.classification || '').replace('_', ' '),
+        provisional: d.provisional, provisionalWhy: 'Not online near the epicentre: ' + (d.offlineNearby || []).join(', '),
+        dash: (2.136 * d.confidence).toFixed(1) + ' 213.6',
+        origin: A.time(d.originTime, true) + ' (Douala, UTC+1)',
+        epi: d.epicentre ? d.epicentre.latitude.toFixed(3) + '°N ' + d.epicentre.longitude.toFixed(3) + '°E' + (d.depthKm != null ? ' · ' + d.depthKm + ' km deep' : '') : 'Not located',
+        unc: d.uncertaintyRadiusKm != null ? '±' + d.uncertaintyRadiusKm + ' km · ' + (d.locationMethod === 'triangulation' ? 'triangulated, rms ' + d.rmsResidualS + ' s' : 'approximate (centroid)') : '—',
+        breakdown: [
+          { label: 'Stations +' + (b.stations || 0), style: CHIP + 'background: #E7F4EA; color: #1E6B34' },
+          { label: 'Seismoscopes +' + (b.seismoscopes || 0), style: CHIP + 'background: #E2F1F0; color: #1D5B57' },
+          { label: 'Eyewitness +' + (b.eyewitness || 0), style: CHIP + 'background: #FFF1D6; color: #7A4A00' },
+          { label: 'Penalty −' + (b.penalty || 0), style: CHIP + 'background: #F4ECE5; color: #4F453F' }
+        ].concat(b.cap ? [{ label: 'Capped at ' + b.cap + ': ' + b.capReason, style: CHIP + 'background: #FDECEA; color: #A12A1B' }] : []),
+        aiSummary: d.aiSummary || 'No explanation yet. Use “Refresh AI explanation”.',
+        aiSource: d.aiSource ? (d.aiSource.indexOf('template') === 0 ? 'Template (AI unavailable)' : 'Gemini · ' + d.aiSource) : '',
+        aiFlags: (d.aiFlags || []).map((t) => ({ text: t })),
+        hasStations: (d.stations || []).length > 0, noStations: (d.stations || []).length === 0,
+        stations: (d.stations || []).map((x) => ({
+          id: x.code, dist: x.distanceKm != null ? x.distanceKm.toFixed(1) + ' km' : '—', p: A.time(x.pArrival, true) + '.' + String(new Date(x.pArrival).getUTCMilliseconds()).padStart(3, '0').slice(0, 1),
+          s: x.sArrival ? A.time(x.sArrival, true) + '.' + String(new Date(x.sArrival).getUTCMilliseconds()).padStart(3, '0').slice(0, 1) : '—',
+          amp: x.pgvCmS != null ? x.pgvCmS.toFixed(2) + ' cm/s (MMI ' + A.mmi(x.mmi) + ')' : (x.amplitude != null ? x.amplitude + ' ' + (x.amplitudeUnit || '') : '—'),
+          res: x.residualS != null ? (x.residualS >= 0 ? '+' : '') + x.residualS.toFixed(2) + ' s' : '—',
+          resStyle: 'padding: 9px 10px; font-variant-numeric: tabular-nums; ' + (x.matches ? '' : 'color: #A12A1B; font-weight: 700')
+        })),
+        scopes: (d.seismoscopes || []).map((x) => ({ id: x.code, v: x.peakDisplacementMm + ' mm · ' + (x.direction || '—') + ' · MMI ' + A.mmi(x.mmi) })),
+        noScopes: (d.seismoscopes || []).length === 0,
+        zones: zs.map((z) => {
+          const word = z.reporters ? shakeWord(z.medianMmi) : 'None';
+          return { name: z.name + (z.feltValidated ? ' ✓' : ''), n: z.reporters, level: z.reporters ? word : '—',
+            title: 'median MMI ' + A.mmi(z.medianMmi) + ' · expected MMI ' + A.mmi(z.predictedMmi) + (z.implausibleCount ? ' · ' + z.implausibleCount + ' implausible' : '') + ' · ' + z.elevationBand + ' elevation',
+            levelStyle: 'width: 76px; text-align: center; ' + CHIP + (SHAKE_STYLE[word] || SHAKE_STYLE.None),
+            bar: 'height: 10px; border-radius: 5px; background: #F26A1B; width: ' + Math.round((z.reporters / max) * 100) + '%' };
+        }),
+        zoneLegend: '✓ felt-validated: at least 5 different people and 60% felt it. Hover a level for the median and expected intensity.',
+        hasAlerts: (d.alerts || []).length > 0,
+        alerts: (d.alerts || []).map((a) => ({ kind: a.kind.replace('_', ' '), level: a.level, status: a.status.replace('_', ' '), statusStyle: CHIP + (ALERT_STYLE[a.status] || ''),
+          exercise: a.exercise === true, detail: (a.zones || []).map((z) => names[z] || z).join(', ') + (a.sentAt ? ' · sent ' + A.time(a.sentAt) + ' · ' + a.delivered + '/' + a.recipients + ' delivered' : '') })),
+        mapHref: 'index.html?event=' + d.id, alertHref: 'alerts.html?event=' + d.id
+      };
+    }
+    const a = s.answer;
+    return {
+      loading: s.loading, error: s.error, empty: !s.loading && !s.error && s.list.length === 0, hasEvents: s.list.length > 0,
+      events, ev, noDetail: s.list.length > 0 && !d,
+      countLabel: 'Last 7 days · ' + s.list.filter((e) => e.status !== 'noise').length + ' events',
+      rateLabel: perDay > 0 ? 'Last 24 h: ' + last24 + ' (' + (last24 / perDay).toFixed(1) + '× the 7-day average)' : 'Last 24 h: ' + last24,
+      liveLabel: s.live === 'SUBSCRIBED' ? 'Live' : s.live === 'polling' ? 'Low bandwidth · updates every 60 s' : 'Connecting…',
+      liveStyle: CHIP + (s.live === 'SUBSCRIBED' ? 'background: #E7F4EA; color: #1E6B34' : 'background: #FFF1D6; color: #7A4A00'),
+      busy: s.busy, question: s.question, onQuestion: (e) => this.setState({ question: e.target.value }),
+      asking: s.asking, askLabel: s.asking ? 'Thinking…' : 'Ask', ask: () => this.ask(),
+      answer: a ? { text: a.answer, source: a.source, sources: (a.sources || []).map((x) => x.code).join(', ') || '—',
+        up: () => this.feedback('up'), down: () => this.feedback('down'), isUp: String(a.feedback === 'up'), isDown: String(a.feedback === 'down'),
+        thanks: a.feedback ? 'Thanks, noted.' : '' } : null,
+      confirm: () => this.act('Event confirmed', () => A.rpc('confirm_event', { p_id: s.sel, p_level: null })),
+      noise: () => this.act('Marked as noise', () => A.rpc('mark_noise', { p_id: s.sel })),
+      reject: () => this.act('Event rejected', () => A.rpc('reject_event', { p_id: s.sel })),
+      reexplain: () => this.act('AI explanation refreshed', () => A.fn('explain-event', { eventId: s.sel, force: true })),
+      download: () => {
+        const blob = new Blob([JSON.stringify(s.detail, null, 2)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob); link.download = (s.detail && s.detail.code || 'event') + '.json'; link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+    };
   }
 }
 

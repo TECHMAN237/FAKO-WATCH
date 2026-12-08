@@ -2,7 +2,7 @@
 
 Multi-source seismic and volcanic monitoring for Mount Cameroon (Fako), built for the Reactor Hackathon.
 
-Fako Watch combines three data sources (seismic stations, seismoscopes and eyewitness reports), correlates them into events with an Activity Level (1–5) and a Confidence score, and tells residents what is happening in simple English and Pidgin, by app and SMS. It rates current activity only and never predicts eruptions.
+Fako Watch combines three data sources (seismic stations, seismoscopes and eyewitness reports), correlates them into events with an Activity Level (1–5) and a Confidence score, and tells residents what is happening in simple English and French, by app and SMS. It rates current activity only and never predicts eruptions.
 
 ## Repository
 
@@ -11,8 +11,19 @@ Fako Watch combines three data sources (seismic stations, seismoscopes and eyewi
 | [`Fako_Watch_PRD.md`](Fako_Watch_PRD.md) | Product requirements (v1.1): requirement IDs, acceptance criteria, data contract and traceability matrix |
 | [`mobile/`](mobile/) | Resident mobile app: React Native, Expo SDK 58, TypeScript, Expo Router |
 | [`admin-web/`](admin-web/) | Admin dashboard (web): static HTML/CSS/JS, deployed on Vercel |
+| [`supabase/`](supabase/) | Backend: Postgres schema with RLS, database API, 13 Edge Functions, fusion engine, unit tests |
+| [`scripts/`](scripts/) | Seismic data pipeline (Python), device provisioning, simulators, end-to-end demo, RLS checks (Bun) |
 
-The backend and simulator are the next phases (see the PRD, §12).
+## Backend (Supabase)
+
+Everything about the backend is in [`supabase/README.md`](supabase/README.md): functions, fusion rules and formulas, commands, and how to switch each mock to a real service. Quick start, with Bun installed and `.env.local` filled from [`.env.example`](.env.example):
+
+```bash
+bun test supabase/functions/tests      # unit tests
+bun scripts/provision_devices.ts       # device keys (once)
+bun scripts/demo.ts --check            # full simulated scenario + end-to-end checks
+bun scripts/check_rls.ts               # RLS and privacy checks
+```
 
 ## Run the mobile app
 
@@ -26,7 +37,7 @@ Scan the QR code with Expo Go on a phone connected to the same Wi-Fi. Sign in wi
 
 ## Admin dashboard (web)
 
-The analyst and admin dashboard lives in [`admin-web/`](admin-web/). It is a static site (plain HTML, CSS and JavaScript) with no dependencies and no build step. It has six pages: live monitor, data inbox, events, sensors, alerts and settings. All data shown is sample data for now.
+The analyst and admin dashboard lives in [`admin-web/`](admin-web/). It is a static site (plain HTML, CSS and JavaScript) with no dependencies and no build step. It has six pages: live monitor, data inbox, events, sensors, alerts and settings, fed by the Supabase database API with live updates (Realtime, or a 60-second summary poll in low-bandwidth mode).
 
 Every page requires sign-in by email through Supabase Auth (`admin-web/login.html`). Accounts are created by an admin in Supabase, and public sign-up must be turned off there. The one-time Supabase setup is in [`admin-web/README.md`](admin-web/README.md#sign-in-supabase-auth).
 
