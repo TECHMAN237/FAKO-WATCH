@@ -1,13 +1,13 @@
-import { MOCK_ACTIVITY_STATUS, MOCK_ALERTS, MOCK_NOTIFICATIONS, MOCK_WEEKLY_REPORTS } from '@/data/mock';
-import { ActivityStatus, Alert, AppNotification, WeeklyReport } from '@/types/models';
+import { MOCK_ACTIVITY_STATUS, MOCK_ALERTS, MOCK_MESSAGES, MOCK_WEEKLY_REPORTS } from '@/data/mock';
+import { ActivityStatus, Alert, AppMessage, WeeklyReport } from '@/types/models';
 
 /**
  * Read-only content the service publishes to residents: current activity, alerts,
- * weekly reports and the notification inbox. Backed by mock data until the backend exists.
+ * weekly reports and the Message inbox. Backed by mock data until the backend exists.
  */
 export interface ContentService {
   getActivityStatus(): Promise<ActivityStatus>;
-  listNotifications(): Promise<AppNotification[]>;
+  listMessages(): Promise<AppMessage[]>;
   getAlert(id: string): Promise<Alert | null>;
   getWeeklyReport(id: string): Promise<WeeklyReport | null>;
 }
@@ -17,9 +17,9 @@ class MockContentService implements ContentService {
     await wait(300);
     return MOCK_ACTIVITY_STATUS;
   }
-  async listNotifications(): Promise<AppNotification[]> {
+  async listMessages(): Promise<AppMessage[]> {
     await wait(300);
-    return MOCK_NOTIFICATIONS;
+    return MOCK_MESSAGES;
   }
   async getAlert(id: string): Promise<Alert | null> {
     await wait(150);

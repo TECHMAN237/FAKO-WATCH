@@ -20,29 +20,29 @@ import { formatDateTime, formatPeriod } from '@/utils/date';
 
 type Detail = { kind: 'alert'; alert: AlertModel } | { kind: 'weekly'; report: WeeklyReport } | { kind: 'missing' };
 
-/** Alert Details / Weekly Report details, opened from the Notifications inbox or Home. */
-export default function NotificationDetailScreen() {
+/** Alert Details / Weekly Report details, opened from the Messages inbox or Home. */
+export default function MessageDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { notifications, markRead } = useContent();
+  const { messages, markRead } = useContent();
   const { user } = useAuth();
-  const notification = useMemo(() => notifications.find((n) => n.id === id), [notifications, id]);
+  const Message = useMemo(() => messages.find((n) => n.id === id), [messages, id]);
   const [detail, setDetail] = useState<Detail | null>(null);
 
   useEffect(() => {
-    if (!notification) {
+    if (!Message) {
       setDetail({ kind: 'missing' });
       return;
     }
-    if (!notification.read) markRead(notification.id);
+    if (!Message.read) markRead(Message.id);
     let cancelled = false;
     const service = getContentService();
     (async () => {
-      if (notification.alertId) {
-        const alert = await service.getAlert(notification.alertId);
+      if (Message.alertId) {
+        const alert = await service.getAlert(Message.alertId);
         if (!cancelled) setDetail(alert ? { kind: 'alert', alert } : { kind: 'missing' });
-      } else if (notification.weeklyReportId) {
-        const report = await service.getWeeklyReport(notification.weeklyReportId);
+      } else if (Message.weeklyReportId) {
+        const report = await service.getWeeklyReport(Message.weeklyReportId);
         if (!cancelled) setDetail(report ? { kind: 'weekly', report } : { kind: 'missing' });
       } else {
         setDetail({ kind: 'missing' });
@@ -52,7 +52,7 @@ export default function NotificationDetailScreen() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notification?.id]);
+  }, [Message?.id]);
 
   const share = async () => {
     if (!detail || detail.kind === 'missing') return;
@@ -64,14 +64,14 @@ export default function NotificationDetailScreen() {
     }
   };
 
-  const title = notification?.kind === 'weekly' ? 'Weekly Report' : 'Alert Details';
+  const title = Message?.kind === 'weekly' ? 'Weekly Report' : 'Alert Details';
 
   return (
     <View style={styles.root}>
       <AppHeader
         title={title}
         showBack
-        backFallbackHref="/(tabs)/notifications"
+        backFallbackHref="/(tabs)/messages"
         style={styles.header}
         right={detail && detail.kind !== 'missing' ? <IconButton accessibilityLabel="Share" onPress={() => void share()} icon={<Share2 size={22} color={colors.text} />} /> : null}
       />
@@ -79,7 +79,7 @@ export default function NotificationDetailScreen() {
         {!detail ? (
           <LoadingState message="Loading details…" />
         ) : detail.kind === 'missing' ? (
-          <EmptyState title="Message not found" message="This update is no longer available." action={<PrimaryButton label="Back to notifications" onPress={() => router.navigate('/(tabs)/notifications')} />} />
+          <EmptyState title="Message not found" message="This update is no longer available." action={<PrimaryButton label="Back to Messages" onPress={() => router.navigate('/(tabs)/messages')} />} />
         ) : detail.kind === 'alert' ? (
           <AlertDetails alert={detail.alert} language={user?.language ?? 'en'} />
         ) : (

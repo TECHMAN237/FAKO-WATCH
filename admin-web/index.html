@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fako Watch – Live monitor</title>
-<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/fakowatch-icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
 <style>
@@ -110,7 +110,7 @@ return Component; })());</script>
 <script type="text/x-dc-template" id="tpl-Sidebar">
 
 <nav aria-label="Main" style="font-family: Inter, system-ui, sans-serif; width: 88px; min-height: 900px; box-sizing: border-box; background: #2A1D17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0">
-<a href="index.html" aria-label="Fako Watch home" style="display: flex; padding: 4px"><svg width="40" height="30" viewBox="0 0 40 30" aria-hidden="true"><path d="M2 28 L15 9 L21 17 L26 11 L38 28 Z" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path><path d="M11 15 L15 9 L19 15" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path></svg></a>
+<a href="index.html" aria-label="Fako Watch home" style="display: flex; padding: 4px"><img src="assets/fakowatch-icon.png" alt="Fako Watch" width="59" height="30" style="display:block;object-fit:contain"></a>
 <div style="height: 14px"></div>
 <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
 <a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>

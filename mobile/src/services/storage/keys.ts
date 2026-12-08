@@ -4,7 +4,7 @@ export const STORAGE_KEYS = {
   reportDraft: 'fako.report.draft',
   reportQueue: 'fako.report.queue',
   reportHistory: 'fako.report.history',
-  notifications: 'fako.notifications',
+  messages: 'fako.messages',
   activityStatus: 'fako.activity.status',
   settings: 'fako.settings',
 } as const;

@@ -4,15 +4,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SeismicIcon } from '@/components/activity/SeismicIcon';
 import { colors, radius, shadows, spacing, typography } from '@/theme';
 import { zoneNames } from '@/data/zones';
-import { AppNotification } from '@/types/models';
+import { AppMessage } from '@/types/models';
 import { formatDateTimeShort } from '@/utils/date';
 
-interface NotificationCardProps {
-  notification: AppNotification;
+interface MessageCardProps {
+  message: AppMessage;
   onPress: () => void;
 }
 
-function iconFor(n: AppNotification) {
+function iconFor(n: AppMessage) {
   switch (n.kind) {
     case 'weekly':
       return (
@@ -32,29 +32,29 @@ function iconFor(n: AppNotification) {
   }
 }
 
-export function NotificationCard({ notification, onPress }: NotificationCardProps) {
-  const unread = !notification.read;
-  const isActivity = notification.kind === 'activity';
+export function MessageCard({ message, onPress }: MessageCardProps) {
+  const unread = !message.read;
+  const isActivity = message.kind === 'activity';
   const subtitle =
-    notification.kind === 'weekly'
-      ? `${notification.periodLabel ?? ''} · Level ${notification.activityLevel} of 5`
-      : `${zoneNames(notification.zoneIds.slice(0, 2))}${notification.zoneIds.length > 2 ? ' +' + (notification.zoneIds.length - 2) : ''} · ${formatDateTimeShort(notification.sentAt)}`;
+    message.kind === 'weekly'
+      ? `${message.periodLabel ?? ''} · Level ${message.activityLevel} of 5`
+      : `${zoneNames(message.zoneIds.slice(0, 2))}${message.zoneIds.length > 2 ? ' +' + (message.zoneIds.length - 2) : ''} · ${formatDateTimeShort(message.sentAt)}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${notification.title}, ${notification.headline}${unread ? ', unread' : ''}`}
+      accessibilityLabel={`${message.title}, ${message.headline}${unread ? ', unread' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, shadows.card, isActivity && unread && styles.cardHighlight, pressed && styles.pressed]}
     >
-      {iconFor(notification)}
+      {iconFor(message)}
       <View style={styles.texts}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>{notification.title}</Text>
+          <Text style={styles.title}>{message.title}</Text>
           {unread ? <View style={styles.unreadDot} /> : null}
         </View>
         <Text style={[styles.headline, isActivity && styles.headlineOrange]} numberOfLines={1}>
-          {notification.headline}
+          {message.headline}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
           {subtitle}

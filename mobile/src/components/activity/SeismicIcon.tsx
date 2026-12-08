@@ -11,7 +11,7 @@ interface SeismicIconProps {
   frameColor?: string;
 }
 
-/** A seismogram-style trace icon used for activity notifications. */
+/** A seismogram-style trace icon used for activity Messages. */
 export function SeismicIcon({ size = 22, color = colors.primary, framed = false, frameColor = colors.primarySoft }: SeismicIconProps) {
   const icon = (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

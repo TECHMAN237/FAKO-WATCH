@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
-import { ClipboardList, Send } from 'lucide-react-native';
+import { ChevronLeft, ClipboardList, Send } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { AppHeader } from '@/components/navigation/AppHeader';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DateTimeSelector } from '@/components/report/DateTimeSelector';
 import { PhotoVideoUploader } from '@/components/report/PhotoVideoUploader';
 import { ReportProgress } from '@/components/report/ReportProgress';
@@ -66,7 +65,6 @@ export default function ReportDetailsScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader title="Report What You Felt" showBack backFallbackHref="/(tabs)/report" style={styles.header} />
       <Screen
         withTabBar
         keyboardAvoiding
@@ -79,6 +77,18 @@ export default function ReportDetailsScreen() {
           />
         }
       >
+        <View style={styles.titleRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/report'))}
+            hitSlop={8}
+            style={styles.backBtn}
+          >
+            <ChevronLeft size={24} color={colors.text} />
+          </Pressable>
+          <Text style={styles.pageTitle} numberOfLines={1}>Report What You Felt</Text>
+        </View>
         <OfflineIndicator style={styles.offline} />
         <ReportProgress step={2} />
         <SectionTitle icon={<ClipboardList size={20} color={colors.primary} />} title="Tell us more" subtitle="Describe what you experienced (shaking, sound, duration, visible signs, etc.)" />
@@ -139,6 +149,9 @@ export default function ReportDetailsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   header: { paddingHorizontal: spacing.md },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
+  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  pageTitle: { ...typography.h3, flex: 1, marginLeft: spacing.xs },
   offline: { marginBottom: spacing.md },
   question: { ...typography.title, marginTop: spacing.xxl, marginBottom: spacing.md },
   optional: { ...typography.caption, fontWeight: '500' },

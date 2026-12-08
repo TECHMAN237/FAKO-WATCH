@@ -147,11 +147,11 @@ export interface Alert {
   messagePidgin: string;
 }
 
-export type NotificationKind = 'activity' | 'weekly' | 'all_clear';
+export type MessageKind = 'activity' | 'weekly' | 'all_clear';
 
-export interface AppNotification {
+export interface AppMessage {
   id: string;
-  kind: NotificationKind;
+  kind: MessageKind;
   title: string; // e.g. "Activity Update"
   headline: string; // e.g. "Level 4 – Strong"
   activityLevel?: ActivityLevel;
