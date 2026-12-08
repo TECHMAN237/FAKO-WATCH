@@ -35,6 +35,8 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 
 The badge in the top-left corner says which map is shown and why (e.g. `OpenStreetMap · Google Maps refused the key`). Settings → Integrations shows "Refused by Google" when this browser saw a refusal.
 
+Size: 600:440 by default. A page can set the CSS variable `--fako-map-h`; the Monitor sets `clamp(300px, 100vh − 380px, 620px)` so more than half of the map shows without scrolling (54 % on a 1366×768 laptop, 86 % on 1600×1000), under the AI card (AI analysis / Ask the AI) at the top of the right column.
+
 The page builds one map and keeps it across re-renders. (The runtime used to replace the `<fako-map>` element whenever a banner appeared above it. Each replacement built a new map, until Chrome dropped the oldest WebGL contexts and the map went blank.)
 
 Map libraries load from cdnjs, then jsDelivr, then unpkg, with the same SRI hash.

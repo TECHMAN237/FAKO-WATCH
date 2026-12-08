@@ -237,34 +237,44 @@ return Component; })());</script>
 </section>
 
 <div class="map-column" style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
-<section aria-label="AI analysis" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"></path><path d="M19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"></path></svg>AI analysis</h2>
+<section aria-label="AI analysis" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<h2 style="position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap">AI analysis and Ask the AI</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<div role="tablist" aria-label="AI panel" style="display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: #F4ECE5">
+<button role="tab" id="ai-tab-analysis" aria-selected="{{analysisSelected}}" aria-controls="ai-panel" onClick="{{showAnalysis}}" style="{{analysisTabStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"></path><path d="M19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"></path></svg>AI analysis</button>
+<button role="tab" id="ai-tab-ask" aria-selected="{{askSelected}}" aria-controls="ai-panel" onClick="{{showAsk}}" style="{{askTabStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10h8M8 13h5"></path></svg>Ask the AI</button>
+</div>
 <sc-if value="{{hasEvent}}"><a href="{{eventHref}}" style="font-size: 12px; font-weight: 700">{{ev.code}}</a></sc-if>
 </div>
-<sc-if value="{{eventLoading}}"><div style="padding: 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; color: #5E524B; display: flex; align-items: center; gap: 8px"><span class="fako-spin"></span>Loading the latest event…</div></sc-if>
-<sc-if value="{{noEvent}}"><div style="padding: 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; line-height: 1.5; color: #5E524B">No event in the last 24 hours. Events appear here as soon as the fusion engine creates them.</div></sc-if>
+<div id="ai-panel" role="tabpanel" aria-labelledby="{{panelLabelledBy}}" style="display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{isAnalysis}}">
+<sc-if value="{{eventLoading}}"><div style="padding: 10px 12px; border-radius: 12px; background: #FBF6F1; font-size: 13px; color: #5E524B; display: flex; align-items: center; gap: 8px"><span class="fako-spin"></span>Loading the latest event…</div></sc-if>
+<sc-if value="{{noEvent}}"><div style="padding: 10px 12px; border-radius: 12px; background: #FBF6F1; font-size: 13px; line-height: 1.5; color: #5E524B">No event in the last 24 hours. Events appear here as soon as the fusion engine creates them.</div></sc-if>
 <sc-if value="{{hasEvent}}">
-<div style="display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: #FFF3EA">
-<svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="{{ev.confidence}}% confidence"><circle cx="42" cy="42" r="34" fill="none" stroke="#F6DCCB" stroke-width="9"></circle><circle class="fako-gauge" cx="42" cy="42" r="34" fill="none" stroke="#F26A1B" stroke-width="9" stroke-linecap="round" style="{{gaugeStyle}}" transform="rotate(-90 42 42)"></circle><text x="42" y="47" text-anchor="middle" font-size="19" font-weight="800" fill="#2A1D17" font-family="Inter, sans-serif">{{ev.confidence}}%</text></svg>
-<div style="display: flex; flex-direction: column; gap: 4px">
-<div style="display: flex; gap: 5px; flex-wrap: wrap"><span style="{{evStatusStyle}}">{{evStatusText}}</span><sc-if value="{{evSim}}"><span style="{{simTag}}">SIM</span></sc-if></div>
-<div style="{{levelTextStyle}}">Level {{ev.level}} – {{levelName}}</div>
-<div style="font-size: 12px; color: #5E524B; line-height: 1.45">{{evWhere}}<br>{{evWhen}}</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px">
+<svg width="56" height="56" viewBox="0 0 84 84" role="img" aria-label="{{ev.confidence}}% confidence" style="flex: none"><circle cx="42" cy="42" r="34" fill="none" stroke="#F6DCCB" stroke-width="10"></circle><circle class="fako-gauge" cx="42" cy="42" r="34" fill="none" stroke="#F26A1B" stroke-width="10" stroke-linecap="round" style="{{gaugeStyle}}" transform="rotate(-90 42 42)"></circle><text x="42" y="49" text-anchor="middle" font-size="22" font-weight="800" fill="#2A1D17" font-family="Inter, sans-serif">{{ev.confidence}}%</text></svg>
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px"><span style="{{levelTextStyle}}">Level {{ev.level}} – {{levelName}}</span><span style="{{evStatusStyle}}">{{evStatusText}}</span><sc-if value="{{evSim}}"><span style="{{simTag}}">SIM</span></sc-if></div>
+<div style="font-size: 12px; color: #5E524B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{evBrief}}</div>
 </div>
 </div>
-<sc-if value="{{hasSummary}}"><p class="fako-grow" style="margin: 0; font-size: 13px; line-height: 1.55">{{ev.aiSummary}}</p></sc-if>
-<sc-if value="{{noSummary}}"><p style="margin: 0; font-size: 13px; color: #6B5A50; display: flex; align-items: center; gap: 8px"><span class="fako-spin"></span>Waiting for the AI summary (explain-event)…</p></sc-if>
-<div style="display: flex; flex-direction: column; gap: 9px">
-<div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Confidence breakdown</div>
-<sc-for list="{{bars}}" as="b"><div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>{{b.label}}</span><span>{{b.value}}</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div class="fako-bar" style="{{b.style}}"></div></div></div></sc-for>
-<sc-if value="{{capText}}"><div style="font-size: 12px; color: #7A4A00">{{capText}}</div></sc-if>
+<sc-if value="{{hasSummary}}"><p class="fako-grow" style="{{summaryStyle}}">{{ev.aiSummary}}</p></sc-if>
+<sc-if value="{{noSummary}}"><p style="margin: 0; font-size: 12px; color: #6B5A50; display: flex; align-items: center; gap: 8px"><span class="fako-spin"></span>Waiting for the AI summary…</p></sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Confidence breakdown</span>
+<button onClick="{{toggleMore}}" aria-expanded="{{moreExpanded}}" aria-controls="ai-more" style="display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 11px; border: 1px solid #E3D6CB; border-radius: 999px; background: #FFFFFF; color: #2A1D17; font-size: 12px; font-weight: 700">{{moreLabel}}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{moreChevron}}"><path d="M6 9l6 6 6-6"></path></svg></button>
 </div>
-<button onClick="{{toggleMore}}" aria-expanded="{{moreExpanded}}" aria-controls="ai-more" style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-size: 13px; font-weight: 700">{{moreLabel}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{moreChevron}}"><path d="M6 9l6 6 6-6"></path></svg></button>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px 14px">
+<sc-for list="{{bars}}" as="b"><div style="display: flex; flex-direction: column; gap: 5px; min-width: 0"><div style="display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 600"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{b.label}}</span><span style="white-space: nowrap">{{b.value}}</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div class="fako-bar" style="{{b.style}}"></div></div></div></sc-for>
+</div>
 <div id="ai-more" style="display: contents">
 <sc-if value="{{aiMore}}">
-<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5E524B; line-height: 1.45">
+<span>{{evWhere}}</span><span>{{evWhen}}</span>
+<sc-if value="{{capText}}"><span style="color: #7A4A00">{{capText}}</span></sc-if>
+</div>
 <sc-if value="{{hasFlags}}">
 <div style="display: flex; flex-direction: column; gap: 8px">
 <div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Flags for the analyst</div>
@@ -286,34 +296,10 @@ return Component; })());</script>
 </div>
 </div>
 </sc-if>
-</section>
-
-<section aria-label="Map" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
-<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 800">Event map</h2>
-<span style="font-size: 12px; color: #6B5A50">{{mapCaption}}</span>
-</div>
-<div style="position: relative; border-radius: 16px; overflow: hidden; background: #E9F0EA">
-<fako-map data="{{mapJson}}"></fako-map>
-</div>
-<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #5E524B; font-weight: 500">
-<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#2F8A4C"></path></svg>Station online</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #14857A"></span>Seismoscope</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#5B7DB1"></path></svg>Archived XB station</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #9C918A"></span>Offline or stale</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #F7B267, #E5361B)"></span>Report density</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px dashed #C9480E"></span>Epicentre ± uncertainty</span>
-</div>
-</section>
-
-<section aria-label="Ask the AI" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10h8M8 13h5"></path></svg>Ask the AI</h2>
-<sc-if value="{{hasEvent}}"><span style="font-size: 12px; font-weight: 600; color: #6B5A50">{{ev.code}}</span></sc-if>
-</div>
-<div style="display: flex; flex-direction: column; gap: 12px">
-<div style="font-size: 12px; color: #5E524B; line-height: 1.45">{{askIntro}}</div>
-<div style="display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto">
+</sc-if>
+<sc-if value="{{isAsk}}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto">
 <sc-for list="{{msgs}}" as="m" hint-placeholder-count="2">
 <div style="{{m.wrap}}">
 <div style="{{m.bubble}}">{{m.text}}</div>
@@ -331,14 +317,34 @@ return Component; })());</script>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 6px">
 <sc-for list="{{suggestions}}" as="s" hint-placeholder-count="4">
-<button onClick="{{s.ask}}" style="border: 1px solid #F2C9AE; background: #FFF6EE; color: #8A3A10; border-radius: 999px; padding: 7px 11px; font-size: 12px; font-weight: 600; text-align: left">{{s.q}}</button>
+<button onClick="{{s.ask}}" style="border: 1px solid #F2C9AE; background: #FFF6EE; color: #8A3A10; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 600; text-align: left">{{s.q}}</button>
 </sc-for>
 </div>
 <div style="display: flex; gap: 8px">
 <label style="position: absolute; width: 1px; height: 1px; overflow: hidden" for="ask-input">Question for the AI</label>
-<input id="ask-input" value="{{draft}}" onChange="{{onDraft}}" onKeyDown="{{onKey}}" placeholder="Ask a question about the data…" style="flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 13px">
-<button onClick="{{send}}" disabled="{{asking}}" style="min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; padding: 0 16px; font-size: 13px; font-weight: 700">Send</button>
+<input id="ask-input" value="{{draft}}" onChange="{{onDraft}}" onKeyDown="{{onKey}}" placeholder="{{askPlaceholder}}" style="flex: 1; min-width: 0; min-height: 42px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 13px">
+<button onClick="{{send}}" disabled="{{asking}}" style="min-height: 42px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; padding: 0 16px; font-size: 13px; font-weight: 700">Send</button>
 </div>
+</div>
+</sc-if>
+</div>
+</section>
+
+<section aria-label="Map" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Event map</h2>
+<span style="font-size: 12px; color: #6B5A50">{{mapCaption}}</span>
+</div>
+<div style="position: relative; border-radius: 16px; overflow: hidden; background: #E9F0EA; --fako-map-h: clamp(300px, calc(100vh - 380px), 620px)">
+<fako-map data="{{mapJson}}"></fako-map>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #5E524B; font-weight: 500">
+<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#2F8A4C"></path></svg>Station online</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #14857A"></span>Seismoscope</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#5B7DB1"></path></svg>Archived XB station</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #9C918A"></span>Offline or stale</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #F7B267, #E5361B)"></span>Report density</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px dashed #C9480E"></span>Epicentre ± uncertainty</span>
 </div>
 </section>
 </div>
@@ -383,6 +389,9 @@ const SRC = {
   report: { label: 'Report', style: L.CHIP + 'background: #FDE7DA; color: #9E3808' }
 };
 const SEG = (on) => 'flex: 1; border: 0; border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 700; background: ' + (on ? '#FFFFFF' : 'transparent') + '; color: #2A1D17; box-shadow: ' + (on ? '0 1px 3px rgba(42,29,23,0.15)' : 'none');
+// The AI card's "AI analysis" / "Ask the AI" switch.
+const AI_TAB = (on) => 'display: inline-flex; align-items: center; gap: 6px; min-height: 34px; border: 0; border-radius: 9px; padding: 0 12px; font-size: 14px; font-weight: 800; background: ' +
+  (on ? '#FFFFFF' : 'transparent') + '; color: ' + (on ? '#2A1D17' : '#6B5A50') + '; box-shadow: ' + (on ? '0 1px 3px rgba(42,29,23,0.15)' : 'none');
 const ymd = (ms) => new Date(ms + 3600000).toISOString().slice(0, 10);
 
 /** One inbox row (get_inbox) → card fields. */
@@ -435,7 +444,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { tab: 'all', mode: 'recent', histFrom: ymd(Date.now() - 7 * 86400000), histTo: ymd(Date.now()),
-      inbox: [], summary: null, sensors: [], map: null, event: null, eventMeta: null, sel: null, aiMore: false, draft: '',
+      inbox: [], summary: null, sensors: [], map: null, event: null, eventMeta: null, sel: null, aiTab: 'analysis', aiMore: false, draft: '',
       msgs: [], asking: false, threadId: null, simOpen: /[?&]sim=1/.test(location.search), loadError: '', lastSync: '', pulses: {}, busy: false, role: '',
       loaded: { inbox: false, summary: false, event: false } };
     this.fresh = L.freshTracker(6000);
@@ -562,9 +571,9 @@ class Component extends DCLogic {
     const br = (ev && ev.confidenceBreakdown) || {};
     // Maximum per source = the fusion weight (confStations / confSeismoscopes / confEyewitnessMax; defaults 40 / 30 / 30).
     const bars = ev ? [
-      ['Seismic stations', br.stations || 0, 40, '#2A1D17'], ['Seismoscopes', br.seismoscopes || 0, 30, '#14857A'], ['Eyewitness reports', br.eyewitness || 0, 30, '#F26A1B']
+      ['Stations', br.stations || 0, 40, '#2A1D17'], ['Seismoscopes', br.seismoscopes || 0, 30, '#14857A'], ['Reports', br.eyewitness || 0, 30, '#F26A1B']
     ].map(([label, v, def, c]) => { const max = Math.max(v, def); return { label, value: v + ' / ' + max, style: 'height: 8px; border-radius: 4px; background: ' + c + '; width: ' + Math.round(v / max * 100) + '%' }; }) : [];
-    if (ev && br.penalty) bars.push({ label: 'Penalty (implausible reports)', value: '−' + br.penalty, style: 'height: 8px; border-radius: 4px; background: #A3271B; width: ' + Math.round(br.penalty / 10 * 100) + '%' });
+    if (ev && br.penalty) bars.push({ label: 'Penalty', value: '−' + br.penalty, style: 'height: 8px; border-radius: 4px; background: #A3271B; width: ' + Math.round(br.penalty / 10 * 100) + '%' });
     const flags = [];
     if (ev) {
       // The AI's flags when it produced some (they already cover coverage and outliers); otherwise derived from the event.
@@ -635,7 +644,11 @@ class Component extends DCLogic {
       mapCaption: mapData.clickable ? 'Click the map to choose the epicentre' : (ev ? ev.code + (evSim ? ' (simulation)' : '') : 'No event in the last 24 h'),
       hasEvent: !!ev, noEvent: !ev && s.loaded.event, eventLoading: !ev && !s.loaded.event, ev: ev || {}, eventHref: ev ? 'events.html?id=' + ev.id : '#',
       evSim, levelName: ev ? A.levelName(ev.level) : '',
-      levelTextStyle: 'font-size: 18px; font-weight: 800; color: ' + (ev ? A.levelColor(ev.level) : '#2A1D17'),
+      levelTextStyle: 'font-size: 16px; font-weight: 800; color: ' + (ev ? A.levelColor(ev.level) : '#2A1D17'),
+      // One short line under the level; the exact location and source counts are under "See all".
+      evBrief: ev ? A.dateTime(ev.originTime) + (ev.affectedZones && ev.affectedZones.length
+        ? ' · ' + ev.affectedZones.slice(0, 3).map((id) => (((s.map && s.map.zones) || []).find((z) => z.id === id) || {}).name || id).join(', ') + (ev.affectedZones.length > 3 ? ' +' + (ev.affectedZones.length - 3) : '')
+        : ' · ±' + ev.uncertaintyRadiusKm + ' km') : '',
       evStatusText: ev ? L.cap(ev.status) + ' · ' + L.cap(ev.classification || '') : '', evStatusStyle: L.statusStyle(ev ? ev.status : ''),
       evWhere: ev && ev.epicentre ? ev.epicentre.latitude.toFixed(3) + '°N ' + ev.epicentre.longitude.toFixed(3) + '°E · ±' + ev.uncertaintyRadiusKm + ' km · ' + (ev.locationMethod || '').replace('_', ' ') : 'No location yet',
       evWhen: ev ? A.dateTime(ev.originTime) + ' · ' + ev.stationCount + ' stations, ' + ev.seismoscopeCount + ' seismoscopes, ' + ev.linkedReportCount + ' reports' : '',
@@ -650,7 +663,15 @@ class Component extends DCLogic {
       aiMore: s.aiMore, toggleMore: () => this.setState({ aiMore: !s.aiMore }),
       moreLabel: s.aiMore ? 'Show less' : 'See all', moreExpanded: s.aiMore ? 'true' : 'false',
       moreChevron: 'transition: transform .2s ease; transform: rotate(' + (s.aiMore ? '180' : '0') + 'deg)',
-      askIntro: ev ? 'Ask about ' + ev.code + ' or any data in the inbox. Answers come from the fusion engine results and cite their sources.' : 'Ask about recent events. Answers come from the database.',
+      // The summary shows 2 lines until "See all".
+      summaryStyle: 'margin: 0; font-size: 13px; line-height: 1.5' + (s.aiMore ? '' : '; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden'),
+      // One card at the top of the right column: "AI analysis" (default) or "Ask the AI".
+      isAnalysis: s.aiTab !== 'ask', isAsk: s.aiTab === 'ask',
+      analysisSelected: String(s.aiTab !== 'ask'), askSelected: String(s.aiTab === 'ask'),
+      panelLabelledBy: s.aiTab === 'ask' ? 'ai-tab-ask' : 'ai-tab-analysis',
+      showAnalysis: () => this.setState({ aiTab: 'analysis' }), showAsk: () => this.setState({ aiTab: 'ask' }),
+      analysisTabStyle: AI_TAB(s.aiTab !== 'ask'), askTabStyle: AI_TAB(s.aiTab === 'ask'),
+      askPlaceholder: ev ? 'Ask about ' + ev.code + ' or the inbox…' : 'Ask about recent events…',
       msgs, suggestions, asking: s.asking, draft: s.draft,
       onDraft: (e) => { this.state.draft = e.target.value; },
       onKey: (e) => { if (e.key === 'Enter' && e.target.value.trim()) this.ask(e.target.value.trim()); },
