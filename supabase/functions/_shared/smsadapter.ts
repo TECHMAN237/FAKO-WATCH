@@ -7,16 +7,36 @@ import { env } from './http.ts';
 import { maskPhone, normalizePhone } from './phone.ts';
 
 export type SmsStatus = 'sent' | 'mocked' | 'blocked_not_test' | 'failed';
-export interface SmsResult { status: SmsStatus; provider: string; response?: unknown }
+export interface SmsResult { status: SmsStatus; provider: string; response?: unknown; messageId?: string | null }
+
+/** Test numbers: SMS_TEST_NUMBERS plus SMS_DEMO_NUMBERS (e.g. the demo sign-in numbers used in the AT simulator). */
+export function testNumbers(): Set<string> {
+  return new Set(`${env('SMS_TEST_NUMBERS')},${env('SMS_DEMO_NUMBERS')}`.split(',').map((n) => normalizePhone(n)).filter(Boolean) as string[]);
+}
 
 function config() {
-  const tests = new Set(env('SMS_TEST_NUMBERS').split(',').map((n) => normalizePhone(n)).filter(Boolean) as string[]);
-  return { provider: env('SMS_PROVIDER', 'mock'), live: env('ALERTS_LIVE', 'false') === 'true', tests };
+  return { provider: env('SMS_PROVIDER', 'mock'), live: env('ALERTS_LIVE', 'false') === 'true', tests: testNumbers() };
 }
 
 export function isTestNumber(e164: string): boolean { return config().tests.has(e164); }
 
-async function providerSend(provider: string, to: string, body: string): Promise<{ ok: boolean; response: unknown }> {
+/**
+ * Africa's Talking answers 201 even when a recipient fails: success is the recipient's statusCode
+ * (100 Processed, 101 Sent, 102 Queued). The messageId is kept to match delivery reports.
+ */
+export function parseAfricasTalking(httpOk: boolean, text: string): { ok: boolean; messageId: string | null; status: string | null } {
+  try {
+    const r = (JSON.parse(text) as { SMSMessageData?: { Recipients?: { statusCode?: number; status?: string; messageId?: string }[] } })
+      .SMSMessageData?.Recipients?.[0];
+    if (!r) return { ok: false, messageId: null, status: null };
+    const ok = httpOk && [100, 101, 102].includes(Number(r.statusCode));
+    return { ok, messageId: r.messageId && r.messageId !== 'None' ? r.messageId : null, status: r.status ?? null };
+  } catch {
+    return { ok: false, messageId: null, status: null };
+  }
+}
+
+async function providerSend(provider: string, to: string, body: string): Promise<{ ok: boolean; response: unknown; messageId?: string | null }> {
   if (provider === 'android_gateway') {
     // "SMS Gateway for Android" style API: POST {base}/message, basic auth, { message, phoneNumbers }.
     const base = env('SMS_GATEWAY_URL', 'https://api.sms-gate.app/3rdparty/v1').replace(/\/$/, '');
@@ -30,7 +50,9 @@ async function providerSend(provider: string, to: string, body: string): Promise
     const form = new URLSearchParams({ username: user, to, message: body });
     if (env('AT_SENDER_ID')) form.set('from', env('AT_SENDER_ID'));
     const res = await fetch(`${host}/version1/messaging`, { method: 'POST', headers: { apiKey: env('AT_API_KEY'), Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
-    return { ok: res.ok, response: { status: res.status, body: (await res.text()).slice(0, 300) } };
+    const text = await res.text();
+    const at = parseAfricasTalking(res.ok, text);
+    return { ok: at.ok, messageId: at.messageId, response: { status: res.status, recipientStatus: at.status, body: text.slice(0, 300) } };
   }
   if (provider === 'twilio') {
     const sid = env('TWILIO_ACCOUNT_SID');
@@ -41,7 +63,8 @@ async function providerSend(provider: string, to: string, body: string): Promise
   return { ok: false, response: { error: `unknown provider ${provider}` } };
 }
 
-export async function sendSms(to: string, body: string, meta: { reason: string; alertId?: string | null; language?: string; provenance?: string }): Promise<SmsResult> {
+/** meta.logBody: text written to the outbox instead of the real body (e.g. OTP codes are never logged). */
+export async function sendSms(to: string, body: string, meta: { reason: string; alertId?: string | null; language?: string; provenance?: string; logBody?: string }): Promise<SmsResult> {
   const cfg = config();
   let result: SmsResult;
   if (!cfg.live && !cfg.tests.has(to)) result = { status: 'blocked_not_test', provider: cfg.provider };
@@ -49,14 +72,15 @@ export async function sendSms(to: string, body: string, meta: { reason: string; 
   else {
     try {
       const r = await providerSend(cfg.provider, to, body);
-      result = { status: r.ok ? 'sent' : 'failed', provider: cfg.provider, response: r.response };
+      result = { status: r.ok ? 'sent' : 'failed', provider: cfg.provider, response: r.response, messageId: r.messageId ?? null };
     } catch (e) {
       result = { status: 'failed', provider: cfg.provider, response: { error: e instanceof Error ? e.message : String(e) } };
     }
   }
   await db().from('outbox').insert({
-    channel: 'sms', to_masked: maskPhone(to), body, language: meta.language ?? null, provider: result.provider, status: result.status,
+    channel: 'sms', to_masked: maskPhone(to), body: meta.logBody ?? body, language: meta.language ?? null, provider: result.provider, status: result.status,
     provider_response: result.response ?? null, alert_id: meta.alertId ?? null, reason: meta.reason, provenance: meta.provenance ?? 'device',
+    provider_message_id: result.messageId ?? null,
   });
   return result;
 }
