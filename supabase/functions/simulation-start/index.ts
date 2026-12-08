@@ -219,12 +219,13 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
         : main.level < 3 ? `Level ${main.level} is below the alert threshold` : 'the alert rule did not ask for one';
       await step(runId, 'alert_none', `No alert: ${why}`, {}, 'ok');
     }
+    // "Queued" steps come from the database (alerts_sim_queued trigger) the moment each alert row exists.
     for (const a of alerts) {
       if (a.status === 'pending_approval') {
         await step(runId, 'alert_exercise_pending', `[EXERCISE] Level ${a.level} alert waiting for analyst approval (Alerts page)`, { alertId: a.id, kind: a.kind }, 'wait');
       } else if ((a.kind === 'alert' || a.kind === 'responder_pending') && !delivered.has(a.id)) {
         // Delivered alerts already have their own step (with recipient counts) from send-alert.
-        await step(runId, 'alert_exercise_queued', a.status === 'failed'
+        await step(runId, 'alert_exercise_delivering', a.status === 'failed'
           ? `[EXERCISE] ${a.kind.replace('_', ' ')} Level ${a.level}: delivery failed`
           : `[EXERCISE] ${a.kind.replace('_', ' ')} Level ${a.level}: delivery to test recipients in progress`,
           { alertId: a.id, kind: a.kind, status: a.status, exercise: a.exercise }, a.status === 'failed' ? 'fail' : 'wait');

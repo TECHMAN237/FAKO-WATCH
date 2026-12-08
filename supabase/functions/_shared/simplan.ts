@@ -72,7 +72,8 @@ export interface SimParams {
 
 export const DEFAULT_PARAMS: SimParams = {
   scenario: 'synthetic', preset: 'east_flank', epicenter: null, depthKm: null, level: 3, xbEventRef: null,
-  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 40,
+  // Reports arrive 15–30 s after the origin, so a default run (10 s lead) ends in about a minute with fusion, AI and alert.
+  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 30,
 };
 
 export interface PlannedPick {
@@ -247,7 +248,8 @@ function planReports(p: SimParams, originMs: number, ep: SimPlan['epicenter'], r
     const k = order.length + f;
     if (kind === 'duplicate' && out.length > 0) {
       const src = out[f % out.length];
-      const t = Math.max(src.feltAt + 20_000, feltAt(k, order.length + nFake));
+      // Re-sent a few seconds after the original (same phone, other channel), never after the report window.
+      const t = Math.min(Math.max(src.feltAt + 8_000, feltAt(k, order.length + nFake)), originMs + (win + 1.5) * 1000);
       out.push({ ...src, label: `duplicate-of-${src.label}`, kind, channel: src.channel === 'app' ? 'sms' : 'app', feltAt: t, due: t, expect: 'duplicate' });
       continue;
     }
