@@ -3,9 +3,13 @@
 // Usage:
 //   bun scripts/run_simulation.ts [--scenario synthetic|replay_xb] [--preset east_flank|summit|north_west] [--level 3]
 //                                 [--lat 4.19 --lon 9.21] [--xb xb_evt_20060215T003653] [--reports 20] [--fakes 0.15]
-//                                 [--no-wokwi] [--no-virtual] [--no-reports] [--check]
+//                                 [--no-wokwi] [--no-virtual] [--no-reports] [--check] [--stop-after <seconds>]
+//   bun scripts/run_simulation.ts --stop [--run <id>]      stops the active run (simulation-stop), like the dashboard's Stop
 //   bun scripts/run_simulation.ts --reset [--run <id>]     deletes simulation data (all runs, or one)
 // --check exits 1 unless the run finishes with a confirmed event (synthetic) or an event at all (replay).
+// --stop-after N stops the run N seconds after it started; with --check it exits 1 unless the run ends 'stopped'
+// and at most one step (a task already under way) is written by the run after the stop; the database's own late steps
+// (device acks, an alert already being delivered) are listed, not counted.
 import { adminToken, arg, FN, flag, log, PUBLISHABLE_KEY, sleep, SUPABASE_URL } from './lib.ts';
 
 async function fn(name: string, body: unknown, method = 'POST') {
@@ -27,6 +31,12 @@ if (flag('reset')) {
   log('reset:', JSON.stringify(await fn('simulation-reset', run ? { runId: run } : { all: true })));
   process.exit(0);
 }
+if (flag('stop')) {
+  const run = arg('run');
+  log('stop:', JSON.stringify(await fn('simulation-stop', run ? { runId: run } : {})));
+  process.exit(0);
+}
+const stopAfterS = arg('stop-after') ? Number(arg('stop-after')) : null;
 
 const body = {
   scenario: arg('scenario', 'synthetic'), preset: arg('preset', 'east_flank'), level: Number(arg('level', '3')),
@@ -39,17 +49,33 @@ const started = await fn('simulation-start', body);
 log(`started ${started.code} (${started.runId}) · origin ${started.originTime} · ${started.stations} stations, ${started.reports} reports` +
   (started.wokwi ? ` · Wokwi ${started.wokwi.device} fires ${started.wokwi.fireAt} at ${started.wokwi.amplitudeG} g` : ''));
 
-let seen = 0, run: any = null, endedAt = 0;
+let seen = 0, run: any = null, endedAt = 0, stopSent = false;
 const t0 = Date.now();
 while (Date.now() - t0 < 180_000) {
   run = await getRun(started.runId);
   for (const s of (run?.steps ?? []).slice(seen)) log(`${s.state === 'ok' ? '✓' : s.state === 'warn' ? '!' : s.state === 'fail' ? '✕' : '…'} ${s.label}`);
   seen = run?.steps?.length ?? seen;
+  if (stopAfterS !== null && !stopSent && Date.now() - t0 >= stopAfterS * 1000) {
+    stopSent = true;
+    log('stopping:', JSON.stringify(await fn('simulation-stop', { runId: started.runId })));
+  }
   // Keep listening a few seconds after the end: send-alert logs the exercise delivery when the SMS are out.
-  if (run && ['done', 'failed'].includes(run.status)) { endedAt ||= Date.now(); if (Date.now() - endedAt > 10_000) break; }
+  if (run && ['done', 'failed', 'stopped'].includes(run.status)) { endedAt ||= Date.now(); if (Date.now() - endedAt > 10_000) break; }
   await sleep(1000);
 }
 log(`run ${run?.status} · summary ${JSON.stringify(run?.summary)}`);
+if (flag('check') && stopAfterS !== null) {
+  // Steps after the stop: only the database's own (device acks, an alert already being delivered) may appear.
+  const steps: any[] = run?.steps ?? [];
+  const at = steps.findIndex((s) => s.key === 'stopped');
+  const late = at < 0 ? [] : steps.slice(at + 1);
+  const fromRun = late.filter((s) => !['wokwi_ack', 'wokwi_done', 'command_expired', 'alert_exercise_sent', 'seismoscope_reading'].includes(s.key));
+  late.forEach((s) => log(`  after the stop: ${s.key} · ${s.label}`));
+  // One task already under way when the stop arrived (a pick or a report) may still finish and log its step.
+  const ok = run?.status === 'stopped' && at >= 0 && !!run.finished_at && fromRun.length <= 1;
+  log(ok ? 'CHECK PASS' : `CHECK FAIL (status ${run?.status}, stop step ${at >= 0}, run steps after the stop: ${fromRun.map((s) => s.key).join(', ') || 'none'})`);
+  process.exit(ok ? 0 : 1);
+}
 if (flag('check')) {
   const ok = run?.status === 'done' && (body.scenario === 'replay_xb' ? !!run.summary?.eventId : run.summary?.status === 'confirmed');
   log(ok ? 'CHECK PASS' : 'CHECK FAIL');

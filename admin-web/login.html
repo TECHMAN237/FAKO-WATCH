@@ -9,109 +9,71 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
 <style>
-:root {
-  --ink: #2A1D17; --ink-2: #4A3329; --ink-3: #33241D; --cream: #FBF6F1; --card: #FFFFFF;
-  --line: #EFE4DA; --field: #E3D6CB; --muted: #6B5A50; --muted-2: #5E524B; --on-ink: #F5ECE6; --on-ink-muted: #D9C9BE;
-  --orange: #F26A1B; --orange-soft: #F7935B; --primary: #C9480E; --primary-hover: #B23F0A; --link: #B23F0A;
-  --ok-bg: #E7F4EA; --ok: #1E6B34; --err-bg: #FDECEA; --err: #A12A1B; --info-bg: #FFF1D6; --info: #7A4A00;
-}
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--cream); color: var(--ink); -webkit-font-smoothing: antialiased; }
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 [hidden] { display: none !important; }
 
 /* Full-page photo background */
 body.login { min-height: 100vh; background-color: #1b1512; color: #FFFFFF; overflow-x: hidden; }
-body.login .page-bg {
-  position: fixed; inset: 0; z-index: 0;
-  background: url("assets/mountain-trail.jpg") center/cover no-repeat;
-  background-color: #1b1512;
-}
-body.login .page-overlay {
-  position: fixed; inset: 0; z-index: 0;
-  background: linear-gradient(90deg, rgba(10,14,16,.70) 0%, rgba(10,14,16,.40) 50%, rgba(10,14,16,.60) 100%);
-}
+body.login .page-bg { position: fixed; inset: 0; z-index: 0; background: url("assets/mountain-trail.jpg") center/cover no-repeat; background-color: #1b1512; }
+body.login .page-overlay { position: fixed; inset: 0; z-index: 0; background: linear-gradient(90deg, rgba(10,14,16,.70) 0%, rgba(10,14,16,.40) 50%, rgba(10,14,16,.60) 100%); }
 
 body.login .shell {
-  position: relative; z-index: 1;
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas:
-    "brand panel"
-    "hero panel"
-    "wave wave";
-  align-items: center;
-  column-gap: 48px;
-  padding: 40px 56px 48px;
-  max-width: 1400px;
-  margin: 0 auto;
-  width: 100%;
+  position: relative; z-index: 1; min-height: 100vh;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); grid-template-rows: auto 1fr auto;
+  grid-template-areas: "brand panel" "hero panel" "wave wave";
+  align-items: center; column-gap: 48px; padding: 40px 56px 48px; max-width: 1400px; margin: 0 auto; width: 100%;
 }
 
-/* Brand (top left) */
+/* Brand (top left) and hero (left) */
 body.login .brand { grid-area: brand; align-self: start; }
 body.login .wordmark { display: flex; align-items: center; gap: 12px; font-size: 27px; font-weight: 800; letter-spacing: -0.01em; color: #F5ECE6; }
-body.login .wordmark img { display: block; flex: none; }
-
-/* Hero (left, vertically centered with card) */
+body.login .wordmark img { display: block; flex: none; object-fit: contain; }
 body.login .hero { grid-area: hero; align-self: center; max-width: 560px; padding: 24px 0; }
 body.login .lead { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; color: #F5ECE6; }
 body.login .lead em { font-style: normal; color: #F26A1B; }
 body.login .sub { margin: 14px 0 0; max-width: 440px; font-size: 15px; line-height: 1.55; color: #F0E6DF; }
 
-/* Form panel (right, vertically centered) */
+/* Account card (right) */
 body.login .panel { grid-area: panel; align-self: center; justify-self: end; width: 100%; display: flex; justify-content: flex-end; }
 body.login .card {
-  width: min(92vw, 380px);
-  padding: 28px;
-  border-radius: 20px;
-  background: rgba(255,255,255,.12);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-  border: 1px solid rgba(255,255,255,.25);
-  box-shadow: 0 12px 40px rgba(0,0,0,.35);
-  display: flex; flex-direction: column; gap: 14px;
-  color: #FFFFFF;
+  width: min(92vw, 400px); padding: 28px; border-radius: 20px;
+  background: rgba(255,255,255,.12); backdrop-filter: blur(14px) saturate(120%); -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid rgba(255,255,255,.25); box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; gap: 14px; color: #FFFFFF;
 }
-@supports not (backdrop-filter: blur(1px)) {
-  body.login .card { background: rgba(20,16,14,.78); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  body.login .card { background: rgba(20,16,14,.92); backdrop-filter: none; -webkit-backdrop-filter: none; }
-}
+@supports not (backdrop-filter: blur(1px)) { body.login .card { background: rgba(20,16,14,.78); } }
+@media (prefers-reduced-transparency: reduce) { body.login .card { background: rgba(20,16,14,.92); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+body.login .card > section { display: flex; flex-direction: column; gap: 14px; }
 
 body.login .eyebrow { font-size: 12px; font-weight: 600; color: rgba(255,255,255,.78); letter-spacing: 0.04em; text-transform: uppercase; }
-body.login h1 { margin: 2px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; color: #FFFFFF; }
-body.login .hint { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.82); }
-body.login .small { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.78); margin: 0; }
-body.login form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
-body.login .field { display: flex; flex-direction: column; gap: 6px; }
-body.login .field label, body.login .label-row { font-size: 13px; font-weight: 700; color: #FFFFFF; }
-body.login .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-body.login .input-wrap { position: relative; display: flex; }
-body.login input[type=email], body.login input[type=password], body.login input[type=text] {
-  width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 12px;
-  background: rgba(255,255,255,.14); color: #FFFFFF; font: inherit; font-size: 16px; transition: border-color .15s, box-shadow .15s;
-}
-body.login .input-wrap input { padding-right: 72px; }
-body.login input::placeholder { color: rgba(255,255,255,.65); }
-body.login input:focus { outline: 2px solid #FFB38A; outline-offset: 2px; border-color: rgba(255,255,255,.55); box-shadow: none; }
-body.login .toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #FFB38A; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-body.login .toggle:hover { background: rgba(255,255,255,.1); color: #FFD0B8; }
+body.login h1 { margin: -10px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; color: #FFFFFF; }
+body.login .hint { margin: -4px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.82); }
+body.login .small, body.login .fine { margin: 0; font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.72); }
 
-body.login .btn { min-height: 48px; height: 48px; padding: 0 18px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color .15s, border-color .15s, filter .15s; }
-body.login .btn:disabled { opacity: 0.65; cursor: progress; }
+/* Sign in / Sign up switch */
+body.login .switch { display: flex; background: rgba(255,255,255,.14); border-radius: 12px; padding: 3px; gap: 3px; }
+body.login .switch button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+body.login .switch button[aria-selected="true"] { background: #FFFFFF; color: #2A1D17; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+
+body.login form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+body.login .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: #FFFFFF; }
+body.login .field input {
+  width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.94); color: #2A1D17; padding: 0 14px; font: inherit; font-size: 16px; font-weight: 500;
+}
+body.login .field input:focus { outline: 2px solid #FFB38A; outline-offset: 2px; }
+
+body.login .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 18px; border-radius: 12px; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; transition: filter .15s, background-color .15s; }
+body.login .btn:disabled { opacity: .7; cursor: progress; }
 body.login .btn-primary { border: 0; background: #CC4A0C; color: #FFFFFF; }
 body.login .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
 body.login .btn-secondary { border: 1px solid rgba(255,255,255,.55); background: transparent; color: #FFFFFF; }
 body.login .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,.1); }
-body.login .linkish { padding: 0; border: 0; background: none; color: #FFB38A; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-body.login .linkish:hover { color: #FFD0B8; text-decoration: underline; }
+body.login .linkish { align-self: flex-start; padding: 0; border: 0; background: none; color: #FFD7C2; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left; }
+body.login .linkish:hover { color: #FFFFFF; text-decoration: underline; }
 body.login :focus-visible { outline: 2px solid #FFB38A; outline-offset: 2px; }
-body.login input:focus-visible { outline: 2px solid #FFB38A; outline-offset: 2px; }
-
 
 body.login .msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
 body.login .msg:empty { display: none; }
@@ -120,49 +82,28 @@ body.login .msg.success { background: rgba(30,107,52,.35); color: #E7F7EA; borde
 body.login .msg.info { background: rgba(255,255,255,.14); color: #FFFFFF; border: 1px solid rgba(255,255,255,.22); }
 
 body.login .sent-icon { width: 52px; height: 52px; border-radius: 16px; background: rgba(255,179,138,.2); display: flex; align-items: center; justify-content: center; }
-body.login .sent-icon svg { stroke: #FFB38A; }
-body.login .loading { display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,.85); font-size: 14px; }
+body.login .loading { flex-direction: row !important; align-items: center; gap: 10px !important; color: rgba(255,255,255,.85); font-size: 14px; }
 body.login .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.25); border-top-color: #FFB38A; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Wave block (bottom center) */
-body.login .wave-block {
-  grid-area: wave;
-  justify-self: center;
-  align-self: end;
-  width: min(720px, 80vw);
-  margin-top: 28px;
-  padding-bottom: 0;
-  text-align: center;
-}
+/* Seismic trace (bottom centre) */
+body.login .wave-block { grid-area: wave; justify-self: center; align-self: end; width: min(720px, 80vw); margin-top: 28px; text-align: center; }
 body.login .trace { display: block; width: 100%; height: 64px; }
 body.login .note { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 13px; color: #F0E6DF; }
 body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC27A; flex: none; }
 
 @media (max-width: 899px) {
   body.login .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto auto;
-    grid-template-areas:
-      "brand"
-      "hero"
-      "panel"
-      "wave";
-    justify-items: center;
-    align-content: start;
-    gap: 20px;
-    padding: 24px 20px 32px;
+    grid-template-columns: 1fr; grid-template-rows: auto auto auto auto;
+    grid-template-areas: "brand" "hero" "panel" "wave";
+    justify-items: center; align-content: start; gap: 20px; padding: 24px 16px 32px;
   }
-  body.login .brand { justify-self: start; }
-  body.login .hero { max-width: 560px; padding: 8px 0 4px; text-align: left; justify-self: start; }
+  body.login .brand, body.login .hero { justify-self: start; }
+  body.login .hero { max-width: 560px; padding: 8px 0 4px; }
   body.login .lead { font-size: 28px; }
   body.login .panel { justify-self: center; justify-content: center; }
-  body.login .card { width: min(92vw, 380px); }
+  body.login .card { width: min(92vw, 400px); }
   body.login .wave-block { width: min(720px, 80vw); margin-top: 20px; }
-}
-@media (max-width: 420px) {
-  body.login .hero { justify-self: center; text-align: left; }
-  body.login .brand { justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { body.login .spinner { animation-duration: 2.4s; } body.login * { transition: none !important; } }
 </style>
@@ -173,85 +114,85 @@ body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC2
 <div class="shell">
   <header class="brand" aria-label="Fako Watch">
     <div class="wordmark">
-      <img src="assets/fakowatch-icon.png" alt="Fako Watch" width="118" height="60" style="display:block;object-fit:contain">
+      <img src="assets/fakowatch-icon.png" alt="" width="118" height="60">
       <span>Fako Watch</span>
     </div>
   </header>
 
   <section class="hero" aria-label="Introduction">
     <p class="lead">Live seismic and volcanic monitoring for <em>Mount Cameroon</em>.</p>
-    <p class="sub">Stations, seismoscopes and eyewitness reports in one place, for Civil Protection and the geophysics team.</p>
+    <p class="sub">Real-time stations, seismoscopes and eyewitness reports from the slopes.</p>
   </section>
 
   <main class="panel">
     <div class="card">
-      <div id="message" class="msg" role="status" aria-live="polite"></div>
-
       <section id="view-loading" class="loading" aria-label="Loading"><span class="spinner" aria-hidden="true"></span>Checking your session…</section>
 
+      <!-- Sign in and sign up share one form; the switch changes the mode. -->
       <section id="view-signin" hidden>
-        <div class="eyebrow">Analyst console</div>
-        <h1>Sign in</h1>
-        <p class="hint">Use the email address your team admin invited.</p>
-        <form id="signin-form" novalidate style="margin-top: 10px">
-          <div class="field">
-            <label for="signin-email">Email</label>
+        <div class="eyebrow">Account</div>
+        <h1 id="auth-title">Sign in</h1>
+        <p class="hint" id="auth-hint">Use the email and password for your Fako Watch account.</p>
+        <div class="switch" role="tablist" aria-label="Account action">
+          <button type="button" id="tab-signin" role="tab" aria-selected="true" aria-controls="signin-form">Sign in</button>
+          <button type="button" id="tab-signup" role="tab" aria-selected="false" aria-controls="signin-form">Sign up</button>
+        </div>
+        <form id="signin-form" novalidate>
+          <label class="field" for="signin-email">Email
             <input id="signin-email" type="email" name="email" autocomplete="email" inputmode="email" required>
-          </div>
-          <div class="field">
-            <div class="label-row"><label for="signin-password">Password</label><button type="button" class="linkish" id="to-forgot">Forgot password?</button></div>
-            <div class="input-wrap">
-              <input id="signin-password" type="password" name="password" autocomplete="current-password" required>
-              <button type="button" class="toggle" data-toggle="signin-password" aria-pressed="false" aria-label="Show password">Show</button>
-            </div>
-          </div>
+          </label>
+          <label class="field" for="signin-password">Password
+            <input id="signin-password" type="password" name="password" autocomplete="current-password" required>
+          </label>
+          <label class="field" id="confirm-field" for="signin-confirm" hidden>Confirm password
+            <input id="signin-confirm" type="password" name="confirm" autocomplete="new-password">
+          </label>
+          <div class="msg" data-msg role="status" aria-live="polite"></div>
           <button id="signin-submit" type="submit" class="btn btn-primary">Sign in</button>
         </form>
+        <button type="button" class="linkish" id="to-forgot">Forgot password?</button>
+        <p class="fine" id="signup-note" hidden>A new account sees the dashboard once an administrator has given it access.</p>
       </section>
 
       <section id="view-forgot" hidden>
         <div class="eyebrow">Password help</div>
         <h1>Reset your password</h1>
         <p class="hint">Enter your email. We will send a link to choose a new password.</p>
-        <form id="forgot-form" novalidate style="margin-top: 10px">
-          <div class="field">
-            <label for="forgot-email">Email</label>
+        <form id="forgot-form" novalidate>
+          <label class="field" for="forgot-email">Email
             <input id="forgot-email" type="email" name="email" autocomplete="email" inputmode="email" required>
-          </div>
+          </label>
+          <div class="msg" data-msg role="status" aria-live="polite"></div>
           <button id="forgot-submit" type="submit" class="btn btn-primary">Send reset link</button>
-          <button type="button" class="linkish back" style="align-self: flex-start">Back to sign in</button>
         </form>
+        <button type="button" class="linkish back">Back to sign in</button>
       </section>
 
       <section id="view-sent" hidden>
         <div class="sent-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"></path><path d="M3 7l9 6 9-6"></path></svg></div>
-        <h1 style="margin-top: 12px">Check your inbox</h1>
+        <h1 style="margin-top: 0">Check your inbox</h1>
         <p class="hint" id="sent-text"></p>
-        <p class="small" style="margin-top: 10px">Nothing after a few minutes? Check your spam folder, then try again.</p>
-        <button type="button" class="btn btn-secondary back" style="margin-top: 14px; width: 100%">Back to sign in</button>
+        <p class="small">Nothing after a few minutes? Check your spam folder, then try again.</p>
+        <button type="button" class="btn btn-secondary back">Back to sign in</button>
       </section>
 
       <section id="view-set-password" hidden>
         <div class="eyebrow">Account</div>
         <h1 id="set-password-title">Set a new password</h1>
         <p class="hint">For <strong id="set-password-email"></strong>. Use at least 8 characters.</p>
-        <form id="password-form" novalidate style="margin-top: 10px">
-          <div class="field">
-            <label for="new-password">New password</label>
-            <div class="input-wrap">
-              <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
-              <button type="button" class="toggle" data-toggle="new-password" aria-pressed="false" aria-label="Show password">Show</button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="confirm-password">Confirm password</label>
+        <form id="password-form" novalidate>
+          <label class="field" for="new-password">New password
+            <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <label class="field" for="confirm-password">Confirm password
             <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
-          </div>
+          </label>
+          <div class="msg" data-msg role="status" aria-live="polite"></div>
           <button id="password-submit" type="submit" class="btn btn-primary">Save and continue</button>
         </form>
       </section>
 
-      <noscript><div class="msg error">Fako Watch admin needs JavaScript to sign in.</div></noscript>
+      <noscript><div class="msg error">Fako Watch needs JavaScript to sign in.</div></noscript>
     </div>
   </main>
 
@@ -273,16 +214,22 @@ body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC2
   var VIEWS = ['loading', 'signin', 'forgot', 'sent', 'set-password'];
   var A = window.FakoAuth;
   var params = new URLSearchParams(location.search);
-  var msg = $('message');
+  var current = 'loading';
+  var mode = params.get('mode') === 'signup' ? 'signup' : 'signin';
 
+  // Each view has its own message line; setMessage writes to the one on screen.
+  function msgBox() { return $('view-' + current).querySelector('[data-msg]'); }
+  function setMessage(kind, text) {
+    var box = msgBox();
+    if (!box) return;
+    box.className = 'msg' + (kind ? ' ' + kind : '');
+    box.textContent = text || '';
+  }
   function show(view) {
     VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== view; });
+    current = view;
     var first = $('view-' + view).querySelector('input');
     if (first) first.focus();
-  }
-  function setMessage(kind, text) {
-    msg.className = 'msg' + (kind ? ' ' + kind : '');
-    msg.textContent = text || '';
   }
   function busy(btn, on, label) {
     if (on) { btn.dataset.label = btn.textContent; btn.textContent = label; btn.disabled = true; }
@@ -294,7 +241,10 @@ body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC2
     var text = (error && error.message) || '';
     var status = error && error.status;
     if (code === 'invalid_credentials' || /invalid login credentials/i.test(text)) return 'Email or password is incorrect.';
-    if (code === 'email_not_confirmed' || /email not confirmed/i.test(text)) return 'This email is not confirmed yet. Open the invitation email first, or ask an admin to send it again.';
+    if (code === 'email_not_confirmed' || /email not confirmed/i.test(text)) return 'This email is not confirmed yet. Open the confirmation or invitation email first.';
+    if (code === 'signup_disabled' || /signups? not allowed/i.test(text)) return 'Sign-up is closed on this server. Ask an administrator for an account.';
+    if (code === 'user_already_exists' || /already registered/i.test(text)) return 'An account with this email already exists. Sign in instead.';
+    if (/error sending (confirmation|recovery|magic link|invite)? ?e?mail/i.test(text)) return 'The server could not send the email to this address yet (its email service is not set up). Ask an administrator to create your account.';
     if (status === 429 || /rate limit/i.test(text) || code.indexOf('over_') === 0) return 'Too many attempts. Wait a minute, then try again.';
     if (code === 'same_password') return 'Choose a password different from your current one.';
     if (code === 'weak_password') return text || 'This password is too weak. Use a longer one.';
@@ -306,26 +256,41 @@ body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC2
     return code === 'otp_disabled' || code === 'user_not_found' || /signups? not allowed/i.test((error && error.message) || '');
   }
   function fail(btn) { return function (err) { busy(btn, false); setMessage('error', friendly(err)); }; }
-  function showSent(text) { $('sent-text').textContent = text; setMessage(); show('sent'); }
+  function showSent(text) { $('sent-text').textContent = text; show('sent'); }
 
-  if (!A) { $('view-loading').hidden = true; setMessage('error', 'The sign-in script did not load. Reload the page.'); return; }
+  // Sign in / Sign up switch.
+  function setMode(m) {
+    mode = m;
+    var signup = m === 'signup';
+    $('tab-signin').setAttribute('aria-selected', String(!signup));
+    $('tab-signup').setAttribute('aria-selected', String(signup));
+    $('auth-title').textContent = signup ? 'Create account' : 'Sign in';
+    $('auth-hint').textContent = signup ? 'Create an account with your email and a password.' : 'Use the email and password for your Fako Watch account.';
+    $('confirm-field').hidden = !signup;
+    $('signin-confirm').required = signup;
+    $('signin-password').autocomplete = signup ? 'new-password' : 'current-password';
+    $('signin-submit').textContent = signup ? 'Create account' : 'Sign in';
+    $('signup-note').hidden = !signup;
+    setMessage();
+  }
+  $('tab-signin').addEventListener('click', function () { setMode('signin'); $('signin-email').focus(); });
+  $('tab-signup').addEventListener('click', function () { setMode('signup'); $('signin-email').focus(); });
+
+  if (!A) { $('view-loading').hidden = true; show('signin'); setMessage('error', 'The sign-in script did not load. Reload the page.'); return; }
 
   var next = A.safeNext(params.get('next'));
   var hp = A.hashParams();            // read before the Supabase client consumes the hash
   var linkType = hp.get('type');
   var linkError = hp.get('error_description');
   var client;
-  try { client = A.client(); } catch (e) { $('view-loading').hidden = true; setMessage('error', e.message); return; }
-
-  if (params.get('signedout')) setMessage('info', 'You are signed out.');
+  try { client = A.client(); } catch (e) { show('signin'); setMessage('error', e.message); return; }
+  // Email links (confirmation, reset) come back to this page.
+  var here = location.origin + location.pathname;
 
   client.auth.getSession().then(function (res) {
     var session = res && res.data ? res.data.session : null;
     // The client has read any email-link tokens or errors by now; keep them out of the address bar.
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    if (linkError) {
-      setMessage('error', /expired|invalid/i.test(linkError) ? 'This email link is invalid or has expired. Request a new one below.' : linkError);
-    }
     if (linkType === 'invite' || linkType === 'recovery') {
       if (session) {
         $('set-password-title').textContent = linkType === 'invite' ? 'Welcome. Set your password' : 'Set a new password';
@@ -333,31 +298,48 @@ body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC2
         show('set-password');
         return;
       }
+      show('signin'); setMode(mode);
       setMessage('error', 'This email link is invalid or has expired. Request a new one below.');
-    } else if (session) {
-      location.replace(next);
       return;
     }
-    show('signin');
-  }, function () { show('signin'); });
+    if (session) { location.replace(next); return; } // confirmed sign-up links land here too
+    show('signin'); setMode(mode);
+    if (linkError) setMessage('error', /expired|invalid/i.test(linkError) ? 'This email link is invalid or has expired. Request a new one below.' : linkError);
+    else if (params.get('signedout')) setMessage('info', 'You are signed out.');
+  }, function () { show('signin'); setMode(mode); });
 
   $('signin-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var email = $('signin-email').value.trim();
     var password = $('signin-password').value;
-    if (!validEmail(email)) { setMessage('error', 'Enter a valid email address.'); $('signin-email').focus(); return; }
-    if (!password) { setMessage('error', 'Enter your password.'); $('signin-password').focus(); return; }
     var btn = $('signin-submit');
-    busy(btn, true, 'Signing in…'); setMessage();
-    client.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
-      if (r.error) { busy(btn, false); setMessage('error', friendly(r.error)); return; }
-      location.replace(next);
+    if (!validEmail(email)) { setMessage('error', 'Enter a valid email address.'); $('signin-email').focus(); return; }
+    if (mode === 'signin') {
+      if (!password) { setMessage('error', 'Enter your password.'); $('signin-password').focus(); return; }
+      busy(btn, true, 'Signing in…'); setMessage();
+      client.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
+        if (r.error) { busy(btn, false); setMessage('error', friendly(r.error)); return; }
+        location.replace(next);
+      }, fail(btn));
+      return;
+    }
+    // Sign up. No role is sent: the account gets dashboard access only when an admin sets its role (Settings).
+    if (password.length < 8) { setMessage('error', 'Use at least 8 characters.'); $('signin-password').focus(); return; }
+    if (password !== $('signin-confirm').value) { setMessage('error', 'The two passwords do not match.'); $('signin-confirm').focus(); return; }
+    busy(btn, true, 'Creating account…'); setMessage();
+    client.auth.signUp({ email: email, password: password, options: { emailRedirectTo: here } }).then(function (r) {
+      busy(btn, false);
+      if (r.error) { setMessage('error', friendly(r.error)); return; }
+      if (r.data && r.data.session) { location.replace(next); return; } // no email confirmation on this server
+      // Same answer whether or not the email already had an account (no account enumeration).
+      showSent('If ' + email + ' is new here, a confirmation link is on its way. Open it, then sign in. ' +
+        'An administrator must still give your account access before you can see the dashboard.');
     }, fail(btn));
   });
 
   $('to-forgot').addEventListener('click', function () {
     $('forgot-email').value = $('signin-email').value.trim();
-    setMessage(); show('forgot');
+    show('forgot'); setMessage();
   });
 
   $('forgot-form').addEventListener('submit', function (e) {
@@ -366,7 +348,7 @@ body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC2
     if (!validEmail(email)) { setMessage('error', 'Enter a valid email address.'); $('forgot-email').focus(); return; }
     var btn = $('forgot-submit');
     busy(btn, true, 'Sending…'); setMessage();
-    client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }).then(function (r) {
+    client.auth.resetPasswordForEmail(email, { redirectTo: here }).then(function (r) {
       busy(btn, false);
       if (r.error && !isUnknownUser(r.error)) { setMessage('error', friendly(r.error)); return; }
       showSent('If ' + email + ' has an account, a link to choose a new password is on its way.');
@@ -387,18 +369,7 @@ body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC2
   });
 
   Array.prototype.forEach.call(document.querySelectorAll('.back'), function (b) {
-    b.addEventListener('click', function () { setMessage(); show('signin'); });
-  });
-
-  Array.prototype.forEach.call(document.querySelectorAll('[data-toggle]'), function (b) {
-    b.addEventListener('click', function () {
-      var input = $(b.getAttribute('data-toggle'));
-      var reveal = input.type === 'password';
-      input.type = reveal ? 'text' : 'password';
-      b.textContent = reveal ? 'Hide' : 'Show';
-      b.setAttribute('aria-pressed', String(reveal));
-      b.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
-    });
+    b.addEventListener('click', function () { show('signin'); setMode('signin'); });
   });
 })();
 </script>

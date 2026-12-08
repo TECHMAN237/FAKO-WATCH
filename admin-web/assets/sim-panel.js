@@ -2,7 +2,8 @@
    Load after fako-api.js, fako-live.js and fako-runtime.js. Components: <dc-import name="SimBanner"> and
    <dc-import name="SimPanel" open="{{simOpen}}" on-close="{{closeSim}}">.
    Everything shown comes from the database: simulation_runs (steps written by the backend), device_commands and
-   sensors (heartbeats), followed with Realtime. The panel only starts runs (simulation-start) and resets them. */
+   sensors (heartbeats), followed with Realtime. The panel only starts runs (simulation-start), stops them
+   (simulation-stop, also from the banner) and resets them. */
 (function () {
   'use strict';
 
@@ -74,7 +75,25 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
-  window.FakoSim = { store: S, refresh: refresh, start: start, isActive: isActive, plannedEpicenter: plannedEpicenter, elapsed: elapsed };
+  // Stop the active run (simulation-stop): no more readings or reports, the Wokwi command and any [EXERCISE] alert
+  // not sent yet are cancelled. What the run already created stays, tagged SIM, until "Reset simulation data".
+  var stopping = false;
+  function canStop() { return isActive(S.run) && (S.role === 'admin' || S.role === 'analyst'); }
+  function stopRun() {
+    var run = S.run;
+    if (!canStop() || stopping) return;
+    if (!window.confirm('Stop ' + run.code + ' now?\n\nNo more readings or reports are sent, and the Wokwi command and any [EXERCISE] alert not sent yet are cancelled. ' +
+      'What the run already created stays (tagged SIM) until you reset simulation data.')) return;
+    stopping = true; notify();
+    FakoApi.fn('simulation-stop', { runId: run.id }).then(function (r) {
+      FakoApi.toast(r.code + ' stopped' + (r.alertsCancelled ? ' · ' + r.alertsCancelled + ' exercise alert(s) cancelled' : ''));
+      return refresh();
+    }).catch(function (e) { FakoApi.toast(e.message, 'error'); return refresh(); })
+      .then(function () { stopping = false; notify(); });
+  }
+  function stopLabel() { return stopping ? 'Stopping…' : 'Stop simulation'; }
+
+  window.FakoSim = { store: S, refresh: refresh, start: start, isActive: isActive, plannedEpicenter: plannedEpicenter, elapsed: elapsed, canStop: canStop, stop: stopRun };
 
   // ── SimBanner ────────────────────────────────────────────────────────────
   // Wrapped in a stable element (display: contents) so the page's DOM positions never shift when it appears.
@@ -86,6 +105,7 @@
     '<span>{{scenario}} · {{status}} · {{elapsed}} · simulated items are tagged SIM, alerts EXERCISE</span>',
     '<sc-if value="{{onMonitor}}"><button onClick="{{openPanel}}" style="margin-left: auto; min-height: 32px; padding: 5px 12px; border: 0; border-radius: 999px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 700">Show run timeline</button></sc-if>',
     '<sc-if value="{{showLink}}"><a href="index.html?sim=1" style="margin-left: auto; color: #2A1D17; font-weight: 800">Follow the run</a></sc-if>',
+    '<sc-if value="{{canStop}}"><button onClick="{{stopRun}}" disabled="{{stopping}}" title="Stop this simulation run" style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 0; border-radius: 999px; background: #FFFFFF; color: #A3271B; font-size: 12px; font-weight: 800"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #A3271B"></span>{{stopLabel}}</button></sc-if>',
     '</div>',
     '</sc-if>',
     '</div>'
@@ -99,7 +119,8 @@
           show: show, code: r ? r.code : '', status: r ? r.status : '', elapsed: elapsed(r),
           scenario: r ? (r.scenario === 'replay_xb' ? 'Replay of a real XB event' : 'Synthetic event') : '',
           onMonitor: !!this.props.onMonitor, showLink: !this.props.onMonitor,
-          openPanel: function () { FakoLive.emit('openSimPanel'); }
+          openPanel: function () { FakoLive.emit('openSimPanel'); },
+          canStop: canStop(), stopRun: stopRun, stopping: stopping, stopLabel: stopLabel()
         };
       }
     }
@@ -170,6 +191,7 @@
     '<sc-if value="{{hasRun}}">',
     '<section aria-label="Run timeline" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: #FBF6F1; border: 1px solid #F1E7DE">',
     '<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><div style="display: flex; align-items: center; gap: 8px"><span style="{{runStatusStyle}}">{{runStatus}}</span><strong style="font-size: 14px">Run #{{run.code}}</strong></div><span style="font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums">{{elapsed}}</span></div>',
+    '<sc-if value="{{canStop}}"><button onClick="{{stopRun}}" disabled="{{stopping}}" style="' + BTN + 'display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid #E8B4AC; background: #FFFFFF; color: #A3271B"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #A3271B"></span>{{stopLabel}}</button></sc-if>',
     '<sc-if value="{{waitingWokwi}}"><div role="status" style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #FFF1D6; border: 1px solid #F2C46B; color: #6E4300; font-size: 12px; line-height: 1.45"><span class="fako-spin" style="margin-top: 2px"></span><span><strong>Waiting for Wokwi… start the simulator in Antigravity.</strong> In Antigravity: Wokwi → Select Config File → firmware/seismoscope/wokwi.toml → Start Simulation. {{waitText}}</span></div></sc-if>',
     '<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">',
     '<sc-for list="{{milestones}}" as="m"><li style="{{m.style}}"><span style="{{m.iconStyle}}">{{m.icon}}</span><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px; font-weight: 700">{{m.title}}</span><span style="font-size: 12px; color: #5E524B; overflow-wrap: anywhere">{{m.text}}</span></div><span style="margin-left: auto; font-size: 11px; color: #6B5A50; font-variant-numeric: tabular-nums">{{m.time}}</span></li></sc-for>',
@@ -222,29 +244,31 @@
         var counts = params.counts || {};
         var t = function (s) { return s ? FakoApi.time(s.t, true) : ''; };
         var done = !isActive(run);
+        // After a stop, the milestones that were never reached are skipped, not failed.
+        var missed = run.status === 'stopped' ? 'skip' : 'fail';
         var out = [];
         var add = function (title, state, text, s) { out.push({ title: title, state: state, text: text, time: t(s) }); };
 
         // 1. Run started
         var st = has('started'), sc0 = has('scenario');
-        add('Run started', st ? 'done' : done ? 'fail' : 'active', sc0 ? sc0.label : st ? st.label : 'Creating the run…', st);
+        add('Run started', st ? 'done' : done ? missed : 'active', sc0 ? sc0.label : st ? st.label : 'Creating the run…', st);
 
         // 2. Station picks (x/N)
         var picks = all('station_pick'), lastPick = picks[picks.length - 1], nSt = counts.stations || 0;
-        add('Station picks (' + picks.length + '/' + (nSt || '?') + ')', nSt && picks.length >= nSt ? 'done' : picks.length ? 'active' : done ? 'fail' : 'wait',
+        add('Station picks (' + picks.length + '/' + (nSt || '?') + ')', nSt && picks.length >= nSt ? 'done' : picks.length ? 'active' : done ? missed : 'wait',
           lastPick ? lastPick.label : 'First P wave expected at ' + FakoApi.time(run.origin_time, true), lastPick);
 
         // 3–5. Wokwi: command, acknowledgement (or virtual fallback), seismoscope reading
         if (params.includeWokwi) {
           var sent = has('command_sent');
-          add('Command sent to ' + FakoLive.WOKWI, sent ? 'done' : done ? 'fail' : 'wait', sent ? sent.label : 'Not sent yet', sent);
+          add('Command sent to ' + FakoLive.WOKWI, sent ? 'done' : done ? missed : 'wait', sent ? sent.label : 'Not sent yet', sent);
           var ack = has('wokwi_ack'), wd = has('wokwi_done'), vf = has('virtual_fallback'), miss = has('wokwi_missing') || has('command_expired');
           if (ack) add('Wokwi acknowledged', ack.state === 'warn' ? 'warn' : 'done', ack.label + (wd ? ' · ' + wd.label : ''), ack);
           else if (vf) add('Virtual fallback used', 'warn', vf.label, vf);
           else if (miss) add('Wokwi did not answer', 'warn', miss.label, miss);
-          else add('Wokwi acknowledged', done ? 'fail' : sent ? 'active' : 'wait', sent ? 'Waiting for ' + FakoLive.WOKWI + ' to poll its commands (every 2 s)' : '', null);
+          else add('Wokwi acknowledged', done ? missed : sent ? 'active' : 'wait', sent ? 'Waiting for ' + FakoLive.WOKWI + ' to poll its commands (every 2 s)' : '', null);
           var sc = has('seismoscope_reading');
-          add('Seismoscope reading received', sc ? (sc.state === 'warn' ? 'warn' : 'done') : done ? 'fail' : 'wait',
+          add('Seismoscope reading received', sc ? (sc.state === 'warn' ? 'warn' : 'done') : done ? missed : 'wait',
             sc ? sc.label + (sc.detail && sc.detail.provenance === 'virtual' ? ' · labelled Virtual' : '') : 'Expected about 3 s after the wave fires', sc);
         }
 
@@ -254,7 +278,7 @@
           var by = function (status) { return reps.filter(function (s) { return s.detail && s.detail.status === status; }).length; };
           var notes = [by('duplicate') ? by('duplicate') + ' duplicate' : '', by('review') ? by('review') + ' under review' : '', by('rejected') ? by('rejected') + ' rejected' : ''].filter(Boolean).join(' · ');
           var chk = has('reports_checked'); // final statuses once fusion has linked or flagged them
-          add('Reports (' + reps.length + '/' + counts.reports + ')', reps.length >= counts.reports ? 'done' : reps.length ? 'active' : done ? 'fail' : 'wait',
+          add('Reports (' + reps.length + '/' + counts.reports + ')', reps.length >= counts.reports ? 'done' : reps.length ? 'active' : done ? missed : 'wait',
             chk ? chk.label.replace(/^Reports after fusion: /, 'After fusion: ')
               : rep ? (notes ? notes + ' · ' : '') + 'last: ' + rep.label.replace(/^Reports \d+\/\d+: /, '') : 'First reports about 15 s after the origin', rep);
         }
@@ -262,14 +286,14 @@
         // 7. Fusion (runs on every insert; final pass at the end of the run)
         var prog = all('event_progress'), lp = prog[prog.length - 1], fu = has('fusion_done');
         var cur = lp ? lp.detail : null;
-        add('Fusion', fu ? 'done' : (lp || run.status === 'fusing') ? 'active' : done ? 'fail' : 'wait',
+        add('Fusion', fu ? 'done' : (lp || run.status === 'fusing') ? 'active' : done ? missed : 'wait',
           fu ? fu.label : cur ? 'Correlating on every new reading: ' + cur.stations + ' stations, ' + cur.seismoscopes + ' seismoscope, ' + cur.reports + ' reports' : 'Starts with the second instrument detection', fu || prog[0]);
 
         // 8. Event confirmed · NN% (live from the database trigger; end-of-run step as a fallback)
         var evEnd = last(function (s) { return (/^event_/.test(s.key) && s.key !== 'event_progress') || s.key === 'no_event'; });
         if (!cur && evEnd && evEnd.detail && evEnd.detail.status) cur = evEnd.detail;
         var conf = first(function (s) { return s.key === 'event_progress' && s.detail && s.detail.status === 'confirmed'; }) || (evEnd && evEnd.key === 'event_confirmed' ? evEnd : null);
-        add(cur ? 'Event ' + cur.status + ' · ' + cur.confidence + '%' : 'Event', cur && cur.status === 'confirmed' ? 'done' : cur ? 'active' : evEnd ? 'warn' : done ? 'fail' : 'wait',
+        add(cur ? 'Event ' + cur.status + ' · ' + cur.confidence + '%' : 'Event', cur && cur.status === 'confirmed' ? 'done' : cur ? 'active' : evEnd ? 'warn' : done ? missed : 'wait',
           cur ? (cur.code || 'New event') + ' · Level ' + cur.level + (cur.classification ? ' · ' + String(cur.classification).replace('_', ' ') : '') : evEnd ? evEnd.label : 'Created by the fusion engine', conf || lp || evEnd);
 
         // 9. AI summary — ticks only for a real AI answer; a template fallback (rate limit, rejected answer) keeps it open.
@@ -293,9 +317,12 @@
 
         var fail = has('failed');
         if (fail) add('Run failed', 'fail', fail.label, fail);
+        var stopped = has('stopped');
+        if (stopped) add('Run stopped', 'warn', stopped.label, stopped);
         var fin = has('done');
         if (fin) add('Run finished', 'done', fin.label, fin);
         return out.map(function (m) {
+          if (run.status === 'stopped' && m.state === 'active') m.state = 'skip'; // nothing is still in progress after a stop
           var bg = ICON_BG[m.state];
           return Object.assign(m, {
             icon: ICON[m.state],
@@ -369,8 +396,9 @@
               .then(function () { self.setState({ starting: false }); });
           },
           hasRun: !!run, run: run || {},
+          canStop: canStop(), stopRun: stopRun, stopping: stopping, stopLabel: stopLabel(),
           runStatus: run ? (active ? run.status : run.status === 'done' ? 'finished' : run.status) : '',
-          runStatusStyle: FakoLive.statusStyle(run && run.status === 'failed' ? 'rejected' : active ? 'review' : 'linked'),
+          runStatusStyle: FakoLive.statusStyle(run && run.status === 'failed' ? 'rejected' : active || (run && run.status === 'stopped') ? 'review' : 'linked'),
           elapsed: elapsed(run),
           milestones: run ? this.milestones(run) : [],
           waitingWokwi: !!waitingWokwi,

@@ -66,17 +66,19 @@ export interface SensorIn {
   /** 'archived' = replayed historical station, never counted as a coverage gap. */
   status: 'online' | 'stale' | 'offline' | 'archived'; faultFlag: boolean; noiseLevel: number | null;
 }
+// frozen (from get_fusion_input): the source is linked to an event that started before this window, or the event
+// itself started before it. The window holds only part of that event's data, so runFusion leaves it as it is.
 export interface PickIn {
   id: string; sensorId: string; pArrival: number; sArrival: number | null;
-  amplitude: number | null; pgvCmS: number | null; pgaCmS2: number | null; provenance: string;
+  amplitude: number | null; pgvCmS: number | null; pgaCmS2: number | null; provenance: string; frozen?: boolean;
 }
 export interface ScopeIn {
-  id: string; sensorId: string; measuredAt: number; uncertaintyS: number; peakMm: number; provenance: string;
+  id: string; sensorId: string; measuredAt: number; uncertaintyS: number; peakMm: number; provenance: string; frozen?: boolean;
 }
 export interface ReportIn {
   id: string; reporterId: string; zoneId: string | null; lat: number | null; lon: number | null;
   feltAt: number; shaking: Shaking; mmi: number; baseWeight: number; flags: string[]; status: string;
-  analystReviewed: boolean; trustedObserver: boolean; visibleSigns: string[]; provenance: string;
+  analystReviewed: boolean; trustedObserver: boolean; visibleSigns: string[]; provenance: string; frozen?: boolean;
 }
 export interface ZoneIn {
   id: string; name: string; lat: number; lon: number; elevationM: number | null; band: string; siteCorrection: number;
@@ -86,7 +88,7 @@ export interface ExistingEvent {
   status: string; classification: string | null; analystOverride: boolean; analystLevel: number | null;
   locationHash: string | null;
   location: { lat: number; lon: number; depthKm: number | null; radiusKm: number; rmsS: number | null; method: string; originTime: number } | null;
-  sourceIds: string[]; crowdZoneId: string | null;
+  sourceIds: string[]; crowdZoneId: string | null; frozen?: boolean;
 }
 export interface FusionInput {
   sensors: SensorIn[]; picks: PickIn[]; scopes: ScopeIn[]; reports: ReportIn[]; zones: ZoneIn[];
@@ -147,15 +149,21 @@ export function runFusion(input: FusionInput): FusionOutput {
   const sensors = new Map(input.sensors.map((x) => [x.id, x]));
   const zones = new Map(input.zones.map((z) => [z.id, z]));
   const noisePickIds: string[] = [];
+  // Frozen events and their sources stay out of this pass entirely: not regrouped into new events, not re-scored,
+  // not reset to pending, never orphaned (see the frozen note above PickIn).
+  const existing = input.existing.filter((e) => !e.frozen);
+  const reportsIn = input.reports.filter((r) => !r.frozen);
 
   // ── 1. Usable detections ──────────────────────────────────────────────────
   const picks = input.picks.filter((p) => {
+    if (p.frozen) return false;
     const se = sensors.get(p.sensorId);
     if (!se || se.type !== 'station' || se.faultFlag) return false;
     if (se.noiseLevel && p.amplitude !== null && p.amplitude < s.noiseFactor * se.noiseLevel) { noisePickIds.push(p.id); return false; }
     return true;
   }).sort((a, b) => a.pArrival - b.pArrival || a.id.localeCompare(b.id));
   const scopes = input.scopes.filter((x) => {
+    if (x.frozen) return false;
     const se = sensors.get(x.sensorId);
     return !!se && se.type === 'seismoscope' && !se.faultFlag;
   }).sort((a, b) => a.measuredAt - b.measuredAt || a.id.localeCompare(b.id));
@@ -186,9 +194,9 @@ export function runFusion(input: FusionInput): FusionOutput {
   }
 
   // ── 3. locate_epicenter ───────────────────────────────────────────────────
-  const existingById = new Map(input.existing.map((e) => [e.id, e]));
+  const existingById = new Map(existing.map((e) => [e.id, e]));
   const claimed = new Set<string>();
-  const drafts: Draft[] = clusters.map((group) => buildInstrumentDraft(group, s, model, sensors, input.existing, claimed));
+  const drafts: Draft[] = clusters.map((group) => buildInstrumentDraft(group, s, model, sensors, existing, claimed));
 
   // ── 4. link_seismoscopes (each record → the event with the smallest time difference) ──
   const linkedScope = new Set<string>();
@@ -233,12 +241,12 @@ export function runFusion(input: FusionInput): FusionOutput {
       reports: [], origin, lat: round(lat, 5), lon: round(lon, 5), depthKm: null, radiusKm: round(radiusKm, 1), method: 'centroid_fallback',
       rmsS: null, locationHash: key, residualByPick: new Map(), droppedPicks: new Set(), crowdZoneId: null, matchId: null,
     };
-    d.matchId = matchExisting(d, input.existing, claimed, s);
+    d.matchId = matchExisting(d, existing, claimed, s);
     drafts.push(d);
   }
 
   // ── 5. link_reports (each report → the event with the smallest time difference) ──
-  const eligible = input.reports.filter((r) => r.status !== 'duplicate' && r.status !== 'rejected' && !r.flags.some((f) => BAD_FLAGS.has(f)));
+  const eligible = reportsIn.filter((r) => r.status !== 'duplicate' && r.status !== 'rejected' && !r.flags.some((f) => BAD_FLAGS.has(f)));
   const linkedReport = new Set<string>();
   for (const r of eligible) {
     const pt = reportPoint(r, zones);
@@ -275,7 +283,7 @@ export function runFusion(input: FusionInput): FusionOutput {
         origin, lat: z.lat, lon: z.lon, depthKm: null, radiusKm: s.centroidMinRadiusKm, method: 'centroid_fallback',
         rmsS: null, locationHash: key, residualByPick: new Map(), droppedPicks: new Set(), crowdZoneId: zoneId, matchId: null,
       };
-      d.matchId = matchExisting(d, input.existing, claimed, s);
+      d.matchId = matchExisting(d, existing, claimed, s);
       drafts.push(d);
     }
   }
@@ -290,7 +298,7 @@ export function runFusion(input: FusionInput): FusionOutput {
   }
 
   // Reports that are not linked any more go back to pending (or keep their review reason).
-  for (const r of input.reports) {
+  for (const r of reportsIn) {
     if (updates.has(r.id) || r.analystReviewed) continue;
     if (r.status === 'duplicate' || r.status === 'rejected') continue;
     const flags = r.flags.filter((f) => f !== 'implausible_intensity' && f !== 'crowd_only');
@@ -302,7 +310,7 @@ export function runFusion(input: FusionInput): FusionOutput {
   }
 
   const matched = new Set(events.map((e) => e.matchId).filter(Boolean) as string[]);
-  const orphanEventIds = input.existing.filter((e) => !matched.has(e.id) && !e.analystOverride).map((e) => e.id);
+  const orphanEventIds = existing.filter((e) => !matched.has(e.id) && !e.analystOverride).map((e) => e.id);
   return { events, reportUpdates: [...updates.values()], noisePickIds, orphanEventIds };
 }
 

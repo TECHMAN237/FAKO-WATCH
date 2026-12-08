@@ -37,9 +37,9 @@ Wokwi on, 20 reports with 15 % fakes, virtual fallback on → **Start simulation
 | ~15 | **Seismoscope reading received** tagged **Wokwi** | |
 | 14–24 | Event appears (**40 %**, unverified), the zone tightens, then **Event confirmed · 70 %** | "Two stations make a candidate; five locate it; the seismoscope confirms it." |
 | 26–41 | **Reports (x/20)**, heatmap grows; a duplicate shows **Duplicate** | "Citizens report by app and SMS. Some are planted fakes." |
-| ~41 | **Event confirmed · 100 %**, Level 3; the gauge and the three bars fill | "Instruments plus validated felt reports: full confidence." |
+| ~41 | **Event confirmed · 100 %**, Level 3; in the AI analysis block above the map, the gauge and the three source bars fill (**See all** unfolds flags, JSON and Confirm / Mark as noise) | "Instruments plus validated felt reports: full confidence." |
 | ~42 | **Exercise alert queued**, then *sent to 2 test recipients; no app or push* | "Level 3 sends an alert automatically, but this is a drill: [EXERCISE], test numbers only, never the public." |
-| 25–46 | **AI summary** in the AI panel | "The AI explains the event and cites its sources. It never decides the level: the fusion engine does." |
+| 25–46 | **AI summary** in the AI analysis block (above the map); questions go to **Ask the AI** below the map | "The AI explains the event and cites its sources. It never decides the level: the fusion engine does." |
 | ~46 | **Reports after fusion: 17 linked · 2 under review · 1 duplicate**, **Run finished** | "The two exaggerated reports were held for review automatically." |
 
 ## If something goes wrong
@@ -51,14 +51,18 @@ Wokwi on, 20 reports with 15 % fakes, virtual fallback on → **Start simulation
 - **Slow network**: the timeline shows server times, so the order stays right even when the screen lags 2–4 s.
   **Low-bandwidth ON** (header) switches to the same data as text, refreshed every 5 s during a run.
 - **Admin won't load**: start the same run from a terminal: `bun scripts/run_simulation.ts` (prints every step).
-- **A run seems stuck**: the Trigger button stays disabled while a run is active. A run with no progress for 3 minutes is
-  marked failed when the next one starts.
-- **Map badge says "OpenStreetMap · deck.gl · Google Maps refused the key"**: that's fine, the OpenStreetMap map shows the
+- **Wrong scenario, or you need to stop now**: **Stop simulation** (orange SIMULATION banner on Monitor, Inbox and Sensors,
+  or in the run timeline) → confirm. No more readings or reports are sent; the Wokwi command and any [EXERCISE] alert
+  not sent yet are cancelled; the timeline shows **Run stopped** and the Trigger button is available again at once. What
+  the run already created stays, tagged SIM, until **Reset simulation data**. CLI: `bun scripts/run_simulation.ts --stop`.
+- **A run seems stuck**: stop it as above. Otherwise the Trigger button stays disabled while a run is active, and a run
+  with no progress for 3 minutes is marked failed when the next one starts.
+- **Map badge says "OpenStreetMap · Google Maps refused the key"**: that's fine, the OpenStreetMap map shows the
   same layers. To get Google Maps back, enable the Maps JavaScript API for that key in Google Cloud.
 
 ## Reset between rehearsals
 
-Admin only, and not while a run is in progress: **Trigger simulation** → **Reset simulation data** → confirm.
+Admin only, and not while a run is in progress (stop it first): **Trigger simulation** → **Reset simulation data** → confirm.
 CLI: `bun scripts/run_simulation.ts --reset`. Only rows with a run id (or a simulated-only provenance) are deleted.
 Real data is never touched.
 
