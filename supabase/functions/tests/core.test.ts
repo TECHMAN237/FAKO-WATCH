@@ -272,5 +272,45 @@ describe('USSD menu', () => {
   });
 });
 
+// ── Fusion windows: an event that started before the window is frozen (2026-12-08 ghost events) ──
+describe('frozen events at the edge of the fusion window', () => {
+  // The cron window starts after the event: its picks and the event row are not loaded, but its reports (15 min margin)
+  // and its seismoscope reading (10 min margin) are, already linked to it.
+  const oldEvent = () => ({
+    scopes: scope(1).map((x) => ({ ...x, frozen: true })),
+    reports: [...reports('buea', 6, 'moderate'), ...reports('molyko', 6, 'moderate')].map((r) => ({ ...r, status: 'linked', frozen: true })),
+  });
+  test('reports of an event older than the window: no new crowd-only event, reports untouched', () => {
+    const { scopes, reports: rs } = oldEvent();
+    const out = fuse([], scopes, rs);
+    expect(out.events).toHaveLength(0);
+    expect(out.reportUpdates).toHaveLength(0);
+    expect(out.orphanEventIds).toHaveLength(0);
+  });
+  test('the same input without the frozen flags is what produced the ghost events', () => {
+    const { scopes, reports: rs } = oldEvent();
+    const out = fuse([], scopes.map((x) => ({ ...x, frozen: false })), rs.map((r) => ({ ...r, frozen: false })));
+    expect(out.events.length).toBeGreaterThan(0);
+    expect(out.events.every((e) => e.classification === 'crowd_only')).toBe(true);
+  });
+  test('an event that started just before the window is neither re-scored from its partial picks nor orphaned', () => {
+    const picks = picksFor(5).map((p, i) => ({ ...p, frozen: i < 2 })); // only the later picks fall in the window
+    const frozenEvent = {
+      id: 'ev-old', code: 'EV-OLD', originTime: T0, lat: EVENT.lat, lon: EVENT.lon, status: 'confirmed', classification: 'felt',
+      analystOverride: false, analystLevel: null, locationHash: 'x', location: null, sourceIds: picks.map((p) => p.id), crowdZoneId: null, frozen: true,
+    };
+    const out = fuse(picks.map((p) => ({ ...p, frozen: true })), [], [], { existing: [frozenEvent] });
+    expect(out.events.find((e) => e.matchId === 'ev-old')).toBeUndefined();
+    expect(out.orphanEventIds).not.toContain('ev-old');
+    expect(out.events).toHaveLength(0);
+  });
+  test('nothing frozen (an insert window around the event): unchanged behaviour, one confirmed event', () => {
+    const rs = [...reports('buea', 6, 'moderate'), ...reports('molyko', 6, 'moderate')].map((r) => ({ ...r, frozen: false }));
+    const out = fuse(picksFor(3).map((p) => ({ ...p, frozen: false })), scope(1), rs);
+    expect(out.events).toHaveLength(1);
+    expect(out.events[0].status).toBe('confirmed');
+  });
+});
+
 // guard against an unused import warning in some runners
 void mulberry32; void gaussian;
