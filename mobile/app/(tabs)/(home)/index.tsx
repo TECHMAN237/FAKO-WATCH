@@ -27,7 +27,7 @@ const SLIDES: CarouselSlide[] = [
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { activity, activityLoading, notifications, refresh } = useContent();
+  const { activity, activityLoading, notifications, refresh, stale } = useContent();
 
   const latest = useMemo(() => notifications.slice(0, 2), [notifications]);
   const greeting = `${greetingForHour(new Date().getHours())},`;
@@ -49,7 +49,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.activity}>
-          <ActivityLevelCard status={activity} />
+          <ActivityLevelCard status={activity} stale={stale} />
         </View>
 
         <PrimaryButton

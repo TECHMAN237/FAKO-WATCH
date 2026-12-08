@@ -37,12 +37,13 @@ export default function NotificationDetailScreen() {
     if (!notification.read) markRead(notification.id);
     let cancelled = false;
     const service = getContentService();
+    const language = user?.language ?? 'en';
     (async () => {
       if (notification.alertId) {
-        const alert = await service.getAlert(notification.alertId);
+        const alert = await service.getAlert(notification.alertId, language);
         if (!cancelled) setDetail(alert ? { kind: 'alert', alert } : { kind: 'missing' });
       } else if (notification.weeklyReportId) {
-        const report = await service.getWeeklyReport(notification.weeklyReportId);
+        const report = await service.getWeeklyReport(notification.weeklyReportId, language);
         if (!cancelled) setDetail(report ? { kind: 'weekly', report } : { kind: 'missing' });
       } else {
         setDetail({ kind: 'missing' });
@@ -96,6 +97,7 @@ function AlertDetails({ alert, language }: { alert: AlertModel; language: Langua
   const isAllClear = alert.status === 'all_clear';
   return (
     <View>
+      {alert.exercise ? <ExerciseBanner /> : null}
       {/* Section 1 — Alert identification */}
       <Card tone="soft" style={styles.identCard}>
         <View style={styles.identRow}>
@@ -113,7 +115,7 @@ function AlertDetails({ alert, language }: { alert: AlertModel; language: Langua
       <View style={styles.infoList}>
         <InfoRow icon={<CalendarDays size={18} color={colors.primary} />} label={formatDateTime(alert.issuedAt)} />
         <InfoRow icon={<MapPin size={18} color={colors.primary} />} label={zoneNames(alert.zoneIds)} />
-        <InfoRow icon={<Target size={18} color={colors.primary} />} label="Confidence" value={`${alert.confidence}%`} />
+        {alert.confidence !== null ? <InfoRow icon={<Target size={18} color={colors.primary} />} label="Confidence" value={`${alert.confidence}%`} /> : null}
       </View>
 
       {/* Section 3 — What is happening? */}
@@ -147,6 +149,7 @@ function WeeklyDetails({ report, language }: { report: WeeklyReport; language: L
   const classification = ACTIVITY_CLASSIFICATION[report.activityLevel];
   return (
     <View>
+      {report.exercise ? <ExerciseBanner /> : null}
       <Card tone="soft" style={styles.identCard}>
         <View style={styles.identRow}>
           <View style={[styles.weeklyIcon]}>
@@ -161,8 +164,14 @@ function WeeklyDetails({ report, language }: { report: WeeklyReport; language: L
 
       <View style={styles.infoList}>
         <InfoRow icon={<SeismicIcon size={18} />} label="Activity Level" value={`${report.activityLevel} / 5 · ${classification}`} />
-        <InfoRow icon={<Target size={18} color={colors.primary} />} label="Confidence" value={`${report.confidence}%`} />
-        <InfoRow icon={<Clock3 size={18} color={colors.primary} />} label="Tremors this week" value={`${report.tremorCount}${report.feltInTown ? ' · some felt in town' : ' · none felt in town'}`} />
+        {report.confidence !== null ? <InfoRow icon={<Target size={18} color={colors.primary} />} label="Confidence" value={`${report.confidence}%`} /> : null}
+        {report.tremorCount !== null ? (
+          <InfoRow
+            icon={<Clock3 size={18} color={colors.primary} />}
+            label="Tremors this week"
+            value={`${report.tremorCount}${report.feltInTown === null ? '' : report.feltInTown ? ' · some felt in town' : ' · none felt in town'}`}
+          />
+        ) : null}
       </View>
 
       <Text style={styles.sectionTitle}>Summary</Text>
@@ -185,6 +194,16 @@ function WeeklyDetails({ report, language }: { report: WeeklyReport; language: L
   );
 }
 
+/** Simulations and drills: labelled in words (not colour only) so they are never read as real. */
+function ExerciseBanner() {
+  return (
+    <View style={styles.exercise} accessible accessibilityRole="text" accessibilityLabel="Exercise. This is a drill, not a real alert.">
+      <Text style={styles.exerciseTitle}>EXERCISE – NOT A REAL ALERT</Text>
+      <Text style={styles.exerciseText}>This message comes from a drill or simulation.</Text>
+    </View>
+  );
+}
+
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value?: string }) {
   return (
     <View style={styles.infoRow}>
@@ -203,6 +222,9 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   header: { paddingHorizontal: spacing.md },
   identCard: { paddingVertical: spacing.lg },
+  exercise: { borderWidth: 2, borderColor: colors.text, borderStyle: 'dashed', borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md, backgroundColor: '#FFF6D6' },
+  exerciseTitle: { fontSize: 15, fontWeight: '900', color: colors.text, letterSpacing: 0.5 },
+  exerciseText: { ...typography.caption, color: colors.text, marginTop: 2 },
   identRow: { flexDirection: 'row', alignItems: 'center' },
   identTexts: { marginLeft: spacing.md, flex: 1 },
   identLabel: { ...typography.label, color: colors.textSecondary },
