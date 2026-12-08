@@ -45,7 +45,7 @@ function remember(ids: Iterable<string>): string[] {
 /**
  * Activity status and notification inbox. Polls the public feed every 30 s while the app is in the
  * foreground and on app focus, caches it for offline display (PRD §7.7 / §7.9), keeps read state by
- * message id, and opens the critical alert screen for a NEW level 4–5 message.
+ * message id, and opens the critical alert screen for a NEW critical message (level 5, confidence ≥ 90, as on the server).
  */
 export function ContentProvider({ children }: { children: React.ReactNode }) {
   const service = useMemo(() => getContentService(), []);

@@ -135,9 +135,16 @@ export function feedMessageToWeeklyReport(m: PublicFeedMessage, whatToDo: string
   };
 }
 
-/** A message that must open the full-screen alert: activity/alert at level 4 or 5. */
+// Same rule as the server's critical flag on pushes and get_alerts (alert_rules.critical_level /
+// critical_confidence defaults). Level 4 and weaker level 5 messages still go to the inbox and the home card.
+export const CRITICAL_LEVEL = 5;
+export const CRITICAL_CONFIDENCE = 90;
+
+/** A message that must open the full-screen alert with the emergency sound. */
 export function isCriticalNotification(n: AppNotification): boolean {
-  return (n.kind === 'activity' || n.kind === 'alert') && (n.activityLevel ?? 0) >= 4;
+  return (n.kind === 'activity' || n.kind === 'alert')
+    && (n.activityLevel ?? 0) >= CRITICAL_LEVEL
+    && (n.confidence ?? 0) >= CRITICAL_CONFIDENCE;
 }
 
 /**
