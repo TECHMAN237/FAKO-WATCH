@@ -311,8 +311,8 @@
           zc.style.cx = p.x + 'px'; zc.style.cy = p.y + 'px'; zc.style.r = rpx + 'px';
           var dot = this.el('ev:dot', 'circle', this.gEvent, { r: 7, fill: '#C9480E', stroke: '#FFFFFF', 'stroke-width': 3 }, 'zone');
           dot.style.cx = p.x + 'px'; dot.style.cy = p.y + 'px';
-          var bx = Math.min(420, Math.max(4, p.x - 90)), by = Math.max(4, p.y - rpx - 50);
-          this.el('ev:box', 'rect', this.gTop, { x: bx, y: by, width: 180, height: 40, rx: 10, fill: '#2A1D17' });
+          var bx = Math.min(356, Math.max(4, p.x - 120)), by = Math.max(4, p.y - rpx - 50);
+          this.el('ev:box', 'rect', this.gTop, { x: bx, y: by, width: 240, height: 40, rx: 10, fill: '#2A1D17' });
           var t1 = this.el('ev:t1', 'text', this.gTop, { x: bx + 12, y: by + 17, 'font-size': 12, 'font-weight': 700, fill: '#FFFFFF' });
           t1.textContent = (d.event.simulated ? 'SIM · ' : '') + d.event.code + ' · Level ' + d.event.level;
           var t2 = this.el('ev:t2', 'text', this.gTop, { x: bx + 12, y: by + 32, 'font-size': 11, fill: '#F7C4A3' });
@@ -326,7 +326,8 @@
           var color = archived ? '#5B7DB1' : off ? '#9C918A' : se.type === 'station' ? '#2F8A4C' : '#14857A';
           if (se.type === 'station') self.el('s:' + se.code, 'path', self.gSensors, { d: 'M' + p.x + ' ' + (p.y - 9) + ' l9 15 h-18 z', fill: color, stroke: '#FFFFFF', 'stroke-width': 2 });
           else self.el('s:' + se.code, 'circle', self.gSensors, { cx: p.x, cy: p.y, r: 8, fill: color, stroke: '#FFFFFF', 'stroke-width': 2 });
-          var lbl = self.el('sl:' + se.code, 'text', self.gSensors, { x: p.x + 10, y: p.y + 14, 'font-size': 10, fill: '#5E524B' });
+          // Sensor labels sit below-left of the marker; town names are to the right (several sensors stand in a town).
+          var lbl = self.el('sl:' + se.code, 'text', self.gSensors, { x: p.x - 9, y: p.y + 17, 'font-size': 10, fill: '#5E524B', 'text-anchor': 'end' });
           lbl.textContent = se.code.replace('FKO-', '') + (se.firmware === 'wokwi' && !off ? ' · Wokwi' : '') + (off && !archived ? ' · ' + se.status : '');
           var tok = d.pulses && d.pulses[se.code];
           if (tok && self.tokens[se.code] !== tok && !d.low) {

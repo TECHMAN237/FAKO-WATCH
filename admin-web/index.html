@@ -568,7 +568,8 @@ class Component extends DCLogic {
       zones: (s.map && s.map.zones || []).map((z) => ({ id: z.id, name: z.name, lat: z.latitude, lon: z.longitude })),
       reports: (s.map && s.map.reports || []).map((r) => ({ id: r.id, lat: r.latitude, lon: r.longitude, weight: r.weight, flagged: r.flagged || r.status === 'duplicate' || r.status === 'rejected' })),
       event: ev && ev.epicentre ? { code: ev.code, lat: ev.epicentre.latitude, lon: ev.epicentre.longitude, radiusKm: ev.uncertaintyRadiusKm, level: ev.level, confidence: ev.confidence, status: ev.status, simulated: evSim } : null,
-      planned, pulses: s.pulses, clickable: !!(s.simOpen && FakoSim.store.form && FakoSim.store.form.scenario === 'synthetic'), low: lb
+      planned, pulses: s.pulses, low: lb,
+      clickable: !!(s.simOpen && !FakoSim.isActive(FakoSim.store.run) && FakoSim.store.form && FakoSim.store.form.scenario === 'synthetic')
     };
     const extract = ev ? JSON.stringify({ event_id: ev.code, lat: ev.epicentre && ev.epicentre.latitude, lon: ev.epicentre && ev.epicentre.longitude, radius_km: ev.uncertaintyRadiusKm,
       level: ev.level, confidence: ev.confidence, status: ev.status, simulated: evSim, sources: { stations: ev.stationCount, seismoscopes: ev.seismoscopeCount, reports: ev.linkedReportCount } }, null, 1) : '';
