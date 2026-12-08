@@ -21,7 +21,21 @@
     "send-alert": { "verify_jwt": false },
     "explain-event": { "verify_jwt": false },
     "ask-ai": { "verify_jwt": false },
-    "get-config": { "verify_jwt": false }
+    "get-config": { "verify_jwt": false },
+    // Citizen app (mobile backend). User functions verify the session themselves (auth.getUser + role citizen);
+    // public-feed is public; the hook verifies its Standard Webhooks signature; the last two are internal or admin.
+    "auth-send-sms-hook": { "verify_jwt": false },
+    "create-evidence-upload-url": { "verify_jwt": false },
+    "upsert-profile": { "verify_jwt": false },
+    "register-device": { "verify_jwt": false },
+    "unregister-device": { "verify_jwt": false },
+    "public-feed": { "verify_jwt": false },
+    "my-reports": { "verify_jwt": false },
+    "notifications-list": { "verify_jwt": false },
+    "notifications-mark-read": { "verify_jwt": false },
+    "delete-account": { "verify_jwt": false },
+    "push-dispatch": { "verify_jwt": false },
+    "mobile-maintenance": { "verify_jwt": false }
   },
 
   "api": {
@@ -321,19 +335,25 @@
     "sms": {
       // Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.
       // To block new signups only, set enable_signup = false under [auth] instead.
-      "enabled": false,
+      // Citizen app: phone sign-in with a 6-digit code. The code is sent by the Send SMS hook below
+      // (auth-send-sms-hook → shared SMS adapter). Hosted project: see docs/mobile-api.md § Setup.
+      "enabled": true,
       // If enabled, users need to confirm their phone number before signing in.
-      "enable_confirmations": false,
-      // Template for sending OTP to users
-      "template": "Your code is {{ .Code }}",
+      "enable_confirmations": true,
+      // Template for sending OTP to users (the hook writes its own bilingual text)
+      "template": "Fako Watch code: {{ .Code }}",
       // Controls the minimum amount of time that must pass before sending another sms otp.
-      "max_frequency": "5s",
+      "max_frequency": "60s",
 
-      // Use pre-defined map of phone number to OTP for testing.
-      // Keys are the phone number with country code and without the + prefix.
-      // "test_otp": {
-      //   "14152127777": "123456"
-      // },
+      // Demo numbers with a fixed code (no SMS is sent). Fictitious +237 6 00 00 00 0x numbers.
+      // `supabase config push` copies this list to the hosted project: remove it before a real launch.
+      "test_otp": {
+        "237600000001": "123456",
+        "237600000002": "123456",
+        "237600000003": "123456",
+        "237600000004": "123456",
+        "237600000005": "123456"
+      },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
       "twilio": {
@@ -353,18 +373,20 @@
     //   "inactivity_timeout": "8h"
     // },
 
-    // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
-    // "hook": {
-    //   "before_user_created": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://postgres/auth/before-user-created-hook"
-    //   },
-    //   // This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
-    //   "custom_access_token": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://<database>/<schema>/<hook_name>"
-    //   }
-    // },
+    // Auth hooks (citizen app).
+    //   before_user_created: only phone sign-ups, plus staff emails listed in app_config 'staff_signup_emails'.
+    //   send_sms: sends the sign-in code through the shared SMS adapter (Standard Webhooks signature).
+    "hook": {
+      "before_user_created": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/public/hook_before_user_created"
+      },
+      "send_sms": {
+        "enabled": true,
+        "uri": "http://host.docker.internal:54321/functions/v1/auth-send-sms-hook",
+        "secrets": "env(SEND_SMS_HOOK_SECRETS)"
+      }
+    },
 
     // Multi-factor-authentication is available to Supabase Pro plan.
     "mfa": {
