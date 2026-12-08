@@ -16,8 +16,9 @@ import { colors, radius, shadows, spacing, typography } from '@/theme';
 import { formatE164ForDisplay } from '@/utils/phone';
 
 const COVER_HEIGHT = 190;
+const AVATAR_SIZE = 104;
 
-/** My Profile — opened from the circular avatar in the Home header. */
+/** My Profile �?" opened from the circular avatar in the Home header. */
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, updateProfile } = useAuth();
@@ -47,9 +48,11 @@ export default function ProfileScreen() {
   return (
     <View style={styles.root}>
       <View style={styles.cover}>
-        <Image source={IMAGES.mountainSlopes} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={IMAGES.mountainSlopes} style={styles.coverImage} contentFit="cover" />
         <AppHeader
           transparent
+          showLogo={false}
+          showProfile={false}
           showBack
           backFallbackHref="/(tabs)/(home)"
           style={styles.header}
@@ -57,15 +60,19 @@ export default function ProfileScreen() {
         />
       </View>
 
-      <Screen withTabBar contentStyle={styles.content}>
+      <View style={styles.avatarDock} pointerEvents="box-none">
         <View style={styles.avatarWrap}>
           <View style={styles.avatarRing}>
-            <Avatar uri={user.photoUri} name={user.fullName} size={104} />
+            <Avatar uri={user.photoUri} name={user.fullName} size={AVATAR_SIZE} />
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={() => void changePhoto()} disabled={changingPhoto} style={({ pressed }) => [styles.camera, pressed && styles.pressed]}>
             <Camera size={16} color={colors.white} />
           </Pressable>
         </View>
+      </View>
+
+      <Screen withTabBar contentStyle={styles.content}>
+        <View style={styles.avatarSpacer} />
         <Text style={styles.name}>{user.fullName ?? 'Add your name'}</Text>
         {user.trustedObserver ? <Badge label="Trusted Observer" tone="orange" icon={<BadgeCheck size={14} color={colors.primaryDeep} />} style={styles.badge} /> : <Badge label="Resident" tone="neutral" style={styles.badge} />}
 
@@ -101,11 +108,27 @@ function Row({ icon, label, sublabel, trailing, onPress, last }: { icon: React.R
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  cover: { height: COVER_HEIGHT, backgroundColor: colors.border },
-  header: { paddingHorizontal: spacing.md },
+  cover: { height: COVER_HEIGHT, backgroundColor: colors.border, zIndex: 0 },
+  coverImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 },
+  header: { paddingHorizontal: spacing.md, zIndex: 2 },
   content: { paddingTop: 0 },
-  avatarWrap: { alignSelf: 'center', marginTop: -56 },
-  avatarRing: { padding: 4, borderRadius: 60, backgroundColor: colors.background },
+  avatarDock: {
+    position: 'absolute',
+    top: COVER_HEIGHT - AVATAR_SIZE / 2,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 10,
+    elevation: 10,
+  },
+  avatarWrap: { position: 'relative', zIndex: 10, elevation: 10 },
+  avatarRing: {
+    padding: 4,
+    borderRadius: (AVATAR_SIZE + 8) / 2,
+    backgroundColor: colors.background,
+    borderWidth: 4,
+    borderColor: colors.background,
+  },
   camera: {
     position: 'absolute',
     right: 2,
@@ -118,8 +141,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: colors.background,
+    zIndex: 11,
+    elevation: 11,
   },
   pressed: { opacity: 0.8 },
+  avatarSpacer: { height: AVATAR_SIZE / 2 + 12 },
   name: { ...typography.h2, textAlign: 'center', marginTop: spacing.sm },
   badge: { alignSelf: 'center', marginTop: spacing.sm },
   list: { marginTop: spacing.xxl, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, ...shadows.card },

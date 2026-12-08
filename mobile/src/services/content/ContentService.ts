@@ -1,16 +1,16 @@
-import { MOCK_ACTIVITY_STATUS, MOCK_ALERTS, MOCK_NOTIFICATIONS, MOCK_WEEKLY_REPORTS } from '@/data/mock';
+import { MOCK_ACTIVITY_STATUS, MOCK_ALERTS, MOCK_MESSAGES, MOCK_WEEKLY_REPORTS } from '@/data/mock';
 import { REST_URL, SUPABASE_PUBLISHABLE_KEY, fetchWithTimeout } from '@/services/backend/config';
 import { criticalAlertTexts } from '@/services/alerts/criticalAlert';
 import { localStore } from '@/services/storage/localStore';
 import { STORAGE_KEYS } from '@/services/storage/keys';
-import { ActivityStatus, Alert, AppNotification, Language, WeeklyReport, ZoneId } from '@/types/models';
+import { ActivityStatus, Alert, AppMessage, Language, WeeklyReport, ZoneId } from '@/types/models';
 import {
   PublicFeed,
   PublicFeedMessage,
   feedMessageToAlert,
   feedMessageToWeeklyReport,
   feedToActivityStatus,
-  feedToNotifications,
+  feedToMessages,
   isPublicFeed,
   toActivityLevel,
 } from './publicFeed';
@@ -23,12 +23,12 @@ export interface ContentQuery {
 
 export interface ContentSnapshot {
   activity: ActivityStatus;
-  notifications: AppNotification[];
+  messages: AppMessage[];
 }
 
 /**
  * Read-only content the service publishes to residents: current activity, alerts,
- * weekly reports and the notification inbox.
+ * weekly reports and the Message inbox.
  */
 export interface ContentService {
   fetchSnapshot(query: ContentQuery): Promise<ContentSnapshot>;
@@ -39,7 +39,7 @@ export interface ContentService {
 class MockContentService implements ContentService {
   async fetchSnapshot(): Promise<ContentSnapshot> {
     await wait(300);
-    return { activity: MOCK_ACTIVITY_STATUS, notifications: MOCK_NOTIFICATIONS };
+    return { activity: MOCK_ACTIVITY_STATUS, messages: MOCK_MESSAGES };
   }
   async getAlert(id: string): Promise<Alert | null> {
     await wait(150);
@@ -66,7 +66,7 @@ class SupabaseContentService implements ContentService {
     if (!isPublicFeed(feed)) throw new Error('public feed: unexpected answer');
     this.lastFeed = feed;
     void localStore.set(STORAGE_KEYS.publicFeed, feed);
-    return { activity: feedToActivityStatus(feed), notifications: feedToNotifications(feed, query.language) };
+    return { activity: feedToActivityStatus(feed), messages: feedToMessages(feed, query.language) };
   }
 
   private async findMessage(id: string): Promise<PublicFeedMessage | null> {

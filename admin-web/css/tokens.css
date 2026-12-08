@@ -1,0 +1,53 @@
+:root {
+  --bg: #FAF5EF;
+  --surface: #FFFFFF;
+  --surface-2: #F3EBE2;
+  --border: #E6DACE;
+  --border-strong: #8A7B70;
+  --ink: #2A1D17;
+  --ink-2: #6A5C52;
+  --on-ink: #FFFFFF;
+  --sidebar: #2A1D17;
+  --sidebar-text: #F3E9E0;
+  --sidebar-muted: #C9B8AA;
+  --action: #2A1D17;
+  --action-hover: #43302A;
+  --danger: #A3271B;
+  --focus: #1A56DB;
+  --focus-on-dark: #8FB4FF;
+
+  --level-1-fill: #2E7D4F;
+  --level-1-tint: #E3F2E8;
+  --level-1-text: #1B5E3A;
+  --level-2-fill: #0F7C8A;
+  --level-2-tint: #DFF1F3;
+  --level-2-text: #0B5560;
+  --level-3-fill: #B87800;
+  --level-3-tint: #FCF1CC;
+  --level-3-text: #7A5600;
+  --level-4-fill: #C9480E;
+  --level-4-tint: #FBE6DC;
+  --level-4-text: #A33A0A;
+  --level-5-fill: #8B1538;
+  --level-5-tint: #F6DDE4;
+  --level-5-text: #7A1330;
+
+  --radius-tag: 6px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-chip: 999px;
+
+  --text-12: 12px;
+  --text-14: 14px;
+  --text-16: 16px;
+  --text-20: 20px;
+  --text-26: 26px;
+  --text-34: 34px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+}

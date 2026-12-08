@@ -1,26 +1,42 @@
 import { ChevronLeft } from 'lucide-react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing, typography } from '@/theme';
 import { IconButton } from '@/components/ui/IconButton';
+import { ProfileAvatarButton } from '@/components/navigation/ProfileAvatarButton';
+import { colors } from '@/theme';
+
+const LOGO_ICON = require('../../../assets/fakowatch-icon.png');
+const LOGO_ASPECT = 476 / 242;
+const SIDE_WIDTH = 72;
 
 interface AppHeaderProps {
   title?: string;
-  /** Custom left slot replaces the back button. */
   left?: React.ReactNode;
   right?: React.ReactNode;
   showBack?: boolean;
   onBack?: () => void;
-  /** Fallback route when there is nothing to go back to. */
   backFallbackHref?: string;
+  showLogo?: boolean;
+  showProfile?: boolean;
   transparent?: boolean;
   style?: ViewStyle;
 }
 
-/** Reusable top bar with safe-area handling. Used on every screen instead of the native header. */
-export function AppHeader({ title, left, right, showBack = false, onBack, backFallbackHref, transparent = false, style }: AppHeaderProps) {
+/** Shared in-app brand header. */
+export function AppHeader({
+  left,
+  right,
+  showBack = false,
+  onBack,
+  backFallbackHref,
+  showLogo = true,
+  showProfile = true,
+  transparent = false,
+  style,
+}: AppHeaderProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -30,41 +46,68 @@ export function AppHeader({ title, left, right, showBack = false, onBack, backFa
     else if (backFallbackHref) router.replace(backFallbackHref as never);
   };
 
+  const leftContent = left ?? (showBack ? (
+    <IconButton
+      accessibilityLabel="Go back"
+      onPress={handleBack}
+      variant={transparent ? 'light' : 'plain'}
+      icon={<ChevronLeft size={26} color={colors.text} />}
+    />
+  ) : showLogo ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Go to Home"
+      onPress={() => router.navigate('/(tabs)/(home)')}
+      hitSlop={8}
+    >
+      <Image
+        source={LOGO_ICON}
+        style={styles.logo}
+        contentFit="contain"
+        accessibilityLabel="Fako Watch logo"
+      />
+    </Pressable>
+  ) : null);
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top + spacing.sm }, transparent && styles.transparent, style]}>
-      <View style={styles.side}>
-        {left ?? (showBack ? (
-          <IconButton
-            accessibilityLabel="Go back"
-            onPress={handleBack}
-            variant={transparent ? 'light' : 'plain'}
-            icon={<ChevronLeft size={26} color={colors.text} />}
-          />
-        ) : null)}
+    <View style={[styles.container, { paddingTop: insets.top }, transparent && styles.transparent, style]}>
+      <View style={styles.row}>
+        <View style={[styles.side, styles.sideLeft]}>{leftContent}</View>
+        <View style={styles.center}>
+          <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+            Fako Watch
+          </Text>
+        </View>
+        <View style={[styles.side, styles.sideRight]}>{right ?? (showProfile ? <ProfileAvatarButton /> : null)}</View>
       </View>
-      {title ? (
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
-      ) : (
-        <View style={styles.spacer} />
-      )}
-      <View style={[styles.side, styles.sideRight]}>{right}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
     backgroundColor: colors.background,
+    paddingHorizontal: 20,
   },
   transparent: { backgroundColor: 'transparent' },
-  side: { width: 48, alignItems: 'flex-start', justifyContent: 'center' },
+  row: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  side: {
+    width: SIDE_WIDTH,
+    minWidth: SIDE_WIDTH,
+    justifyContent: 'center',
+  },
+  sideLeft: { alignItems: 'flex-start' },
   sideRight: { alignItems: 'flex-end' },
-  title: { ...typography.h3, flex: 1, textAlign: 'left', marginLeft: 2 },
-  spacer: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  logo: { height: 30, width: Math.round(30 * LOGO_ASPECT) },
+  title: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1B1A17',
+    textAlign: 'center',
+  },
 });

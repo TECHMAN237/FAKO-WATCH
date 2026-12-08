@@ -5,15 +5,15 @@ import { SeismicIcon } from '@/components/activity/SeismicIcon';
 import { Badge } from '@/components/ui/Badge';
 import { colors, radius, shadows, spacing, typography } from '@/theme';
 import { zoneNames } from '@/data/zones';
-import { AppNotification } from '@/types/models';
+import { AppMessage } from '@/types/models';
 import { formatDateTimeShort } from '@/utils/date';
 
-interface NotificationCardProps {
-  notification: AppNotification;
+interface MessageCardProps {
+  message: AppMessage;
   onPress: () => void;
 }
 
-function iconFor(n: AppNotification) {
+function iconFor(n: AppMessage) {
   switch (n.kind) {
     case 'weekly':
       return (
@@ -33,33 +33,33 @@ function iconFor(n: AppNotification) {
   }
 }
 
-export function NotificationCard({ notification, onPress }: NotificationCardProps) {
-  const unread = !notification.read;
-  const isActivity = notification.kind === 'activity' || notification.kind === 'alert';
-  const zones = notification.zoneIds.length
-    ? `${zoneNames(notification.zoneIds.slice(0, 2))}${notification.zoneIds.length > 2 ? ' +' + (notification.zoneIds.length - 2) : ''} · `
+export function MessageCard({ message, onPress }: MessageCardProps) {
+  const unread = !message.read;
+  const isActivity = message.kind === 'activity' || message.kind === 'alert';
+  const zones = message.zoneIds.length
+    ? `${zoneNames(message.zoneIds.slice(0, 2))}${message.zoneIds.length > 2 ? ' +' + (message.zoneIds.length - 2) : ''} · `
     : '';
   const subtitle =
-    notification.kind === 'weekly'
-      ? `${notification.periodLabel ?? formatDateTimeShort(notification.sentAt)} · Level ${notification.activityLevel} of 5`
-      : `${zones}${formatDateTimeShort(notification.sentAt)}`;
+    message.kind === 'weekly'
+      ? `${message.periodLabel ?? formatDateTimeShort(message.sentAt)} · Level ${message.activityLevel} of 5`
+      : `${zones}${formatDateTimeShort(message.sentAt)}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${notification.exercise ? 'Exercise, not a real alert. ' : ''}${notification.title}, ${notification.headline}${unread ? ', unread' : ''}`}
+      accessibilityLabel={`${message.exercise ? 'Exercise, not a real alert. ' : ''}${message.title}, ${message.headline}${unread ? ', unread' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, shadows.card, isActivity && unread && styles.cardHighlight, pressed && styles.pressed]}
     >
-      {iconFor(notification)}
+      {iconFor(message)}
       <View style={styles.texts}>
         <View style={styles.titleRow}>
-          {notification.exercise ? <Badge label="EXERCISE" tone="neutral" style={styles.exercise} /> : null}
-          <Text style={styles.title}>{notification.title}</Text>
+          {message.exercise ? <Badge label="EXERCISE" tone="neutral" style={styles.exercise} /> : null}
+          <Text style={styles.title}>{message.title}</Text>
           {unread ? <View style={styles.unreadDot} /> : null}
         </View>
         <Text style={[styles.headline, isActivity && styles.headlineOrange]} numberOfLines={1}>
-          {notification.headline}
+          {message.headline}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
           {subtitle}

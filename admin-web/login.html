@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Fako Watch – Sign in</title>
-<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/fakowatch-icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
 <style>
@@ -20,97 +20,168 @@ html, body { margin: 0; min-height: 100%; }
 body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--cream); color: var(--ink); -webkit-font-smoothing: antialiased; }
 [hidden] { display: none !important; }
 
-.shell { min-height: 100vh; display: flex; flex-wrap: wrap; }
-
-/* Brand panel */
-.brand { flex: 1 1 440px; position: relative; overflow: hidden; background: var(--ink); color: var(--on-ink); padding: 40px 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; }
-.brand-ridge { position: absolute; inset: auto 0 0 0; width: 100%; height: 62%; pointer-events: none; }
-.brand > :not(.brand-ridge) { position: relative; }
-.wordmark { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
-.tag { padding: 4px 10px; border-radius: 999px; background: var(--ink-2); color: var(--orange-soft); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.lead { margin: 0; max-width: 460px; font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
-.lead em { font-style: normal; color: var(--orange); }
-.sub { margin: 14px 0 0; max-width: 440px; font-size: 15px; line-height: 1.55; color: var(--on-ink-muted); }
-.trace { display: block; width: 100%; max-width: 520px; height: 64px; }
-.foot { display: flex; flex-direction: column; gap: 12px; }
-.note { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--on-ink-muted); }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC27A; flex: none; }
-
-/* Form panel */
-.panel { flex: 1 1 460px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
-.card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
-.eyebrow { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
-h1 { margin: 4px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; }
-.hint { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted-2); }
-form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
-.field { display: flex; flex-direction: column; gap: 6px; }
-.field label, .label-row { font-size: 13px; font-weight: 700; color: var(--ink); }
-.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.input-wrap { position: relative; display: flex; }
-input[type=email], input[type=password], input[type=text] {
-  width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--field); border-radius: 12px;
-  background: var(--card); color: var(--ink); font: inherit; font-size: 16px; transition: border-color .15s, box-shadow .15s;
+/* Full-page photo background */
+body.login { min-height: 100vh; background-color: #1b1512; color: #FFFFFF; overflow-x: hidden; }
+body.login .page-bg {
+  position: fixed; inset: 0; z-index: 0;
+  background: url("assets/mountain-trail.jpg") center/cover no-repeat;
+  background-color: #1b1512;
 }
-.input-wrap input { padding-right: 72px; }
-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 106, 27, 0.25); }
-.toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.toggle:hover { background: var(--cream); color: var(--ink); }
+body.login .page-overlay {
+  position: fixed; inset: 0; z-index: 0;
+  background: linear-gradient(90deg, rgba(10,14,16,.70) 0%, rgba(10,14,16,.40) 50%, rgba(10,14,16,.60) 100%);
+}
 
-.btn { min-height: 48px; padding: 0 18px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color .15s, border-color .15s; }
-.btn:disabled { opacity: 0.65; cursor: progress; }
-.btn-primary { border: 0; background: var(--primary); color: #FFFFFF; }
-.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
-.btn-secondary { border: 1.5px solid var(--field); background: var(--card); color: var(--ink); }
-.btn-secondary:hover:not(:disabled) { border-color: var(--muted); }
-.linkish { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.linkish:hover { color: #8A2F06; text-decoration: underline; }
-:focus-visible { outline: 3px solid var(--orange-soft); outline-offset: 2px; }
-input:focus-visible { outline: none; }
+body.login .shell {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "brand panel"
+    "hero panel"
+    "wave wave";
+  align-items: center;
+  column-gap: 48px;
+  padding: 40px 56px 48px;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
 
-.msg { padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
-.msg:empty { display: none; }
-.msg.error { background: var(--err-bg); color: var(--err); }
-.msg.success { background: var(--ok-bg); color: var(--ok); }
-.msg.info { background: var(--info-bg); color: var(--info); }
+/* Brand (top left) */
+body.login .brand { grid-area: brand; align-self: start; }
+body.login .wordmark { display: flex; align-items: center; gap: 12px; font-size: 27px; font-weight: 800; letter-spacing: -0.01em; color: #F5ECE6; }
+body.login .wordmark img { display: block; flex: none; }
 
-.sent-icon { width: 56px; height: 56px; border-radius: 16px; background: #FFE9DC; display: flex; align-items: center; justify-content: center; }
-.loading { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
-.spinner { width: 18px; height: 18px; border: 2.5px solid var(--field); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
+/* Hero (left, vertically centered with card) */
+body.login .hero { grid-area: hero; align-self: center; max-width: 560px; padding: 24px 0; }
+body.login .lead { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; color: #F5ECE6; }
+body.login .lead em { font-style: normal; color: #F26A1B; }
+body.login .sub { margin: 14px 0 0; max-width: 440px; font-size: 15px; line-height: 1.55; color: #F0E6DF; }
+
+/* Form panel (right, vertically centered) */
+body.login .panel { grid-area: panel; align-self: center; justify-self: end; width: 100%; display: flex; justify-content: flex-end; }
+body.login .card {
+  width: min(92vw, 380px);
+  padding: 28px;
+  border-radius: 20px;
+  background: rgba(255,255,255,.12);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid rgba(255,255,255,.25);
+  box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; gap: 14px;
+  color: #FFFFFF;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  body.login .card { background: rgba(20,16,14,.78); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body.login .card { background: rgba(20,16,14,.92); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+body.login .eyebrow { font-size: 12px; font-weight: 600; color: rgba(255,255,255,.78); letter-spacing: 0.04em; text-transform: uppercase; }
+body.login h1 { margin: 2px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; color: #FFFFFF; }
+body.login .hint { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.82); }
+body.login .small { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.78); margin: 0; }
+body.login form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+body.login .field { display: flex; flex-direction: column; gap: 6px; }
+body.login .field label, body.login .label-row { font-size: 13px; font-weight: 700; color: #FFFFFF; }
+body.login .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+body.login .input-wrap { position: relative; display: flex; }
+body.login input[type=email], body.login input[type=password], body.login input[type=text] {
+  width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 12px;
+  background: rgba(255,255,255,.14); color: #FFFFFF; font: inherit; font-size: 16px; transition: border-color .15s, box-shadow .15s;
+}
+body.login .input-wrap input { padding-right: 72px; }
+body.login input::placeholder { color: rgba(255,255,255,.65); }
+body.login input:focus { outline: 2px solid #FFB38A; outline-offset: 2px; border-color: rgba(255,255,255,.55); box-shadow: none; }
+body.login .toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #FFB38A; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+body.login .toggle:hover { background: rgba(255,255,255,.1); color: #FFD0B8; }
+
+body.login .btn { min-height: 48px; height: 48px; padding: 0 18px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color .15s, border-color .15s, filter .15s; }
+body.login .btn:disabled { opacity: 0.65; cursor: progress; }
+body.login .btn-primary { border: 0; background: #CC4A0C; color: #FFFFFF; }
+body.login .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+body.login .btn-secondary { border: 1px solid rgba(255,255,255,.55); background: transparent; color: #FFFFFF; }
+body.login .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+body.login .linkish { padding: 0; border: 0; background: none; color: #FFB38A; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+body.login .linkish:hover { color: #FFD0B8; text-decoration: underline; }
+body.login :focus-visible { outline: 2px solid #FFB38A; outline-offset: 2px; }
+body.login input:focus-visible { outline: 2px solid #FFB38A; outline-offset: 2px; }
+
+
+body.login .msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+body.login .msg:empty { display: none; }
+body.login .msg.error { background: rgba(161,42,27,.35); color: #FFE3DF; border: 1px solid rgba(255,160,150,.35); }
+body.login .msg.success { background: rgba(30,107,52,.35); color: #E7F7EA; border: 1px solid rgba(140,220,160,.35); }
+body.login .msg.info { background: rgba(255,255,255,.14); color: #FFFFFF; border: 1px solid rgba(255,255,255,.22); }
+
+body.login .sent-icon { width: 52px; height: 52px; border-radius: 16px; background: rgba(255,179,138,.2); display: flex; align-items: center; justify-content: center; }
+body.login .sent-icon svg { stroke: #FFB38A; }
+body.login .loading { display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,.85); font-size: 14px; }
+body.login .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.25); border-top-color: #FFB38A; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.small { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0; }
 
-@media (max-width: 760px) {
-  .shell { align-content: flex-start; }
-  .brand { flex-basis: 100%; padding: 22px 20px; gap: 14px; }
-  .brand-ridge, .foot, .sub { display: none; }
-  .lead { font-size: 20px; }
-  .panel { padding: 28px 16px 40px; align-items: flex-start; }
+/* Wave block (bottom center) */
+body.login .wave-block {
+  grid-area: wave;
+  justify-self: center;
+  align-self: end;
+  width: min(720px, 80vw);
+  margin-top: 28px;
+  padding-bottom: 0;
+  text-align: center;
 }
-@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } * { transition: none !important; } }
+body.login .trace { display: block; width: 100%; height: 64px; }
+body.login .note { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 13px; color: #F0E6DF; }
+body.login .dot { width: 8px; height: 8px; border-radius: 50%; background: #4CC27A; flex: none; }
+
+@media (max-width: 899px) {
+  body.login .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas:
+      "brand"
+      "hero"
+      "panel"
+      "wave";
+    justify-items: center;
+    align-content: start;
+    gap: 20px;
+    padding: 24px 20px 32px;
+  }
+  body.login .brand { justify-self: start; }
+  body.login .hero { max-width: 560px; padding: 8px 0 4px; text-align: left; justify-self: start; }
+  body.login .lead { font-size: 28px; }
+  body.login .panel { justify-self: center; justify-content: center; }
+  body.login .card { width: min(92vw, 380px); }
+  body.login .wave-block { width: min(720px, 80vw); margin-top: 20px; }
+}
+@media (max-width: 420px) {
+  body.login .hero { justify-self: center; text-align: left; }
+  body.login .brand { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { body.login .spinner { animation-duration: 2.4s; } body.login * { transition: none !important; } }
 </style>
 </head>
-<body>
+<body class="login">
+<div class="page-bg" aria-hidden="true"></div>
+<div class="page-overlay" aria-hidden="true"></div>
 <div class="shell">
-  <aside class="brand" aria-label="Fako Watch">
-    <svg class="brand-ridge" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 300 L0 230 L120 150 L190 200 L330 40 L420 150 L470 110 L600 210 L600 300 Z" fill="#33241D"></path>
-      <path d="M0 300 L0 270 L140 210 L240 250 L360 170 L450 230 L600 190 L600 300 Z" fill="#3B2A22"></path>
-    </svg>
+  <header class="brand" aria-label="Fako Watch">
     <div class="wordmark">
-      <svg width="40" height="30" viewBox="0 0 40 30" aria-hidden="true"><path d="M2 28 L15 9 L21 17 L26 11 L38 28 Z" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path><path d="M11 15 L15 9 L19 15" fill="none" stroke="#F26A1B" stroke-width="3" stroke-linejoin="round"></path></svg>
-      Fako Watch <span class="tag">Admin</span>
+      <img src="assets/fakowatch-icon.png" alt="Fako Watch" width="118" height="60" style="display:block;object-fit:contain">
+      <span>Fako Watch</span>
     </div>
-    <div>
-      <p class="lead">Live seismic and volcanic monitoring for <em>Mount Cameroon</em>.</p>
-      <p class="sub">Stations, seismoscopes and eyewitness reports in one place, for Civil Protection and the geophysics team.</p>
-    </div>
-    <div class="foot">
-      <svg class="trace" viewBox="0 0 520 64" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 32 H170 L178 27 L185 38 L192 22 L199 44 L207 14 L215 52 L223 8 L231 58 L239 20 L247 44 L255 28 L263 37 L271 30 L279 34 H520" fill="none" stroke="#F26A1B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
-      </svg>
-      <span class="note"><span class="dot"></span>Rates current activity only. Never predicts eruptions.</span>
-    </div>
-  </aside>
+  </header>
+
+  <section class="hero" aria-label="Introduction">
+    <p class="lead">Live seismic and volcanic monitoring for <em>Mount Cameroon</em>.</p>
+    <p class="sub">Stations, seismoscopes and eyewitness reports in one place, for Civil Protection and the geophysics team.</p>
+  </section>
 
   <main class="panel">
     <div class="card">
@@ -122,7 +193,7 @@ input:focus-visible { outline: none; }
         <div class="eyebrow">Analyst console</div>
         <h1>Sign in</h1>
         <p class="hint">Use the email address your team admin invited.</p>
-        <form id="signin-form" novalidate style="margin-top: 20px">
+        <form id="signin-form" novalidate style="margin-top: 10px">
           <div class="field">
             <label for="signin-email">Email</label>
             <input id="signin-email" type="email" name="email" autocomplete="email" inputmode="email" required>
@@ -142,7 +213,7 @@ input:focus-visible { outline: none; }
         <div class="eyebrow">Password help</div>
         <h1>Reset your password</h1>
         <p class="hint">Enter your email. We will send a link to choose a new password.</p>
-        <form id="forgot-form" novalidate style="margin-top: 20px">
+        <form id="forgot-form" novalidate style="margin-top: 10px">
           <div class="field">
             <label for="forgot-email">Email</label>
             <input id="forgot-email" type="email" name="email" autocomplete="email" inputmode="email" required>
@@ -153,18 +224,18 @@ input:focus-visible { outline: none; }
       </section>
 
       <section id="view-sent" hidden>
-        <div class="sent-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"></path><path d="M3 7l9 6 9-6"></path></svg></div>
-        <h1 style="margin-top: 16px">Check your inbox</h1>
+        <div class="sent-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"></path><path d="M3 7l9 6 9-6"></path></svg></div>
+        <h1 style="margin-top: 12px">Check your inbox</h1>
         <p class="hint" id="sent-text"></p>
-        <p class="small" style="margin-top: 12px">Nothing after a few minutes? Check your spam folder, then try again.</p>
-        <button type="button" class="btn btn-secondary back" style="margin-top: 20px; width: 100%">Back to sign in</button>
+        <p class="small" style="margin-top: 10px">Nothing after a few minutes? Check your spam folder, then try again.</p>
+        <button type="button" class="btn btn-secondary back" style="margin-top: 14px; width: 100%">Back to sign in</button>
       </section>
 
       <section id="view-set-password" hidden>
         <div class="eyebrow">Account</div>
         <h1 id="set-password-title">Set a new password</h1>
         <p class="hint">For <strong id="set-password-email"></strong>. Use at least 8 characters.</p>
-        <form id="password-form" novalidate style="margin-top: 20px">
+        <form id="password-form" novalidate style="margin-top: 10px">
           <div class="field">
             <label for="new-password">New password</label>
             <div class="input-wrap">
@@ -183,6 +254,13 @@ input:focus-visible { outline: none; }
       <noscript><div class="msg error">Fako Watch admin needs JavaScript to sign in.</div></noscript>
     </div>
   </main>
+
+  <footer class="wave-block" aria-label="Monitoring note">
+    <svg class="trace" viewBox="0 0 720 64" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 32 H306 L314 27 L321 38 L328 22 L335 44 L343 14 L351 52 L360 8 L368 58 L376 20 L384 44 L392 28 L400 37 L408 30 L416 34 H720" fill="none" stroke="#F26A1B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+    </svg>
+    <span class="note"><span class="dot"></span>Rates current activity only. Never predicts eruptions.</span>
+  </footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>

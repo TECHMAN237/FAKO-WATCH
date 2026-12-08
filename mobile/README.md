@@ -36,7 +36,7 @@ app/                        Expo Router routes (file-based)
 src/
   theme/                    colors, spacing, radius, typography, shadows
   types/models.ts           User, SeismicStation, StationReading, SeismoscopeRecord, EyewitnessReport,
-                            SeismicEvent, Alert, AppNotification, WeeklyReport, ActivityStatus
+                            SeismicEvent, Alert, AppMessage, WeeklyReport, ActivityStatus
   data/                     zones, report option labels, realistic mock data
   services/
     auth/                   AuthService interface · MockAuthService · provider switch (mock | firebase)

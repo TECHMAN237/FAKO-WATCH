@@ -168,11 +168,11 @@ export interface Alert {
   exercise?: boolean;
 }
 
-export type NotificationKind = 'activity' | 'alert' | 'weekly' | 'all_clear';
+export type MessageKind = 'activity' | 'alert' | 'weekly' | 'all_clear';
 
-export interface AppNotification {
+export interface AppMessage {
   id: string;
-  kind: NotificationKind;
+  kind: MessageKind;
   title: string; // e.g. "Activity Update"
   headline: string; // e.g. "Level 4 – Strong"
   activityLevel?: ActivityLevel;

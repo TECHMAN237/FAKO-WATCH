@@ -4,12 +4,12 @@ export const STORAGE_KEYS = {
   reportDraft: 'fako.report.draft',
   reportQueue: 'fako.report.queue',
   reportHistory: 'fako.report.history',
-  notifications: 'fako.notifications',
+  messages: 'fako.messages',
   activityStatus: 'fako.activity.status',
   /** Last raw public feed, for offline alert/weekly details. */
   publicFeed: 'fako.public.feed',
   /** Message ids the user has read. */
-  notificationsRead: 'fako.notifications.read',
+  messagesRead: 'fako.notifications.read',
   /** Message ids already seen by the poller (critical alerts open only for new ones). */
   feedSeen: 'fako.feed.seen',
   contentFetchedAt: 'fako.content.fetchedAt',
