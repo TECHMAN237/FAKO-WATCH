@@ -266,10 +266,14 @@
         add(cur ? 'Event ' + cur.status + ' · ' + cur.confidence + '%' : 'Event', cur && cur.status === 'confirmed' ? 'done' : cur ? 'active' : evEnd ? 'warn' : done ? 'fail' : 'wait',
           cur ? (cur.code || 'New event') + ' · Level ' + cur.level + (cur.classification ? ' · ' + String(cur.classification).replace('_', ' ') : '') : evEnd ? evEnd.label : 'Created by the fusion engine', conf || lp || evEnd);
 
-        // 9. AI summary
-        var ai = has('ai_summary');
-        add('AI summary', ai ? (ai.state === 'warn' ? 'warn' : 'done') : done ? 'skip' : fu ? 'active' : 'wait',
-          ai ? (ai.detail && ai.detail.summary ? ai.detail.summary : ai.label) : fu ? 'Explaining the event…' : 'After the final fusion pass', ai);
+        // 9. AI summary — ticks only for a real AI answer; a template fallback (rate limit, rejected answer) keeps it open.
+        var isTemplate = function (s) { return /^template/.test(String((s && s.detail && s.detail.source) || '')); };
+        var ai = has('ai_summary'), aiReal = last(function (s) { return s.key === 'ai_summary' && s.state !== 'warn' && !isTemplate(s); });
+        var aiShown = aiReal || ai;
+        add('AI summary', aiReal ? 'done' : ai ? (done ? 'warn' : 'active') : done ? 'skip' : (cur || fu) ? 'active' : 'wait',
+          aiShown ? (aiShown.detail && aiShown.detail.summary ? aiShown.detail.summary : aiShown.label) +
+            (!aiReal && isTemplate(ai) ? ' (fallback template while the AI answers: ' + String(ai.detail.source).replace(/^template:?/, '') + ')' : '')
+            : 'Written by the AI as soon as the event exists', aiShown);
 
         // 10. Exercise alert queued (then delivered to test numbers only)
         var q = has('alert_exercise_queued'), sentA = has('alert_exercise_sent'), pend = has('alert_exercise_pending'),
