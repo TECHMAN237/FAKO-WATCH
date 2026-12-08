@@ -9,7 +9,8 @@
 
   // ── Store shared by the banner, the panel and the Monitor page ────────────
   var S = { run: null, cmds: [], device: null, cfg: null, cfgError: null, role: '', loaded: false, listeners: [], form: null };
-  var ACTIVE = ['starting', 'running', 'fusing'];
+  // 'stopping': no new data, the final fusion and analysis are running (simulation-stop); still holds the run slot.
+  var ACTIVE = ['starting', 'running', 'fusing', 'stopping'];
 
   function notify() { S.listeners.forEach(function (c) { c.forceUpdate(); }); }
   function isActive(run) { return !!run && ACTIVE.indexOf(run.status) >= 0 && Date.now() - Date.parse(run.created_at) < 3 * 60000; }
@@ -78,15 +79,15 @@
   // Stop the active run (simulation-stop): no more readings or reports, the Wokwi command and any [EXERCISE] alert
   // not sent yet are cancelled. What the run already created stays, tagged SIM, until "Reset simulation data".
   var stopping = false;
-  function canStop() { return isActive(S.run) && (S.role === 'admin' || S.role === 'analyst'); }
+  function canStop() { return isActive(S.run) && S.run.status !== 'stopping' && (S.role === 'admin' || S.role === 'analyst'); }
   function stopRun() {
     var run = S.run;
     if (!canStop() || stopping) return;
-    if (!window.confirm('Stop ' + run.code + ' now?\n\nNo more readings or reports are sent, and the Wokwi command and any [EXERCISE] alert not sent yet are cancelled. ' +
+    if (!window.confirm('Stop ' + run.code + ' now?\n\nNo more readings or reports are sent and the Wokwi command is cancelled. A final fusion pass and a final AI analysis then run. ' +
       'What the run already created stays (tagged SIM) until you reset simulation data.')) return;
     stopping = true; notify();
     FakoApi.fn('simulation-stop', { runId: run.id }).then(function (r) {
-      FakoApi.toast(r.code + ' stopped' + (r.alertsCancelled ? ' · ' + r.alertsCancelled + ' exercise alert(s) cancelled' : ''));
+      FakoApi.toast(r.code + ': stopping · final fusion and final analysis…' + (r.alertsCancelled ? ' · ' + r.alertsCancelled + ' automatic exercise alert(s) cancelled' : ''));
       return refresh();
     }).catch(function (e) { FakoApi.toast(e.message, 'error'); return refresh(); })
       .then(function () { stopping = false; notify(); });
@@ -245,7 +246,8 @@
         var t = function (s) { return s ? FakoApi.time(s.t, true) : ''; };
         var done = !isActive(run);
         // After a stop, the milestones that were never reached are skipped, not failed.
-        var missed = run.status === 'stopped' ? 'skip' : 'fail';
+        var stoppedRun = run.status === 'stopped' || run.status === 'stopping';
+        var missed = stoppedRun ? 'skip' : 'fail';
         var out = [];
         var add = function (title, state, text, s) { out.push({ title: title, state: state, text: text, time: t(s) }); };
 
@@ -300,15 +302,19 @@
         var isTemplate = function (s) { return /^template/.test(String((s && s.detail && s.detail.source) || '')); };
         var ai = has('ai_summary'), aiReal = last(function (s) { return s.key === 'ai_summary' && s.state !== 'warn' && !isTemplate(s); });
         var aiShown = aiReal || ai;
-        add('AI summary', aiReal ? 'done' : ai ? (done ? 'warn' : 'active') : done ? 'skip' : (cur || fu) ? 'active' : 'wait',
+        var nAnalyses = all('ai_analysis').length;
+        add('AI summary' + (nAnalyses ? ' · ' + nAnalyses + ' analyses' : ''), aiReal ? 'done' : ai ? (done ? 'warn' : 'active') : done ? 'skip' : (cur || fu) ? 'active' : 'wait',
           aiShown ? (aiShown.detail && aiShown.detail.summary ? aiShown.detail.summary : aiShown.label) +
             (!aiReal && isTemplate(ai) ? ' (fallback template while the AI answers: ' + String(ai.detail.source).replace(/^template:?/, '') + ')' : '')
             : 'Written by the AI as soon as the event exists', aiShown);
 
-        // 10. Exercise alert queued (then delivered to test numbers only)
+        // 10. Alert: AI-recommended (recommendation ready → a person sends the danger alert from the Alerts page), or the
+        //     automatic exercise alert of the rules (queued, then delivered to test numbers only).
         var q = has('alert_exercise_queued'), sentA = has('alert_exercise_sent'), pend = has('alert_exercise_pending'),
-          deliv = has('alert_exercise_delivering'), none = has('alert_none');
-        if (q || sentA) {
+          deliv = has('alert_exercise_delivering'), none = has('alert_none'), rec = has('recommendation_ready'), danger = has('danger_alert_sent');
+        if (danger) add('Danger alert sent', 'done', danger.label, danger);
+        else if (rec) add('Recommendation ready', 'active', rec.label, rec);
+        else if (q || sentA) {
           add('Exercise alert queued', sentA ? (sentA.state === 'fail' ? 'fail' : 'done') : q.state === 'wait' ? 'active' : 'done',
             (q ? q.label : '') + (sentA ? (q ? ' · ' : '') + sentA.label : deliv ? ' · ' + deliv.label : ' · delivering to test numbers…'), q || sentA);
         } else if (pend) add('Exercise alert queued', 'active', pend.label, pend);
@@ -317,12 +323,17 @@
 
         var fail = has('failed');
         if (fail) add('Run failed', 'fail', fail.label, fail);
-        var stopped = has('stopped');
-        if (stopped) add('Run stopped', 'warn', stopped.label, stopped);
+        // Stop: requested → final fusion + final analysis → "Stopped by <name> at <time>".
+        var stopReq = has('stop_requested') || has('stopped'), finalA = has('final_analysis'), stoppedBy = has('stopped_by_user');
+        if (stopReq) add('Stop requested', 'warn', stopReq.label, stopReq);
+        if (finalA) add('Final analysis', finalA.state === 'warn' ? 'warn' : 'done', finalA.label, finalA);
+        else if (stopReq && run.status === 'stopping') add('Final analysis', 'active', 'Final fusion pass, then a final AI analysis…', null);
+        if (stoppedBy) add('Run stopped', 'warn', stoppedBy.label, stoppedBy);
         var fin = has('done');
         if (fin) add('Run finished', 'done', fin.label, fin);
         return out.map(function (m) {
-          if (run.status === 'stopped' && m.state === 'active') m.state = 'skip'; // nothing is still in progress after a stop
+          // Nothing is still in progress after a stop, except the final analysis while it runs.
+          if (run.status === 'stopped' && m.state === 'active' && m.title !== 'Recommendation ready') m.state = 'skip';
           var bg = ICON_BG[m.state];
           return Object.assign(m, {
             icon: ICON[m.state],
