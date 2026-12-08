@@ -53,6 +53,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const zoneId = user?.zoneId && user.zoneId !== 'other' ? user.zoneId : null;
   const language = user?.language ?? 'en';
+  /** Signing in or out switches between the public messages and the signed-in inbox. */
+  const accountId = user?.id ?? null;
 
   const [activity, setActivity] = useState<ActivityStatus>(INITIAL_ACTIVITY);
   const [activityLoading, setActivityLoading] = useState(true);
@@ -133,7 +135,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
       setActivityLoading(false);
       setMessagesLoading(false);
     }
-  }, [service, zoneId, language]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- accountId: refetch the inbox on sign-in/out
+  }, [service, zoneId, language, accountId]);
 
   // Poll while online and in the foreground; refresh at once when the app comes back to the foreground.
   useEffect(() => {
@@ -170,8 +173,9 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
         saveRead(next);
         return next;
       });
+      void service.markRead([id]);
     },
-    [saveRead],
+    [saveRead, service],
   );
 
   const markAllRead = useCallback(() => {
@@ -181,7 +185,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
       saveRead(next);
       return next;
     });
-  }, [saveRead]);
+    void service.markRead('all');
+  }, [saveRead, service]);
 
   const unreadCount = useMemo(() => messages.filter((n) => !n.read).length, [messages]);
   const stale = isOnline === false || fetchFailed;

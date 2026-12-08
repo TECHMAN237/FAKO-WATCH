@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/navigation/AppHeader';
 import { ZoneSelector } from '@/components/report/ZoneSelector';
 import { Chip } from '@/components/ui/Chip';
@@ -43,6 +43,8 @@ export default function EditProfileScreen() {
       });
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)/(home)/profile');
+    } catch (e) {
+      Alert.alert('Profile not saved', e instanceof Error ? e.message : 'Check your connection and try again.');
     } finally {
       setSaving(false);
     }

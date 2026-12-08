@@ -33,11 +33,13 @@ export default function ProfileScreen() {
         Alert.alert('Permission needed', 'Allow photo access to change your profile picture.');
         return;
       }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 });
       if (result.canceled) return;
-      await updateProfile({ photoUri: result.assets[0].uri });
+      const asset = result.assets[0];
+      await updateProfile({ photoUri: asset.uri, photoMimeType: asset.mimeType, photoFileName: asset.fileName });
     } catch (e) {
       console.warn('[profile] photo change failed', e);
+      Alert.alert('Photo not saved', e instanceof Error ? e.message : 'Check your connection and try again.');
     } finally {
       setChangingPhoto(false);
     }

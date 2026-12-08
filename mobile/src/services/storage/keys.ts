@@ -13,6 +13,12 @@ export const STORAGE_KEYS = {
   /** Message ids already seen by the poller (critical alerts open only for new ones). */
   feedSeen: 'fako.feed.seen',
   contentFetchedAt: 'fako.content.fetchedAt',
+  /** Last `notifications-list` answer (signed-in inbox), for offline alert/weekly details. */
+  inbox: 'fako.inbox',
+  /** User id the local report history belongs to (history is reset when another account signs in). */
+  reportOwner: 'fako.report.owner',
+  /** Expo push token sent to `register-device`, so sign-out can unregister it. */
+  pushToken: 'fako.push.token',
   settings: 'fako.settings',
 } as const;
 

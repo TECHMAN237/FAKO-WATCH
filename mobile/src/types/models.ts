@@ -133,6 +133,10 @@ export interface EyewitnessReport {
   clientQueued?: boolean;
   serverId?: string;
   serverStatus?: ReportServerStatus;
+  /** Server wording of the status in the user's language (`my-reports`). */
+  statusLabel?: string;
+  /** How the report reached the server. Reports sent by SMS or USSD from the same phone appear too. */
+  channel?: 'app' | 'web' | 'sms' | 'ussd';
   syncError?: ReportSyncError;
 }
 
@@ -168,7 +172,8 @@ export interface Alert {
   exercise?: boolean;
 }
 
-export type MessageKind = 'activity' | 'alert' | 'weekly' | 'all_clear';
+/** `report_update`: personal message about one of the user's reports (signed-in inbox only). */
+export type MessageKind = 'activity' | 'alert' | 'weekly' | 'all_clear' | 'report_update';
 
 export interface AppMessage {
   id: string;
@@ -187,6 +192,9 @@ export interface AppMessage {
   body?: string;
   /** Simulation or drill ("[EXERCISE]"): shown with an EXERCISE label, never as real. */
   exercise?: boolean;
+  /** Server report id for `report_update` messages. */
+  reportId?: string;
+  eventId?: string;
 }
 
 export interface WeeklyReport {
