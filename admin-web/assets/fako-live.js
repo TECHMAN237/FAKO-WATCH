@@ -175,8 +175,10 @@
   }
 
   var CENTER = [4.17, 9.20];
-  // isolation keeps the map's own layers (z-index up to 1000) under the badge.
-  var HOST_CSS = 'position:relative;isolation:isolate;width:100%;aspect-ratio:600/440;min-height:300px;border-radius:inherit;overflow:hidden';
+  // Map size: the 600:440 ratio by default. A page can set the CSS variable --fako-map-h instead (the Monitor ties it
+  // to the window height so most of the map shows without scrolling). isolation keeps the map's own layers
+  // (z-index up to 1000) under the badge.
+  var HOST_CSS = 'position:relative;isolation:isolate;width:100%;height:var(--fako-map-h, auto);aspect-ratio:600/440;min-height:300px;border-radius:inherit;overflow:hidden';
   // Hidden with opacity (not visibility/display), so Google still lays out and loads its tiles while it checks the key.
   var HIDDEN_CSS = 'position:absolute;inset:0;opacity:0;pointer-events:none;overflow:hidden';
   // engine: the map on screen. probe: Google, hidden, while it checks the key.
@@ -510,7 +512,8 @@
         if (this.root) return;
         var shadow = this.attachShadow({ mode: 'open' });
         var style = document.createElement('style');
-        style.textContent = ':host{display:block;position:relative}svg{display:block;width:100%;height:auto;font-family:Inter,system-ui,sans-serif}' +
+        // The schematic keeps its 600:440 drawing (clicks are mapped back through it), capped at --fako-map-h when set.
+        style.textContent = ':host{display:block;position:relative}svg{display:block;width:min(100%, calc(var(--fako-map-h, 100000px) * 600 / 440));height:auto;margin:0 auto;font-family:Inter,system-ui,sans-serif}' +
           '.badge{position:absolute;top:10px;left:10px;z-index:2;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.92);font:600 11px Inter,system-ui,sans-serif;color:#5E524B;pointer-events:none}' +
           '.zone{transition:r .9s ease,cx .9s ease,cy .9s ease}.grow{animation:g .7s ease-out}@keyframes g{from{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.2)}to{opacity:1;transform:none}}' +
           '.ring{fill:none;stroke:#F26A1B;stroke-width:3;animation:ring 1.3s ease-out 2}@keyframes ring{0%{r:6px;opacity:.95}100%{r:28px;opacity:0}}' +
