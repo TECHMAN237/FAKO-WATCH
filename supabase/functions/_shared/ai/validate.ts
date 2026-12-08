@@ -40,9 +40,10 @@ export function forbiddenClaim(text: string): string | null {
   return null;
 }
 
-// snake_case names such as real_xb_2005_2007 are labels, not numbers; so are "of 5" (level scale), "7-day", "24 h", "24/7".
+// snake_case names such as real_xb_2005_2007 are labels, not numbers; so are the scales ("of 5", "/5", "60/100",
+// "out of 100") and the fixed windows ("7-day", "24 h", "24-hour", "24/7"). A computed "100%" is still a number.
 const LABEL = /\b[A-Za-z]+(?:_[A-Za-z0-9]+)+\b/g;
-const FIXED = /\b24\s?\/\s?7\b|\b(?:of|sur|out of)\s+5\b|\/\s?5\b|\b7[-\s]?(?:day|days|jours?)\b|\b24\s?(?:h|hours?|heures?)\b/gi;
+const FIXED = /\b24\s?\/\s?7\b|\b(?:of|sur|out of)\s+(?:5|100)\b|\/\s?(?:5|100)\b|\b7[-\s]?(?:day|days|jours?)\b|\b24[-\s]?(?:h|hours?|heures?)\b/gi;
 // Dates written with a month name, alone or as a day range: "December 1", "8 Dec 2026", "1er décembre 2026",
 // "December 8, 2026", "01-08 Dec", "Dec 1–8, 2026", "du 1 au 8 déc. 2026".
 // English "may" is only a month when the day follows it ("May 4"): "Level 4 may follow" keeps its 4.

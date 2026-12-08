@@ -180,6 +180,8 @@ describe('WEEKLY_SUMMARY', () => {
     expect(numbersInText('Fako Watch 01-08 Dec: quiet. Dec 1–8, 2026. Du 1 au 8 déc. 2026. 4 mai, May 4.')).toEqual([]);
     expect(numbersInText('Level 4 may follow')).toEqual([4]);
     expect(numbersInText('Monitoring 24/7, 7 days a week.')).toEqual([]);
+    expect(numbersInText('Moderate confidence (60/100), 85 out of 100; the 24-hour rate.')).toEqual([60, 85]);
+    expect(numbersInText('100% of sensors are offline')).toEqual([100]);
     expect(numbersInText('Résumé (1-8 déc.): 0 événement'.normalize('NFD'))).toEqual([0]);   // decomposed accents
     expect(numbersInText('Stations 3-5 replied; residual -0.2 s')).toEqual([3, 5, -0.2]);
     const long = 'Fako Watch week: no confirmed event, sensors are being checked. Keep water, a torch and your emergency contacts ready. Follow official Civil Protection messages only.';
