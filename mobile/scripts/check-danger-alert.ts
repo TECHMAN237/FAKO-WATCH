@@ -1,20 +1,25 @@
 /**
  * Checks for the pure danger-alert logic (no phone needed). Run: bun mobile/scripts/check-danger-alert.ts
- * Covers: push payload parsing, cancel parsing, the fallback answer, dedupe/expiry/cancel decisions,
- * the acknowledgement queue (dedupe, cap, 24 h, settle) and the EN/FR texts.
+ * Covers: payload parsing (push, Realtime row, HTTPS check answer), cancel parsing, dedupe across the three online
+ * paths, expiry/cancel decisions, the acknowledgement queue (per path, cap, 24 h, settle), the Realtime protocol
+ * messages and the EN/FR texts.
  */
 import {
   ACK_QUEUE_MAX,
+  FALLBACK_POLL_MS,
   decideDangerAlert,
   dangerTexts,
   enqueueAck,
   isExpired,
   markSeen,
+  parseActiveAlertRow,
   parseActiveDangerAlerts,
   parseDangerAlert,
   parseDangerCancel,
+  seenVia,
   settleAcks,
 } from '../src/services/alerts/dangerAlert';
+import { REALTIME_TOPIC, changeFromMessage, joinMessage, realtimeSocketUrl } from '../src/services/alerts/dangerRealtime';
 
 // Tiny assert (the app's tsconfig has no Node types, so node:assert is not used).
 const assert = {
@@ -115,6 +120,46 @@ check('settle: sent acks leave, failed ones count an attempt', () => {
   assert.equal(out.length, 1);
   assert.equal(out[0].status, 'opened');
   assert.equal(out[0].attempts, 1);
+});
+check('Realtime row: an active row is an alert, a cancelled row is an all clear', () => {
+  const r = parseActiveAlertRow({ alert_id: push.alert_id, status: 'active', payload: push, expires_at: push.expires_at })!;
+  assert.equal(r.kind, 'alert');
+  assert.equal(r.kind === 'alert' && r.payload.level, 4);
+  assert.deepEqual(parseActiveAlertRow({ alert_id: 'c9', status: 'cancelled', payload: push }), { kind: 'cancel', alertId: 'c9' });
+  assert.equal(parseActiveAlertRow({ alert_id: 'other', status: 'active', payload: push }), null); // payload of another alert
+  assert.equal(parseActiveAlertRow({ status: 'active', payload: push }), null);
+});
+check('one alert by push, Realtime and HTTPS: rings once, each path reported once', () => {
+  const p = parseDangerAlert(push)!;
+  let seen: ReturnType<typeof markSeen> = [];
+  let acks: ReturnType<typeof enqueueAck> = [];
+  let rings = 0;
+  for (const via of ['realtime', 'https', 'push', 'realtime', 'https'] as const) {
+    const d = decideDangerAlert(p, seen, [], now);
+    if (d === 'show') rings++;
+    if (d === 'show' || !seenVia(seen, p.alertId, via)) {
+      seen = markSeen(seen, p.alertId, now, via);
+      acks = enqueueAck(acks, p.alertId, 'delivered', now, via);
+    }
+  }
+  assert.equal(rings, 1);
+  assert.deepEqual(seen[0].vias, ['realtime', 'https', 'push']);
+  assert.deepEqual(acks.map((a) => a.via), ['realtime', 'https', 'push']);
+  assert.equal(seen[0].at, now); // first time kept
+});
+check('the HTTPS check runs every 30 s', () => {
+  assert.equal(FALLBACK_POLL_MS, 30_000);
+});
+check('Realtime protocol: wss URL, join on active_alerts with the token, change messages', () => {
+  assert.equal(realtimeSocketUrl('https://abc.supabase.co/', 'sb_publishable_x'), 'wss://abc.supabase.co/realtime/v1/websocket?apikey=sb_publishable_x&vsn=1.0.0');
+  const j = joinMessage('1', 'jwt');
+  assert.equal(j.event, 'phx_join');
+  assert.equal(j.payload.access_token, 'jwt');
+  assert.deepEqual(j.payload.config.postgres_changes.map((c) => `${c.event}:${c.table}`), ['INSERT:active_alerts', 'UPDATE:active_alerts']);
+  const row = { alert_id: 'a1', status: 'active', payload: push, expires_at: push.expires_at };
+  assert.deepEqual(changeFromMessage({ topic: REALTIME_TOPIC, event: 'postgres_changes', payload: { data: { table: 'active_alerts', type: 'INSERT', record: row } } }), { event: 'INSERT', row });
+  assert.equal(changeFromMessage({ topic: REALTIME_TOPIC, event: 'postgres_changes', payload: { data: { table: 'alerts', type: 'INSERT', record: row } } }), null);
+  assert.equal(changeFromMessage({ topic: 'realtime:other', event: 'postgres_changes', payload: { data: { table: 'active_alerts', type: 'INSERT', record: row } } }), null);
 });
 check('texts EN / FR, exercise banner, no Pidgin', () => {
   const p = parseDangerAlert(push)!;

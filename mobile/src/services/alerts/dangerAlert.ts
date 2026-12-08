@@ -1,12 +1,19 @@
 /**
- * Danger alert ("Send alert" from the admin Alerts page): what the push and the fallback poll carry, and the
- * pure decisions around it (dedupe, expiry, acknowledgement queue, texts). No React Native import here, so this
- * file runs under bun (mobile/scripts/check-danger-alert.ts). Contract: docs/mobile-alerts.md.
+ * Danger alert ("Send alert" from the admin Alerts page), delivered ONLINE by three paths that all feed the same
+ * handler, deduplicated by alert id (the alarm never rings twice for one alert):
+ *   push      Expo push over HTTPS (wakes the app in the background or closed);
+ *   realtime  Supabase Realtime (secure WebSocket) on public.active_alerts while the app is open;
+ *   https     the alerts-active Edge Function: on start, resume, reconnect and every 30 s in the foreground.
+ * This file holds what they carry and the pure decisions (dedupe, expiry, acknowledgement queue, texts). No React
+ * Native import here, so it runs under bun (mobile/scripts/check-danger-alert.ts). Contract: docs/mobile-alerts.md.
  *
- * Push data: { type: 'danger_alert', alert_id, level, is_exercise, title: {en, fr}, body: {en, fr},
- *              safety_tips: {en: [], fr: []}, expires_at, event_id, notification_id? }
- * Cancel:    { type: 'danger_alert_cancel', alert_id }
+ * Payload:  { type: 'danger_alert', alert_id, level, is_exercise, title: {en, fr}, body: {en, fr},
+ *             safety_tips: {en: [], fr: []}, expires_at, event_id, notification_id? }
+ * Cancel:   { type: 'danger_alert_cancel', alert_id } (push), status 'cancelled' (Realtime row), `cancelled` (HTTPS).
  */
+
+/** The online path that brought an alert to this phone (reported to alert-ack for the Alerts page stats). */
+export type DeliveryPath = 'push' | 'realtime' | 'https';
 
 export type DangerLanguage = 'en' | 'fr';
 export type DangerLevel = 1 | 2 | 3 | 4 | 5;
@@ -35,8 +42,8 @@ export const ACK_STATUSES: readonly AckStatus[] = ['delivered', 'opened', 'stopp
 export const DANGER_CHANNEL_ID = 'danger_alerts';
 /** The in-app alarm stops by itself after this long (the user can stop it sooner). */
 export const ALARM_MAX_MS = 60_000;
-/** Poll for active alerts while the app is open (fallback when a push is late or lost). */
-export const FALLBACK_POLL_MS = 20_000;
+/** HTTPS check (alerts-active) while the app is in the foreground: covers a lost push or a dropped Realtime link. */
+export const FALLBACK_POLL_MS = 30_000;
 /** Retry queued acknowledgements this often while some are waiting. */
 export const ACK_RETRY_MS = 30_000;
 export const ACK_QUEUE_MAX = 50;
@@ -99,7 +106,19 @@ export function parseDangerCancel(data: unknown): string | null {
   return d && d.type === 'danger_alert_cancel' ? text(d.alert_id) ?? null : null;
 }
 
-/** The `get_active_danger_alerts` answer: { alerts: [push-shaped payloads], cancelled: [alert ids] }. */
+/** A Realtime row of public.active_alerts: an alert to show, or an "all clear" (status cancelled). */
+export function parseActiveAlertRow(row: unknown, receivedAt?: string): { kind: 'alert'; payload: DangerAlertPayload } | { kind: 'cancel'; alertId: string } | null {
+  const r = obj(row);
+  if (!r) return null;
+  const alertId = text(r.alert_id);
+  if (!alertId) return null;
+  if (r.status === 'cancelled') return { kind: 'cancel', alertId };
+  if (r.status !== 'active') return null;
+  const payload = parseDangerAlert(r.payload, receivedAt);
+  return payload && payload.alertId === alertId ? { kind: 'alert', payload } : null;
+}
+
+/** The alerts-active answer: { alerts: [push-shaped payloads], cancelled: [alert ids] }. */
 export function parseActiveDangerAlerts(json: unknown, receivedAt?: string): { alerts: DangerAlertPayload[]; cancelled: string[] } {
   const o = obj(json) ?? {};
   const alerts = Array.isArray(o.alerts) ? o.alerts.map((a) => parseDangerAlert(a, receivedAt)).filter((a): a is DangerAlertPayload => !!a) : [];
@@ -113,7 +132,13 @@ export function isExpired(payload: Pick<DangerAlertPayload, 'expiresAt'>, now = 
   return Date.parse(payload.expiresAt) <= now;
 }
 
-export interface SeenEntry { id: string; at: number }
+/** An alert handled on this phone; `vias` lists the paths it arrived by (each reported once). */
+export interface SeenEntry { id: string; at: number; vias?: DeliveryPath[] }
+
+/** True when this alert already arrived on this phone by that path. */
+export function seenVia(seen: readonly SeenEntry[], id: string, via: DeliveryPath): boolean {
+  return seen.some((s) => s.id === id && (s.vias ?? []).includes(via));
+}
 
 /** show: ring and open the screen · duplicate: already handled on this phone · expired: past expires_at · cancelled. */
 export function decideDangerAlert(
@@ -125,20 +150,32 @@ export function decideDangerAlert(
   return 'show';
 }
 
-/** Adds an alert id to the seen list (newest first), dropping old and surplus entries. */
-export function markSeen(seen: readonly SeenEntry[], id: string, now = Date.now()): SeenEntry[] {
-  return [{ id, at: now }, ...seen.filter((s) => s.id !== id && now - s.at < SEEN_MAX_AGE_MS)].slice(0, SEEN_MAX);
+/**
+ * Adds an alert id to the seen list (newest first), dropping old and surplus entries. An alert seen again keeps its
+ * first time and gains the new path.
+ */
+export function markSeen(seen: readonly SeenEntry[], id: string, now = Date.now(), via?: DeliveryPath): SeenEntry[] {
+  const prev = seen.find((s) => s.id === id);
+  const vias = [...new Set([...(prev?.vias ?? []), ...(via ? [via] : [])])];
+  const entry: SeenEntry = { id, at: prev?.at ?? now, ...(vias.length ? { vias } : {}) };
+  return [entry, ...seen.filter((s) => s.id !== id && now - s.at < SEEN_MAX_AGE_MS)].slice(0, SEEN_MAX);
 }
 
 // ── Acknowledgement queue (offline-safe) ────────────────────────────────────
 
-export interface AckItem { alertId: string; status: AckStatus; at: number; attempts: number }
+export interface AckItem { alertId: string; status: AckStatus; at: number; attempts: number; via?: DeliveryPath }
 
-/** Adds an ack once per (alert, status); keeps at most ACK_QUEUE_MAX items no older than 24 h (oldest dropped). */
-export function enqueueAck(queue: readonly AckItem[], alertId: string, status: AckStatus, now = Date.now()): AckItem[] {
+const ackKey = (a: Pick<AckItem, 'alertId' | 'status' | 'via'>) => `${a.alertId}:${a.status}:${a.via ?? ''}`;
+
+/**
+ * Adds an ack once per (alert, status, path); keeps at most ACK_QUEUE_MAX items no older than 24 h (oldest dropped).
+ * "delivered" carries the path, so one alert seen by push and by Realtime gives two "delivered" (stats per path).
+ */
+export function enqueueAck(queue: readonly AckItem[], alertId: string, status: AckStatus, now = Date.now(), via?: DeliveryPath): AckItem[] {
   const fresh = pruneAcks(queue, now);
-  if (fresh.some((q) => q.alertId === alertId && q.status === status)) return fresh;
-  return [...fresh, { alertId, status, at: now, attempts: 0 }].slice(-ACK_QUEUE_MAX);
+  const item: AckItem = { alertId, status, at: now, attempts: 0, ...(via ? { via } : {}) };
+  if (fresh.some((q) => ackKey(q) === ackKey(item))) return fresh;
+  return [...fresh, item].slice(-ACK_QUEUE_MAX);
 }
 
 export function pruneAcks(queue: readonly AckItem[], now = Date.now()): AckItem[] {
@@ -147,10 +184,9 @@ export function pruneAcks(queue: readonly AckItem[], now = Date.now()): AckItem[
 
 /** After a flush: drop the acks the server took (or refused for good), count an attempt on the others. */
 export function settleAcks(queue: readonly AckItem[], done: readonly AckItem[], failed: readonly AckItem[]): AckItem[] {
-  const key = (a: AckItem) => `${a.alertId}:${a.status}`;
-  const doneKeys = new Set(done.map(key));
-  const failedKeys = new Set(failed.map(key));
-  return queue.filter((q) => !doneKeys.has(key(q))).map((q) => (failedKeys.has(key(q)) ? { ...q, attempts: q.attempts + 1 } : q));
+  const doneKeys = new Set(done.map(ackKey));
+  const failedKeys = new Set(failed.map(ackKey));
+  return queue.filter((q) => !doneKeys.has(ackKey(q))).map((q) => (failedKeys.has(ackKey(q)) ? { ...q, attempts: q.attempts + 1 } : q));
 }
 
 // ── Texts (EN / FR) ─────────────────────────────────────────────────────────

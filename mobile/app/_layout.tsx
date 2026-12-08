@@ -3,7 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useDangerAlertFallback } from '@/services/alerts/dangerAlertRuntime';
+import { useDangerAlertOnline } from '@/services/alerts/dangerAlertRuntime';
 import { initNotificationsAsync, useCriticalAlertObserver } from '@/services/alerts/notifications';
 import { AppProviders } from '@/store/AppProviders';
 import { AuthStatus, useAuth } from '@/store/AuthProvider';
@@ -25,8 +25,9 @@ function RootNavigator() {
   const { reconnectCount } = useNetwork();
   // Critical and danger alerts (foreground, tap, cold start) open the full-screen alert once the navigator exists.
   useCriticalAlertObserver(status !== 'loading');
-  // Danger alerts: poll while the app is open (fallback for a late or lost push) and retry queued acknowledgements.
-  useDangerAlertFallback(status !== 'loading', status === 'signed_in', reconnectCount);
+  // Danger alerts online: Supabase Realtime + the HTTPS check while the app is open (the push covers the background),
+  // deduplicated by alert id; queued acknowledgements are retried.
+  useDangerAlertOnline(status !== 'loading', status === 'signed_in', reconnectCount);
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);

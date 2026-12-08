@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import { REST_URL, SUPABASE_PUBLISHABLE_KEY, fetchWithTimeout } from '@/services/backend/config';
-import { ApiError, callFunction, getAccessToken } from '@/services/backend/session';
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/services/backend/config';
+import { ApiError, callFunction, getAccessToken, onBackendSessionChange } from '@/services/backend/session';
 import { localStore } from '@/services/storage/localStore';
 import { STORAGE_KEYS } from '@/services/storage/keys';
 import {
@@ -10,20 +10,25 @@ import {
   AckItem,
   AckStatus,
   DangerAlertPayload,
+  DeliveryPath,
   FALLBACK_POLL_MS,
   SeenEntry,
   decideDangerAlert,
   enqueueAck,
   isExpired,
   markSeen,
+  parseActiveAlertRow,
   parseActiveDangerAlerts,
   pruneAcks,
+  seenVia,
   settleAcks,
 } from './dangerAlert';
+import { DangerRealtime } from './dangerRealtime';
 
 /**
- * Danger alerts at runtime: receipt (push, tap, fallback poll), dedupe by alert id, the full-screen alarm,
- * "all clear", and acknowledgements to `alert-ack` with an offline queue. Pure rules live in dangerAlert.ts.
+ * Danger alerts at runtime, ONLINE only: receipt by push (Expo, HTTPS), Supabase Realtime (wss) and the HTTPS check
+ * (alerts-active), all into handleDangerAlert, deduplicated by alert id; the full-screen alarm, "all clear", and
+ * acknowledgements to `alert-ack` (HTTPS) with an offline queue and retry. Pure rules live in dangerAlert.ts.
  */
 
 interface State {
@@ -97,23 +102,35 @@ function openDangerScreen(alertId: string): void {
 
 // ── Receipt ─────────────────────────────────────────────────────────────────
 
+export type DangerSource = 'push' | 'tap' | 'realtime' | 'https';
+
 /**
- * A danger alert reached the phone. 'push' = received while the app is open, 'tap' = the user opened the
- * notification (or it launched the app), 'poll' = the fallback poll found it. Returns what happened.
+ * A danger alert reached the phone: 'push' = push received while the app is open, 'tap' = the user opened the push
+ * (or it launched the app), 'realtime' = Supabase Realtime, 'https' = the alerts-active check. The first path rings;
+ * any later path is a duplicate (never rings again) but is reported once to alert-ack, for the per-path stats.
+ * The decision and the seen-list update happen with no await in between, so two paths arriving together cannot both
+ * ring. Returns what happened.
  */
-export async function handleDangerAlert(payload: DangerAlertPayload, source: 'push' | 'tap' | 'poll'): Promise<string> {
+export async function handleDangerAlert(payload: DangerAlertPayload, source: DangerSource): Promise<string> {
+  const via: DeliveryPath = source === 'tap' ? 'push' : source;
   const s = await load();
   const now = Date.now();
   const decision = decideDangerAlert(payload, s.seen, s.cancelled, now);
   if (decision === 'expired' || decision === 'cancelled') return decision;
   if (decision === 'duplicate') {
+    if (!seenVia(s.seen, payload.alertId, via)) {
+      s.seen = markSeen(s.seen, payload.alertId, now, via);
+      s.acks = enqueueAck(s.acks, payload.alertId, 'delivered', now, via);
+      await save(s);
+      void flushDangerAcks();
+    }
     // A tap on the notification of an alert already handled reopens its screen (it never rings twice otherwise).
     if (source === 'tap') openDangerScreen(payload.alertId);
     return decision;
   }
   s.alerts[payload.alertId] = { ...payload, receivedAt: payload.receivedAt ?? new Date(now).toISOString() };
-  s.seen = markSeen(s.seen, payload.alertId, now);
-  s.acks = enqueueAck(s.acks, payload.alertId, 'delivered', now);
+  s.seen = markSeen(s.seen, payload.alertId, now, via);
+  s.acks = enqueueAck(s.acks, payload.alertId, 'delivered', now, via);
   await save(s);
   openDangerScreen(payload.alertId);
   void flushDangerAcks();
@@ -160,7 +177,7 @@ export async function flushDangerAcks(): Promise<number> {
         await callFunction('alert-ack', {
           method: 'POST',
           timeoutMs: 10_000,
-          body: { alertId: item.alertId, status: item.status, ...(pushToken ? { pushToken } : {}) },
+          body: { alertId: item.alertId, status: item.status, ...(item.via ? { via: item.via } : {}), ...(pushToken ? { pushToken } : {}) },
         });
         done.push(item);
       } catch (error) {
@@ -190,39 +207,56 @@ async function queuedAckCount(): Promise<number> {
   return s.acks.length;
 }
 
-// ── Fallback poll while the app is open ─────────────────────────────────────
+// ── HTTPS check and Realtime while the app is open ─────────────────────────
 
-/** Asks the server for active danger alerts of this user (and "all clear"s). Signed-in only. Never throws. */
-export async function pollActiveDangerAlerts(): Promise<void> {
+export type CheckReason = 'start' | 'resume' | 'reconnect' | 'interval' | 'manual';
+
+/**
+ * HTTPS check: asks alerts-active for this account's active danger alerts (not answered "I'm safe" yet) and the
+ * recent "all clear"s. Covers a lost push and a dropped Realtime link. Signed-in only. Never throws.
+ */
+export async function checkActiveDangerAlerts(reason: CheckReason): Promise<number> {
   try {
-    const token = await getAccessToken();
-    if (!token) return;
-    const response = await fetchWithTimeout(
-      `${REST_URL}/rpc/get_active_danger_alerts`,
-      {
-        method: 'POST',
-        headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: '{}',
-      },
-      12_000,
-    );
-    if (!response.ok) return;
-    const { alerts, cancelled } = parseActiveDangerAlerts(await response.json().catch(() => null), new Date().toISOString());
+    if (!(await getAccessToken())) return 0;
+    const json = await callFunction<unknown>('alerts-active', { method: 'GET', query: { reason }, timeoutMs: 12_000, requireAuth: true });
+    const { alerts, cancelled } = parseActiveDangerAlerts(json, new Date().toISOString());
     for (const id of cancelled) await handleDangerCancel(id);
+    let shown = 0;
     for (const alert of alerts) {
-      if (!isExpired(alert)) await handleDangerAlert(alert, 'poll');
+      if (!isExpired(alert) && (await handleDangerAlert(alert, 'https')) === 'shown') shown += 1;
     }
+    return shown;
   } catch (error) {
-    console.warn('[danger] fallback poll failed', error);
+    console.warn('[danger] HTTPS check failed', error);
+    return 0;
   }
 }
 
+/** A Realtime row of active_alerts: show it, or stop it ("all clear"). */
+async function onRealtimeRow(row: unknown): Promise<void> {
+  const r = parseActiveAlertRow(row, new Date().toISOString());
+  if (!r) return;
+  if (r.kind === 'cancel') await handleDangerCancel(r.alertId);
+  else if (!isExpired(r.payload)) await handleDangerAlert(r.payload, 'realtime');
+}
+
+let realtime: DangerRealtime | null = null;
+function realtimeClient(): DangerRealtime {
+  realtime = realtime ?? new DangerRealtime({
+    url: SUPABASE_URL, apiKey: SUPABASE_PUBLISHABLE_KEY, getToken: getAccessToken,
+    onRow: (row) => { void onRealtimeRow(row); },
+    onStatus: (status, detail) => { if (status === 'error') console.warn('[danger] realtime', detail ?? ''); },
+  });
+  return realtime;
+}
+
 /**
- * Mount once in the root navigator. While the app is in the foreground and signed in, polls for active danger
- * alerts every 20 s (and at once when the app comes back), and retries queued acknowledgements every 30 s and
- * when the network comes back (`reconnectCount` changes).
+ * Mount once in the root navigator. While the app is in the foreground and signed in: Supabase Realtime on
+ * active_alerts (the alert shows within a second or two of "Send alert"), plus the HTTPS check at start, on resume,
+ * after a reconnect (`reconnectCount` changes) and every 30 s. Queued acknowledgements are retried every 30 s and
+ * after a reconnect. In the background the socket is closed; the push wakes the app.
  */
-export function useDangerAlertFallback(enabled: boolean, signedIn: boolean, reconnectCount: number): void {
+export function useDangerAlertOnline(enabled: boolean, signedIn: boolean, reconnectCount: number): void {
   const appActive = useRef(AppState.currentState === 'active');
 
   useEffect(() => {
@@ -238,20 +272,39 @@ export function useDangerAlertFallback(enabled: boolean, signedIn: boolean, reco
     return () => clearInterval(timer);
   }, [enabled]);
 
+  // After a reconnect: check at once (Realtime reconnects by itself).
+  const firstReconnect = useRef(true);
+  useEffect(() => {
+    if (firstReconnect.current) { firstReconnect.current = false; return; }
+    if (enabled && signedIn && appActive.current) void checkActiveDangerAlerts('reconnect');
+  }, [enabled, signedIn, reconnectCount]);
+
   useEffect(() => {
     if (!enabled || !signedIn) return;
-    if (appActive.current) void pollActiveDangerAlerts();
+    const rt = realtimeClient();
+    if (appActive.current) {
+      rt.start();
+      void checkActiveDangerAlerts('start');
+    }
     const sub = AppState.addEventListener('change', (next) => {
       const wasActive = appActive.current;
       appActive.current = next === 'active';
-      if (next === 'active' && !wasActive) void pollActiveDangerAlerts();
+      if (next === 'active' && !wasActive) {
+        rt.start();
+        void checkActiveDangerAlerts('resume');
+      } else if (next !== 'active' && wasActive) {
+        rt.stop();
+      }
     });
+    const offSession = onBackendSessionChange(() => { void rt.refreshToken(); });
     const timer = setInterval(() => {
-      if (appActive.current) void pollActiveDangerAlerts();
+      if (appActive.current) void checkActiveDangerAlerts('interval');
     }, FALLBACK_POLL_MS);
     return () => {
       sub.remove();
+      offSession();
       clearInterval(timer);
+      rt.stop();
     };
   }, [enabled, signedIn]);
 }
