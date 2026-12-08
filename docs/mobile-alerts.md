@@ -3,6 +3,23 @@
 How the Fako Watch app (Expo SDK 58, `mobile/`) rings a loud danger alarm when an analyst clicks **Send alert** in the
 admin Alerts page, and how to test it. Languages: English and French.
 
+## Online delivery (no SMS) — short note
+
+- **Send alert** (Alerts page) calls `send-alert`: one `alerts` row (`severity: danger`, exercise for simulations,
+  `expires_at` +2 h) and one `active_alerts` row. Alerts go **online only**; SMS for alerts is off unless
+  `SMS_ALERTS_ENABLED=true` (never for exercises). Sign-in codes (OTP) are unaffected.
+- Three paths, one handler, deduplicated by `alert_id` (rings once): **Supabase Realtime** on `active_alerts` while the
+  app is open (`src/services/alerts/dangerRealtime.ts`), the **HTTPS check** `alerts-active` (start, resume, reconnect,
+  every 30 s), and the **Expo push** (needs a build with FCM credentials; a closed app is only reached by push).
+- RLS: a citizen reads the active alerts of their zones; exercises only for test accounts (demo numbers
+  +237600000001…05, code 123456). Acks (`delivered` with the path, `opened`, `stopped`, `acknowledged_safe`) go to
+  `alert-ack` and show on the Alerts page live.
+- Functions run in the database's region (`x-region` / `forceFunctionRegion` = `eu-west-1`). Measured on
+  2026-12-08 (simulated phone using the app's Realtime module): Send alert → alarm about 4 s on a cold function,
+  `send-alert` 0.9 s warm; "I'm safe" visible to the admin about 1 s after the tap.
+- Demo: admin → Monitor → Trigger simulation (about 100 s) → Alerts → Confirm event → Send exercise alert; the phone
+  with the app open (signed in with a demo number) shows the red screen and the siren → Stop alarm → I'm safe.
+
 ## What the user sees
 
 1. The phone rings with the siren `emergency.wav` on the Android channel `danger_alerts` (alarm audio stream), or the
