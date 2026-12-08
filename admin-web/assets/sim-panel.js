@@ -247,8 +247,10 @@
           var reps = all('report'), rep = reps[reps.length - 1];
           var by = function (status) { return reps.filter(function (s) { return s.detail && s.detail.status === status; }).length; };
           var notes = [by('duplicate') ? by('duplicate') + ' duplicate' : '', by('review') ? by('review') + ' under review' : '', by('rejected') ? by('rejected') + ' rejected' : ''].filter(Boolean).join(' · ');
+          var chk = has('reports_checked'); // final statuses once fusion has linked or flagged them
           add('Reports (' + reps.length + '/' + counts.reports + ')', reps.length >= counts.reports ? 'done' : reps.length ? 'active' : done ? 'fail' : 'wait',
-            rep ? (notes ? notes + ' · ' : '') + 'last: ' + rep.label.replace(/^Reports \d+\/\d+: /, '') : 'First reports about 15 s after the origin', rep);
+            chk ? chk.label.replace(/^Reports after fusion: /, 'After fusion: ')
+              : rep ? (notes ? notes + ' · ' : '') + 'last: ' + rep.label.replace(/^Reports \d+\/\d+: /, '') : 'First reports about 15 s after the origin', rep);
         }
 
         // 7. Fusion (runs on every insert; final pass at the end of the run)

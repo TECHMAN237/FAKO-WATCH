@@ -175,6 +175,10 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
   }
 
   // ── Fusion, AI, alerts ──
+  // Fusion already ran after every insert (and explained changed events with the AI); this final pass makes sure the
+  // last reports are counted. Phase timings go to the function log.
+  const tFusion = Date.now();
+  console.log('simulation', code, 'tasks done', Math.round((tFusion - plan.originMs) / 1000) + p.leadS, 's after start');
   await db().from('simulation_runs').update({ status: 'fusing' }).eq('id', runId);
   const from = new Date(plan.originMs - 15 * 60_000).toISOString(), to = new Date(plan.originMs + 15 * 60_000).toISOString();
   let fusion: any = null;
@@ -183,10 +187,20 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     if (!fusion?.skipped) break;
     await sleep(1500);
   }
+  console.log('simulation', code, 'final fusion pass', Date.now() - tFusion, 'ms');
   const { data: evs } = await db().from('events').select('id, code, status, level, confidence, classification, station_count, seismoscope_count, linked_report_count, score_breakdown, radius_km, provisional')
     .eq('run_id', runId);
   const events = (evs ?? []).sort((a, b) => (b.station_count + b.seismoscope_count + b.linked_report_count) - (a.station_count + a.seismoscope_count + a.linked_report_count));
   await step(runId, 'fusion_done', `Fusion engine: ${events.length} event(s) from this run${fusion?.skipped ? ' (engine busy, results from the last pass)' : ''}`, { fusion: fusion ? { events: fusion.events, changed: fusion.changed, ms: fusion.ms } : null });
+  // What the checks and the fusion engine made of the reports (planted fakes end up duplicate or under review).
+  if (plan.reports.length) {
+    const { data: reps } = await db().from('reports').select('status').eq('run_id', runId);
+    const tally: Record<string, number> = {};
+    for (const r of reps ?? []) tally[r.status] = (tally[r.status] ?? 0) + 1;
+    const parts = [['linked', 'linked'], ['review', 'under review'], ['duplicate', 'duplicate'], ['rejected', 'rejected'], ['pending', 'pending']]
+      .filter(([k]) => tally[k]).map(([k, label]) => `${tally[k]} ${label}`);
+    await step(runId, 'reports_checked', `Reports after fusion: ${parts.join(' · ') || 'none'}`, tally);
+  }
   const main = events[0];
   if (!main) {
     await step(runId, 'no_event', 'No event was created from this run', {}, 'warn');
@@ -194,26 +208,35 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     await db().from('simulation_runs').update({ event_id: main.id }).eq('id', runId);
     await step(runId, `event_${main.status}`, `Event ${main.code} ${main.status}: Level ${main.level}, confidence ${main.confidence}% (${main.classification?.replace('_', ' ')}${main.provisional ? ', provisional' : ''})`,
       { eventId: main.id, ...main }, main.status === 'confirmed' ? 'ok' : 'warn');
-    try {
-      const ai = await callFunction('explain-event', { eventId: main.id, force: false });
-      await step(runId, 'ai_summary', `AI summary ready (${ai?.source ?? 'n/a'})`, { summary: ai?.summary ?? null, source: ai?.source ?? null });
-    } catch (e) {
-      await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
-    }
+    // The AI summary (fresh for the final state; usually already written by a fusion pass) and the alert delivery
+    // are independent: wait for both at once.
+    const tEnd = Date.now();
+    const aiDone = (async () => {
+      try {
+        const ai = await callFunction('explain-event', { eventId: main.id, force: false });
+        await step(runId, 'ai_summary', `AI summary ready (${ai?.source ?? 'n/a'})`, { summary: ai?.summary ?? null, source: ai?.source ?? null });
+      } catch (e) {
+        await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
+      }
+      console.log('simulation', code, 'explain-event', Date.now() - tEnd, 'ms');
+    })();
     // Alerts were evaluated by fusion; exercise alerts are delivered by send-alert (pg_net), which claims the alert
     // ("sent") BEFORE texting, then logs its own "alert_exercise_sent" step with the counts. Wait for that step.
     let alerts: any[] = [];
     let delivered = new Set<string>();
     for (let i = 0; i < 12; i++) {
-      const [{ data }, { data: runRow }] = await Promise.all([
+      const [{ data, error: aErr }, { data: runRow }] = await Promise.all([
         db().from('alerts').select('id, kind, level, status, exercise, recipients, delivered').eq('event_id', main.id),
         db().from('simulation_runs').select('steps').eq('id', runId).single(),
       ]);
+      if (aErr) console.error('simulation alerts', aErr.message);
       alerts = data ?? [];
       delivered = new Set(((runRow?.steps ?? []) as any[]).filter((s) => s.key === 'alert_exercise_sent').map((s) => s.detail?.alertId));
       if (alerts.every((a) => ['pending_approval', 'cancelled', 'failed'].includes(a.status) || (a.status === 'sent' && delivered.has(a.id)))) break;
       await sleep(1500);
     }
+    console.log('simulation', code, 'alert wait', Date.now() - tEnd, 'ms', JSON.stringify(alerts.map((a) => [a.kind, a.status, delivered.has(a.id)])));
+    await aiDone;
     if (!alerts.length) {
       const why = main.classification === 'instrumental_only' ? 'instrument-only event (nobody felt it): never an automatic alert'
         : main.level < 3 ? `Level ${main.level} is below the alert threshold` : 'the alert rule did not ask for one';
@@ -233,6 +256,7 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     }
   }
 
+  const tSummary = Date.now();
   const [{ count: picks }, { count: scopes }, { count: reports }] = await Promise.all([
     db().from('seismic_readings').select('id', { count: 'exact', head: true }).eq('run_id', runId),
     db().from('seismoscope_readings').select('id', { count: 'exact', head: true }).eq('run_id', runId),
@@ -244,5 +268,6 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     summary: { stationReadings: picks ?? 0, seismoscopeReadings: scopes ?? 0, seismoscopeSource: scopeRow?.provenance ?? null, reports: reports ?? 0,
       events: events.length, eventId: main?.id ?? null, eventCode: main?.code ?? null, status: main?.status ?? null, level: main?.level ?? null, confidence: main?.confidence ?? null },
   }).eq('id', runId);
+  console.log('simulation', code, 'summary written', Date.now() - tSummary, 'ms');
   await step(runId, 'done', `${code} finished in ${Math.round((Date.now() - plan.originMs + p.leadS * 1000) / 1000)} s`);
 }
