@@ -16,6 +16,8 @@ export const RATE = {
   alertAck: { max: 60, windowS: 60 },
   // Alerts page "Demo alert" to every app user.
   demoBroadcast: { max: 10, windowS: 600 },
+  // Demo sign-in (any number + the shared code), per IP: a room of people on one Wi-Fi shares one IP.
+  phoneSignIn: { max: 60, windowS: 60 },
 } as const;
 
 /** Counts one request; throws 429 rate_limited when the window is full. */

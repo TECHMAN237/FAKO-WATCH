@@ -11,11 +11,15 @@ import { LogoMark } from '@/components/brand/BrandLogo';
 import { IconButton } from '@/components/ui/IconButton';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { AuthError } from '@/services/auth';
+import { DEMO_SIGN_IN_CODE_LENGTH } from '@/services/auth/SupabaseAuthService';
 import { useAuth } from '@/store/AuthProvider';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatE164ForDisplay } from '@/utils/phone';
 
-/** OTP verification — six-digit code, resend countdown, change number. */
+/** Demo sign-in: any number with the shared 8-digit code (12345678). */
+const CODE_LENGTH = DEMO_SIGN_IN_CODE_LENGTH;
+
+/** Code verification — 8-digit demo code, change number. */
 export default function VerifyOtpScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -35,7 +39,7 @@ export default function VerifyOtpScreen() {
   if (!pendingVerification) return <Redirect href="/(auth)/login" />;
 
   const verify = async (value = code) => {
-    if (value.length !== 6 || verifying) return;
+    if (value.length !== CODE_LENGTH || verifying) return;
     setVerifying(true);
     setError(null);
     try {
@@ -52,7 +56,7 @@ export default function VerifyOtpScreen() {
   const onChange = (next: string) => {
     setCode(next);
     if (error) setError(null);
-    if (next.length === 6) void verify(next);
+    if (next.length === CODE_LENGTH) void verify(next);
   };
 
   const resend = async () => {
@@ -90,17 +94,17 @@ export default function VerifyOtpScreen() {
         </View>
         <Text style={styles.title}>Verify your number</Text>
         <Text style={styles.subtitle}>
-          Enter the 6-digit code we sent to{'\n'}
+          Enter the {CODE_LENGTH}-digit code for{'\n'}
           <Text style={styles.phone}>{formatE164ForDisplay(pendingVerification.phoneNumber)}</Text>
         </Text>
 
         <View style={styles.otp}>
-          <OtpInput value={code} onChange={onChange} error={Boolean(error)} />
+          <OtpInput length={CODE_LENGTH} value={code} onChange={onChange} error={Boolean(error)} />
         </View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {devHint ? <Text style={styles.devHint}>{devHint}</Text> : null}
 
-        <PrimaryButton label="Verify" onPress={() => void verify()} loading={verifying} disabled={code.length !== 6} style={styles.button} />
+        <PrimaryButton label="Verify" onPress={() => void verify()} loading={verifying} disabled={code.length !== CODE_LENGTH} style={styles.button} />
 
         <View style={styles.resendRow}>
           {secondsLeft > 0 ? (

@@ -8,7 +8,8 @@ import { AuthError, AuthService, AuthSession, VerificationHandle } from './AuthS
  * tested in Expo Go without a Firebase project. Not for production: select the Firebase
  * provider in `services/auth/index.ts` once credentials exist.
  */
-const DEV_CODE = '123456';
+// Same length as the demo sign-in code (the verify screen takes 8 digits).
+const DEV_CODE = '12345678';
 const CODE_TTL_MS = 5 * 60 * 1000;
 
 interface PendingVerification {

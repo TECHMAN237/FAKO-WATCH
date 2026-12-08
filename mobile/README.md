@@ -12,10 +12,12 @@ npm run start:tunnel # if the phone is on another network (installs @expo/ngrok 
 npm run android      # open on a connected Android device / emulator
 ```
 
-Sign-in uses **Supabase Auth phone codes** (docs/mobile-api.md §2). During the hackathon the SMS gateway is the
-Africa's Talking sandbox, so real phones may not receive the code: use a **demo number** `+237 600 000 001` to `005`
-with the code `123456` (no SMS). Set `EXPO_PUBLIC_AUTH_BACKEND=mock` in `.env` for the old offline sign-in (any number,
-code `123456`, no server features).
+Sign-in (hackathon demo): **any phone number with the code `12345678`**, no SMS. The Edge Function `phone-sign-in`
+creates the citizen account on first use and returns a normal Supabase session. These accounts also receive exercise
+alerts. Staff numbers are refused. Turn it off after the event with
+`update public.app_config set value = 'off' where key = 'demo_phone_login';`. Anyone who knows the code can sign in
+as any number, so it is for the demo only. Set `EXPO_PUBLIC_AUTH_BACKEND=mock` in `.env` for the offline sign-in
+(any number, code `12345678`, no server features).
 
 ## Quality checks
 
