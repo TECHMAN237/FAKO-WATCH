@@ -248,7 +248,7 @@
         var ai = has('ai_summary');
         add('ai', ai ? (ai.state === 'warn' ? 'warn' : 'done') : done ? 'skip' : 'wait', ai ? (ai.detail && ai.detail.summary ? ai.detail.summary : ai.label) : '', ai);
         var al = last(function (s) { return /^alert_/.test(s.key); });
-        add('alert', al ? (al.key === 'alert_exercise_pending' ? 'active' : al.state === 'fail' ? 'fail' : 'done') : done ? 'skip' : 'wait', al ? al.label : '', al);
+        add('alert', al ? (al.key === 'alert_exercise_pending' || al.state === 'wait' ? 'active' : al.state === 'fail' ? 'fail' : 'done') : done ? 'skip' : 'wait', al ? al.label : '', al);
         var fail = has('failed');
         if (fail) add('failed', 'fail', fail.label, fail);
         return out.map(function (m) {

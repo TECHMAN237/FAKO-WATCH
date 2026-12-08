@@ -39,13 +39,14 @@ const started = await fn('simulation-start', body);
 log(`started ${started.code} (${started.runId}) · origin ${started.originTime} · ${started.stations} stations, ${started.reports} reports` +
   (started.wokwi ? ` · Wokwi ${started.wokwi.device} fires ${started.wokwi.fireAt} at ${started.wokwi.amplitudeG} g` : ''));
 
-let seen = 0, run: any = null;
+let seen = 0, run: any = null, endedAt = 0;
 const t0 = Date.now();
 while (Date.now() - t0 < 180_000) {
   run = await getRun(started.runId);
   for (const s of (run?.steps ?? []).slice(seen)) log(`${s.state === 'ok' ? '✓' : s.state === 'warn' ? '!' : s.state === 'fail' ? '✕' : '…'} ${s.label}`);
   seen = run?.steps?.length ?? seen;
-  if (run && ['done', 'failed'].includes(run.status)) break;
+  // Keep listening a few seconds after the end: send-alert logs the exercise delivery when the SMS are out.
+  if (run && ['done', 'failed'].includes(run.status)) { endedAt ||= Date.now(); if (Date.now() - endedAt > 10_000) break; }
   await sleep(1000);
 }
 log(`run ${run?.status} · summary ${JSON.stringify(run?.summary)}`);

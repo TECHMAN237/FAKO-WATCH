@@ -200,12 +200,18 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     } catch (e) {
       await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
     }
-    // Alerts were evaluated by fusion; exercise alerts are delivered by send-alert (pg_net). Report what happened.
+    // Alerts were evaluated by fusion; exercise alerts are delivered by send-alert (pg_net), which claims the alert
+    // ("sent") BEFORE texting, then logs its own "alert_exercise_sent" step with the counts. Wait for that step.
     let alerts: any[] = [];
-    for (let i = 0; i < 6; i++) {
-      const { data } = await db().from('alerts').select('id, kind, level, status, exercise, recipients, delivered').eq('event_id', main.id);
+    let delivered = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      const [{ data }, { data: runRow }] = await Promise.all([
+        db().from('alerts').select('id, kind, level, status, exercise, recipients, delivered').eq('event_id', main.id),
+        db().from('simulation_runs').select('steps').eq('id', runId).single(),
+      ]);
       alerts = data ?? [];
-      if (alerts.every((a) => a.status !== 'queued')) break;
+      delivered = new Set(((runRow?.steps ?? []) as any[]).filter((s) => s.key === 'alert_exercise_sent').map((s) => s.detail?.alertId));
+      if (alerts.every((a) => ['pending_approval', 'cancelled', 'failed'].includes(a.status) || (a.status === 'sent' && delivered.has(a.id)))) break;
       await sleep(1500);
     }
     if (!alerts.length) {
@@ -216,9 +222,12 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     for (const a of alerts) {
       if (a.status === 'pending_approval') {
         await step(runId, 'alert_exercise_pending', `[EXERCISE] Level ${a.level} alert waiting for analyst approval (Alerts page)`, { alertId: a.id, kind: a.kind }, 'wait');
-      } else if (a.kind === 'alert' || a.kind === 'responder_pending') {
-        await step(runId, 'alert_exercise_queued', `[EXERCISE] ${a.kind.replace('_', ' ')} Level ${a.level}: ${a.status}, ${a.delivered}/${a.recipients} test recipient(s)`,
-          { alertId: a.id, kind: a.kind, status: a.status, exercise: a.exercise }, a.status === 'failed' ? 'fail' : 'ok');
+      } else if ((a.kind === 'alert' || a.kind === 'responder_pending') && !delivered.has(a.id)) {
+        // Delivered alerts already have their own step (with recipient counts) from send-alert.
+        await step(runId, 'alert_exercise_queued', a.status === 'failed'
+          ? `[EXERCISE] ${a.kind.replace('_', ' ')} Level ${a.level}: delivery failed`
+          : `[EXERCISE] ${a.kind.replace('_', ' ')} Level ${a.level}: delivery to test recipients in progress`,
+          { alertId: a.id, kind: a.kind, status: a.status, exercise: a.exercise }, a.status === 'failed' ? 'fail' : 'wait');
       }
     }
   }
