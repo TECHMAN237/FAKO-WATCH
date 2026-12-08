@@ -71,12 +71,103 @@ return Component; })());</script>
 <main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
 <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
 <div>
-<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Automatic thresholds · public alerts</div>
+<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Recommended alerts · thresholds · public alerts</div>
 <h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Alerts</h1>
 </div>
 <span style="{{modeStyle}}">{{modeLabel}}</span>
 </header>
 <sc-if value="{{error}}"><div role="alert" style="padding: 12px 14px; border-radius: 12px; background: #FDECEA; color: #A12A1B; font-size: 14px">{{error}}</div></sc-if>
+
+<section id="recommended" aria-label="Recommended alerts" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Recommended alerts</h2>
+<span style="font-size: 12px; color: #6B5A50">{{recIntro}}</span>
+</div>
+<sc-if value="{{noRecs}}"><div style="font-size: 14px; color: #5E524B; padding: 10px 12px; border-radius: 12px; background: #FBF6F1">{{noRecsText}}</div></sc-if>
+<sc-for list="{{recs}}" as="r">
+<article aria-label="{{r.aria}}" style="border: 2px solid #8E1B12; border-radius: 16px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; background: #FFFBF8">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span style="{{r.levelStyle}}">Level {{r.level}} · {{r.levelName}}</span>
+<strong style="font-size: 15px">{{r.zonesText}}</strong>
+<span style="font-size: 13px; color: #6B5A50">{{r.when}}</span>
+<sc-if value="{{r.exercise}}"><span style="padding: 2px 8px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 11px; font-weight: 800; letter-spacing: 0.04em">EXERCISE</span></sc-if>
+<span style="padding: 2px 8px; border-radius: 6px; background: #F4ECE5; color: #4F453F; font-size: 11px; font-weight: 700">{{r.modeLabel}}</span>
+<a href="{{r.eventHref}}" style="margin-left: auto; font-size: 13px; font-weight: 700">{{r.eventCode}}</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #FFFFFF; border: 1px solid #EFE4DA">
+<div style="font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #6B5A50">Analyst</div>
+<div style="{{r.analystStyle}}">{{r.analystText}}</div>
+<div style="font-size: 12px; color: #5E524B">Engine: {{r.engineText}}</div>
+<sc-if value="{{r.needsConfirm}}"><button type="button" onClick="{{r.confirmEvent}}" disabled="{{busy}}" style="align-self: flex-start; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: #2A1D17; color: #FFFFFF; font-size: 13px; font-weight: 700">Confirm event</button></sc-if>
+</div>
+<div style="flex: 2 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #F7F3FF; border: 1px solid #E2DBFA">
+<div style="font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #3D2E91">AI across {{r.nAnalyses}} analyses</div>
+<div style="font-size: 13px">Verdict <strong>{{r.verdict}}</strong> · agreement <strong>{{r.agreement}}</strong> · engine confidence <strong>{{r.latestConf}}</strong></div>
+<div aria-label="Confidence trend" style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px"><span style="color: #5E524B">Trend</span><sc-for list="{{r.trend}}" as="t"><span title="{{t.title}}" style="{{t.style}}">{{t.label}}</span></sc-for></div>
+<div style="font-size: 13px; line-height: 1.5">{{r.summary}}</div>
+<sc-if value="{{r.hasFlags}}"><div style="display: flex; flex-wrap: wrap; gap: 4px"><sc-for list="{{r.flags}}" as="f"><span style="padding: 2px 8px; border-radius: 999px; background: #FFF1D6; color: #7A4A00; font-size: 11px; font-weight: 700">{{f}}</span></sc-for></div></sc-if>
+<sc-if value="{{r.templateNote}}"><div style="font-size: 11px; color: #6B5A50">{{r.templateNote}}</div></sc-if>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch">
+<div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #6B5A50">Sources</div>
+<sc-for list="{{r.sources}}" as="x"><div style="font-size: 13px; display: flex; gap: 6px; align-items: baseline"><strong style="min-width: 18px; text-align: right">{{x.n}}</strong><span>{{x.label}}</span><sc-if value="{{x.tag}}"><span style="padding: 1px 6px; border-radius: 6px; background: #E2F1F0; color: #1D5B57; font-size: 10px; font-weight: 800">{{x.tag}}</span></sc-if></div></sc-for>
+</div>
+<div role="img" aria-label="{{r.mapAria}}" style="flex: none; position: relative; width: 220px; height: 140px; border-radius: 12px; overflow: hidden; background: #EEF3EC; border: 1px solid #DCE5D8">
+<sc-if value="{{r.hasEpi}}"><span style="{{r.epiRing}}"></span></sc-if>
+<sc-for list="{{r.mapZones}}" as="z"><span title="{{z.name}}" style="{{z.dot}}"></span><span style="{{z.label}}">{{z.name}}</span></sc-for>
+<sc-if value="{{r.hasEpi}}"><span title="Epicentre (engine)" style="{{r.epiDot}}"></span></sc-if>
+</div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #6B5A50">Criteria (live)</div>
+<sc-for list="{{r.checks}}" as="c"><div style="{{c.style}}"><span aria-hidden="true">{{c.mark}}</span> {{c.label}}</div></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #F1E7DE; padding-top: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<span style="font-size: 13px; font-weight: 800">Message draft</span>
+<div role="tablist" aria-label="Draft language" style="display: inline-flex; background: #F4ECE5; border-radius: 12px; padding: 3px"><sc-for list="{{r.langs}}" as="l"><button type="button" role="tab" aria-selected="{{l.on}}" onClick="{{l.pick}}" style="{{l.style}}">{{l.label}}</button></sc-for></div>
+<span style="font-size: 12px; color: #6B5A50">{{r.draftSource}}</span>
+<button type="button" onClick="{{r.resetDraft}}" style="margin-left: auto; min-height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #E3D6CB; background: #FFFFFF; font-size: 12px; font-weight: 700">Reset draft</button>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #6B5A50">Title ({{r.langName}})<input type="text" value="{{r.title}}" onChange="{{r.onTitle}}" maxlength="120" style="min-height: 40px; font-family: inherit; font-size: 14px; color: #2A1D17; border: 1px solid #E3D6CB; border-radius: 10px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #6B5A50">Body ({{r.langName}})<textarea rows="3" value="{{r.body}}" onChange="{{r.onBody}}" maxlength="500" style="font-family: inherit; font-size: 14px; line-height: 1.5; color: #2A1D17; border: 1px solid #E3D6CB; border-radius: 10px; padding: 10px; resize: vertical"></textarea></label>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #6B5A50">SMS ({{r.langName}})<textarea rows="3" value="{{r.sms}}" onChange="{{r.onSms}}" maxlength="160" style="font-family: inherit; font-size: 14px; line-height: 1.5; color: #2A1D17; border: 1px solid #E3D6CB; border-radius: 10px; padding: 10px; resize: vertical"></textarea><span style="{{r.smsCountStyle}}">{{r.smsCount}}</span></label>
+<label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #6B5A50">Safety tips, one per line (max 5)<textarea rows="4" value="{{r.tips}}" onChange="{{r.onTips}}" style="font-family: inherit; font-size: 13px; line-height: 1.5; color: #2A1D17; border: 1px solid #E3D6CB; border-radius: 10px; padding: 10px; resize: vertical"></textarea></label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 700; color: #6B5A50">Zones (pre-selected: zones the event affects)</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{r.zoneChips}}" as="z"><button type="button" aria-pressed="{{z.on}}" onClick="{{z.toggle}}" style="{{z.style}}">{{z.name}}</button></sc-for></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center"><sc-for list="{{r.channels}}" as="c"><label title="{{c.hint}}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked="{{c.on}}" onChange="{{c.toggle}}" style="width: 18px; height: 18px; accent-color: #8E1B12">{{c.label}}</label></sc-for></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid #F1E7DE; padding-top: 12px">
+<div style="font-size: 13px; flex: 1 1 280px; min-width: 0"><strong>{{r.recipients}}</strong><div style="{{r.sendNoteStyle}}">{{r.sendNote}}</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a href="{{r.eventHref}}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">View event</a>
+<button type="button" onClick="{{r.dismiss}}" disabled="{{busy}}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #E3D6CB; background: #FFFFFF; color: #A12A1B; font-size: 14px; font-weight: 700">Dismiss</button>
+<button type="button" onClick="{{r.send}}" disabled="{{r.sendDisabled}}" title="{{r.sendTitle}}" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: #8E1B12; color: #FFFFFF; font-size: 14px; font-weight: 800">{{r.sendLabel}}</button>
+</div>
+</div>
+</article>
+</sc-for>
+<sc-if value="{{hasDecided}}">
+<div style="display: flex; flex-direction: column; gap: 0">
+<div style="font-size: 12px; font-weight: 800; color: #6B5A50; padding-bottom: 4px">Decided recommendations</div>
+<sc-for list="{{decided}}" as="d"><div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid #F1E7DE; font-size: 13px">
+<span style="{{d.statusStyle}}">{{d.status}}</span>
+<strong>{{d.title}}</strong><sc-if value="{{d.exercise}}"><span style="padding: 1px 6px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 10px; font-weight: 800">EXERCISE</span></sc-if>
+<span style="color: #6B5A50">{{d.by}}</span>
+<sc-if value="{{d.stats}}"><span style="font-variant-numeric: tabular-nums">{{d.stats}}</span></sc-if>
+<sc-if value="{{d.reason}}"><span style="color: #5E524B">Reason: {{d.reason}}</span></sc-if>
+<sc-if value="{{d.canCancel}}"><button type="button" onClick="{{d.cancel}}" disabled="{{busy}}" style="margin-left: auto; min-height: 38px; padding: 0 14px; border-radius: 10px; border: 0; background: #1E6B34; color: #FFFFFF; font-size: 13px; font-weight: 800">Send all clear</button></sc-if>
+</div></sc-for>
+</div>
+</sc-if>
+</section>
 
 <sc-if value="{{hasPending}}">
 <section aria-label="Alerts waiting for approval" style="background: #FFF3EA; border: 2px solid #F26A1B; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
@@ -110,6 +201,13 @@ return Component; })());</script>
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
 <section aria-label="Alert rules" style="flex: 1 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Alert rules</h2>
+<div role="radiogroup" aria-label="Alert mode" style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700">Mode</span>
+<sc-for list="{{modes}}" as="m"><button type="button" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}"><strong style="display: block; font-size: 14px">{{m.label}}</strong><span style="display: block; font-size: 12px; font-weight: 500; color: #5E524B; margin-top: 2px">{{m.hint}}</span></button></sc-for>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Recommendation after<strong>{{minAn}} analyses</strong></span><input type="range" min="4" max="6" value="{{minAn}}" onChange="{{onMinAn}}" aria-label="Minimum AI analyses"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Engine confidence at least<strong>{{recConf}}%</strong></span><input type="range" min="50" max="100" value="{{recConf}}" onChange="{{onRecConf}}" aria-label="Minimum engine confidence for a recommendation"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Analyses agreeing at least<strong>{{minAgrPct}}%</strong></span><input type="range" min="50" max="100" step="5" value="{{minAgrPct}}" onChange="{{onMinAgr}}" aria-label="Minimum agreement between analyses"></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Level 4–5 needs approval at confidence ≥<strong>{{conf}}%</strong></span><input type="range" min="50" max="100" value="{{conf}}" onChange="{{onConf}}"></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Critical (administrator approval) from<strong>Level {{critLvl}} · ≥{{critConf}}%</strong></span><input type="range" min="3" max="5" value="{{critLvl}}" onChange="{{onCritLvl}}" aria-label="Critical alert level"><input type="range" min="50" max="100" value="{{critConf}}" onChange="{{onCritConf}}" aria-label="Critical alert confidence"></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Send nothing below<strong>Level {{lvl}}</strong></span><input type="range" min="1" max="5" value="{{lvl}}" onChange="{{onLvl}}"></label>
@@ -117,7 +215,7 @@ return Component; })());</script>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Duplicate report window<strong>{{dupLabel}}</strong></span><input type="range" min="60" max="1800" step="60" value="{{dup}}" onChange="{{onDup}}"></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span style="display: flex; justify-content: space-between">Swarm watch factor<strong>{{swarm}} σ</strong></span><input type="range" min="1" max="6" step="0.5" value="{{swarm}}" onChange="{{onSwarm}}"></label>
 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><button type="button" onClick="{{saveRules}}" disabled="{{rulesClean}}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #2A1D17; color: #FFFFFF; font-size: 14px; font-weight: 700">Save rules</button><span style="font-size: 12px; color: #6B5A50">{{rulesNote}}</span></div>
-<div style="padding: 12px 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; line-height: 1.5">Reports alone or a single instrument alone never trigger an alert. Level 3 with instruments and ground confirmation goes out automatically; Level 4–5 waits for an analyst. A <strong>critical</strong> alert (Level {{critLvl}} at ≥{{critConf}}%) is never sent automatically and only an <strong>administrator</strong> can approve it; every decision is recorded. Volcanic signs (ash, gas, rockfall) always go to an analyst first.</div>
+<div style="padding: 12px 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; line-height: 1.5">Reports alone or a single instrument alone never trigger an alert. {{rulesModeText}} A <strong>critical</strong> alert (Level {{critLvl}} at ≥{{critConf}}%) is never sent automatically and only an <strong>administrator</strong> can approve it; every decision is recorded. Volcanic signs (ash, gas, rockfall) always go to an analyst first.</div>
 <div style="padding: 12px 14px; border-radius: 14px; background: #FFF3EA; font-size: 13px; line-height: 1.5"><strong>Swarm watch:</strong> notifies the analysts when the hourly event count is {{swarm}} standard deviations above the 7-day average (never a forecast). {{swarmNow}}</div>
 </section>
 
@@ -176,8 +274,8 @@ return Component; })());</script>
 <sc-if value="{{noHistory}}"><div style="font-size: 14px; color: #5E524B">No alert yet.</div></sc-if>
 <sc-if value="{{hasHistory}}">
 <div style="overflow-x: auto"><table style="width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px">
-<thead><tr style="text-align: left; color: #6B5A50; font-size: 12px"><th style="padding: 8px 10px">Created</th><th style="padding: 8px 10px">Event</th><th style="padding: 8px 10px">Kind</th><th style="padding: 8px 10px">Zones</th><th style="padding: 8px 10px">Channels</th><th style="padding: 8px 10px">Status</th><th style="padding: 8px 10px">Delivered</th><th style="padding: 8px 10px">By</th></tr></thead>
-<tbody><sc-for list="{{history}}" as="h"><tr style="border-top: 1px solid #F1E7DE"><td style="padding: 10px">{{h.when}}</td><td style="padding: 10px; font-weight: 700">{{h.event}} <sc-if value="{{h.tag}}"><span style="padding: 1px 6px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 10px; font-weight: 800">{{h.tag}}</span></sc-if> <sc-if value="{{h.critical}}"><span style="padding: 1px 6px; border-radius: 6px; background: #8E1B12; color: #FFFFFF; font-size: 10px; font-weight: 800">CRITICAL</span></sc-if></td><td style="padding: 10px">{{h.kind}}</td><td style="padding: 10px">{{h.zones}}</td><td style="padding: 10px">{{h.channels}}</td><td style="padding: 10px"><span style="{{h.statusStyle}}">{{h.status}}</span></td><td style="padding: 10px">{{h.delivered}}</td><td style="padding: 10px">{{h.by}}</td></tr></sc-for></tbody></table></div>
+<thead><tr style="text-align: left; color: #6B5A50; font-size: 12px"><th style="padding: 8px 10px">Created</th><th style="padding: 8px 10px">Event</th><th style="padding: 8px 10px">Kind</th><th style="padding: 8px 10px">Zones</th><th style="padding: 8px 10px">Channels</th><th style="padding: 8px 10px">Status</th><th style="padding: 8px 10px">Delivered</th><th style="padding: 8px 10px">By</th><th style="padding: 8px 10px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th></tr></thead>
+<tbody><sc-for list="{{history}}" as="h"><tr style="border-top: 1px solid #F1E7DE"><td style="padding: 10px">{{h.when}}</td><td style="padding: 10px; font-weight: 700">{{h.event}} <sc-if value="{{h.tag}}"><span style="padding: 1px 6px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 10px; font-weight: 800">{{h.tag}}</span></sc-if> <sc-if value="{{h.critical}}"><span style="padding: 1px 6px; border-radius: 6px; background: #8E1B12; color: #FFFFFF; font-size: 10px; font-weight: 800">CRITICAL</span></sc-if><sc-if value="{{h.danger}}"><span style="padding: 1px 6px; border-radius: 6px; background: #8E1B12; color: #FFFFFF; font-size: 10px; font-weight: 800">DANGER</span></sc-if></td><td style="padding: 10px">{{h.kind}}</td><td style="padding: 10px">{{h.zones}}</td><td style="padding: 10px">{{h.channels}}</td><td style="padding: 10px"><span style="{{h.statusStyle}}">{{h.status}}</span></td><td style="padding: 10px">{{h.delivered}}<sc-if value="{{h.phones}}"><div style="margin-top: 2px; font-size: 12px; color: #5E524B; font-variant-numeric: tabular-nums">{{h.phones}}</div></sc-if></td><td style="padding: 10px">{{h.by}}</td><td style="padding: 10px"><sc-if value="{{h.canCancel}}"><button type="button" onClick="{{h.cancel}}" disabled="{{busy}}" style="min-height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: #1E6B34; color: #FFFFFF; font-size: 12px; font-weight: 800; white-space: nowrap">Send all clear</button></sc-if></td></tr></sc-for></tbody></table></div>
 </sc-if>
 </section>
 
@@ -209,44 +307,247 @@ function template(lang, level, conf, zones, originIso) {
 }
 const GSM = /^[A-Za-z0-9 @£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\[~\]|€]*$/;
 function segments(text) { const g = GSM.test(text); const per = g ? (text.length <= 160 ? 160 : 153) : (text.length <= 70 ? 70 : 67); return { gsm: g, parts: Math.max(1, Math.ceil(text.length / per)) }; }
+// Danger alerts (AI-recommended): phone delivery funnel, reported by the app through alert-ack.
+function phoneStats(dl) { return 'Phones: ' + dl.sent + ' sent · ' + dl.delivered + ' delivered · ' + dl.opened + ' opened · ' + dl.stopped + ' alarm stopped · ' + dl.safe + ' safe'; }
+function dangerActive(a) { return !!a && (a.severity == null || a.severity === 'danger') && (a.status === 'sent' || a.status === 'queued') && !a.cancelledAt && !!a.expiresAt && Date.parse(a.expiresAt) > Date.now(); }
+const VERDICT = { real_tremor: 'real tremor', likely_tremor: 'likely tremor', unverified: 'unverified', noise: 'noise' };
+const REC_ST = { pending: 'background: #FFF1D6; color: #7A4A00', approved: 'background: #E7F4EA; color: #1E6B34', sent: 'background: #E7F4EA; color: #1E6B34',
+  dismissed: 'background: #EEE9E4; color: #4F453F', expired: 'background: #EEE9E4; color: #4F453F' };
+const CHANNELS = [['danger', 'Danger alert (siren, full screen)', 'Loud alarm on the app even on silent (Android channel "danger_alerts"); the person taps "I\'m safe" to stop it.'],
+  ['push', 'Push notification', 'A normal notification, without the alarm.'],
+  ['sms', 'SMS', 'Works without data. Exercise: test numbers only.']];
+// Map thumbnail (no tiles): zones and the engine's epicentre on a 220×140 px box, same scale on both axes.
+function thumb(zones, r) {
+  const W = 220, H = 140, PAD = 16;
+  const pts = zones.filter((z) => typeof z.lat === 'number' && typeof z.lon === 'number');
+  if (!pts.length) return { mapZones: [], hasEpi: false };
+  const lat0 = pts.reduce((x, z) => x + z.lat, 0) / pts.length, kx = 111.32 * Math.cos(lat0 * Math.PI / 180), ky = 110.57;
+  const all = pts.map((z) => [z.lon, z.lat]).concat(typeof r.lat === 'number' && typeof r.lon === 'number' ? [[r.lon, r.lat]] : []);
+  const xs = all.map((p) => p[0] * kx), ys = all.map((p) => p[1] * ky);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const k = Math.min((W - 2 * PAD) / Math.max(1, maxX - minX), (H - 2 * PAD) / Math.max(1, maxY - minY));
+  const ox = (W - (maxX - minX) * k) / 2, oy = (H - (maxY - minY) * k) / 2;
+  const px = (lon) => Math.round(ox + (lon * kx - minX) * k), py = (lat) => Math.round(H - (oy + (lat * ky - minY) * k));
+  const hit = new Set(r.zones || []);
+  const mapZones = pts.map((z) => {
+    const x = px(z.lon), y = py(z.lat), on = hit.has(z.id) || hit.has('all');
+    return { name: on ? z.name : '', dot: 'position: absolute; left: ' + (x - 4) + 'px; top: ' + (y - 4) + 'px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #FFFFFF; box-sizing: border-box; background: ' + (on ? '#C9480E' : '#9AA79A'),
+      label: 'position: absolute; left: ' + (x + 6) + 'px; top: ' + (y - 7) + 'px; font-size: 9px; font-weight: 700; color: #4A3329; white-space: nowrap; pointer-events: none' };
+  });
+  if (typeof r.lat !== 'number' || typeof r.lon !== 'number') return { mapZones, hasEpi: false };
+  const ex = px(r.lon), ey = py(r.lat), rad = Math.min(160, Math.max(6, Math.round((r.radiusKm || 5) * k)));
+  return { mapZones, hasEpi: true,
+    epiRing: 'position: absolute; left: ' + (ex - rad) + 'px; top: ' + (ey - rad) + 'px; width: ' + (2 * rad) + 'px; height: ' + (2 * rad) + 'px; border-radius: 50%; border: 1.5px dashed #8E1B12; background: rgba(142, 27, 18, 0.08); box-sizing: border-box',
+    epiDot: 'position: absolute; left: ' + (ex - 6) + 'px; top: ' + (ey - 6) + 'px; width: 12px; height: 12px; border-radius: 50%; background: #8E1B12; border: 2px solid #FFFFFF; box-sizing: border-box' };
+}
 
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { rule: null, draft: null, alerts: [], outbox: [], events: [], zones: [], subscribers: [], eventId: new URLSearchParams(location.search).get('event'),
-      lang: 'en', level: 3, sel: null, edits: {}, chApp: true, chSms: true, busy: false, error: null, role: '', testResult: '' };
+      lang: 'en', level: 3, sel: null, edits: {}, chApp: true, chSms: true, busy: false, error: null, role: '', testResult: '',
+      recs: [], recError: null, recEdits: {}, recLang: {} };
     Promise.all([A.zones(), A.rpc('get_subscribers').catch(() => [])]).then(([zones, subscribers]) => this.setState({ zones: zones.filter((z) => z.id !== 'other'), subscribers })).catch(() => {});
     // The role decides who may approve a critical alert (the database checks it again).
     FakoAuth.client().auth.getUser().then((r) => this.setState({ role: (r.data.user && r.data.user.app_metadata && r.data.user.app_metadata.role) || '' })).catch(() => {});
     this.load();
-    A.live(['alerts', 'events'], () => this.load(), 1000);
+    A.live(['alerts', 'events', 'alert_recommendations', 'ai_analyses', 'alert_deliveries'], () => this.load(), 1000);
   }
   async load() {
     try {
-      const [a, events] = await Promise.all([
+      const [a, events, recs] = await Promise.all([
         A.rpc('get_alerts', { p_limit: 60 }),
-        A.rpc('get_events', { p_from: new Date(Date.now() - 7 * 86400e3).toISOString(), p_to: new Date(Date.now() + 3600e3).toISOString(), p_status: null, p_limit: 60 })
+        A.rpc('get_events', { p_from: new Date(Date.now() - 7 * 86400e3).toISOString(), p_to: new Date(Date.now() + 3600e3).toISOString(), p_status: null, p_limit: 60 }),
+        A.rpc('get_recommendations', { p_limit: 20 }).catch((e) => ({ error: e.message }))
       ]);
       const usable = events.filter((e) => e.status !== 'noise' && e.status !== 'rejected');
       const eventId = this.state.eventId && usable.some((e) => e.id === this.state.eventId) ? this.state.eventId : (usable.find((e) => e.status === 'confirmed') || usable[0] || {}).id || null;
       const rule = a.rule;
       const draft = this.state.draft || (rule && { conf: rule.min_confidence, lvl: rule.min_level, src: rule.min_sources, dup: rule.duplicate_window_s, swarm: rule.swarm_factor,
-        critLvl: rule.critical_level ?? 5, critConf: rule.critical_confidence ?? 90 });
-      this.setState({ alerts: a.alerts, outbox: a.outbox, rule, draft, events: usable, error: null, loaded: true });
+        critLvl: rule.critical_level ?? 5, critConf: rule.critical_confidence ?? 90,
+        mode: rule.mode || 'ai_recommended', minAn: rule.min_analyses ?? 4, recConf: rule.recommend_min_confidence ?? 90, minAgr: Number(rule.min_agreement ?? 0.8) });
+      this.setState({ alerts: a.alerts, outbox: a.outbox, rule, draft, events: usable, error: null, loaded: true,
+        recs: Array.isArray(recs) ? recs : [], recError: Array.isArray(recs) ? null : recs.error });
       if (eventId !== this.state.eventId || !this.state.sel) this.pickEvent(eventId);
+      // The Monitor's "Recommendation ready" badge links to alerts.html#recommended (the page renders after sign-in).
+      if (!this.scrolled && location.hash === '#recommended') {
+        this.scrolled = true;
+        setTimeout(() => { const el = document.getElementById('recommended'); if (el) el.scrollIntoView({ block: 'start' }); }, 60);
+      }
     } catch (e) { this.setState({ error: 'Could not load alerts: ' + e.message }); }
   }
+  /** Editable copy of a recommendation's draft (EN/FR), zones and channels; kept only once the person edits it. */
+  baseEdit(r) {
+    const dr = r.draft || {};
+    const pair = (o) => ({ en: (o && o.en) || '', fr: (o && o.fr) || '' });
+    const tips = dr.safety_tips || {};
+    return { title: pair(dr.title), body: pair(dr.body), sms: pair(dr.sms), tips: { en: (tips.en || []).join('\n'), fr: (tips.fr || []).join('\n') },
+      zones: (r.zones || []).slice(), channels: ['danger', 'sms'] };
+  }
+  patchEdit(r, fn) {
+    const cur = this.state.recEdits[r.id] || this.baseEdit(r);
+    this.setState({ recEdits: { ...this.state.recEdits, [r.id]: { ...cur, ...fn(cur) } } });
+  }
+  dropEdit(id) { const e = { ...this.state.recEdits }; delete e[id]; this.setState({ recEdits: e }); }
   pickEvent(id) {
     const ev = this.state.events.find((e) => e.id === id) || null;
     this.setState({ eventId: id, sel: ev ? new Set(ev.affectedZones || []) : new Set(), level: ev ? Math.min(5, Math.max(3, ev.level)) : 3, edits: {} });
   }
   async run(label, call) {
     this.setState({ busy: true });
-    try { await call(); A.toast(label); await this.load(); } catch (e) { A.toast(e.message, 'error'); }
+    try { const res = await call(); A.toast(typeof label === 'function' ? label(res) : label); await this.load(); } catch (e) { A.toast(e.message, 'error'); }
     this.setState({ busy: false });
   }
+  allClear(alertId, title, exercise) {
+    if (!confirm('Send "All clear" for ' + title + (exercise ? ' (EXERCISE)' : '') + '?\n\nAlarms still ringing stop, and every phone that got the alert shows "All clear / Fin d\'alerte". Recorded in the audit log.')) return;
+    this.run((r) => 'All clear sent to ' + ((r && r.devices) || 0) + ' phone(s)', () => A.fn('alert-cancel', { alertId, reason: 'all clear' }));
+  }
+  /** "Recommended alerts" section: one card per pending recommendation, then the decided ones. */
+  recommendedVals(s, names, zoneList, segBtn) {
+    const mode = (s.rule && s.rule.mode) || 'ai_recommended';
+    const minAn = (s.rule && s.rule.min_analyses) || 4, minConf = (s.rule && s.rule.recommend_min_confidence) || 90;
+    const pend = s.recs.filter((r) => r.status === 'pending');
+    const card = (r) => {
+      const e = s.recEdits[r.id] || this.baseEdit(r);
+      const lang = s.recLang[r.id] || 'en';
+      const c = r.criteria || r.criteriaSnapshot || {};
+      const an = r.analyses || [];
+      const last = an[an.length - 1] || {};
+      const trend = c.trend || an;
+      const tpl = an.filter((x) => x.template).length;
+      const exercise = !!r.isExercise;
+      const zonesSel = new Set(e.zones);
+      const zonesTxt = [...zonesSel].map((z) => names[z] || z).join(', ') || '—';
+      const chSel = new Set(e.channels);
+      const tipsOf = (l) => e.tips[l].split('\n').map((t) => t.trim()).filter((t) => t.length >= 3).slice(0, 5);
+      // Same limits as send-alert's schema; the server checks them again.
+      const problems = [];
+      [['title', 'Title', 120], ['body', 'Body', 500], ['sms', 'SMS', 160]].forEach(([k, label, max]) => ['en', 'fr'].forEach((l) => {
+        const v = e[k][l].trim();
+        if (v.length < 3) problems.push(label + ' (' + l.toUpperCase() + ') is empty');
+        else if (v.length > max) problems.push(label + ' (' + l.toUpperCase() + ') is longer than ' + max + ' characters');
+      }));
+      if (!zonesSel.size) problems.push('Pick at least one zone');
+      if (!chSel.size) problems.push('Pick at least one channel');
+      const smsLen = e.sms[lang].length, seg = segments(e.sms[lang]);
+      const subs = s.subscribers.filter((x) => x.active && x.role === 'resident' && (x.zones.includes('all') || x.zones.some((z) => zonesSel.has(z)))).length;
+      const chTxt = CHANNELS.filter(([k]) => chSel.has(k)).map(([, label]) => label).join(', ') || '—';
+      const recipients = exercise ? 'EXERCISE: test phones and test numbers only. Nobody else receives it.'
+        : 'Real alert: app users in ' + zonesTxt + (chSel.has('sms') ? ' · ' + subs + ' SMS subscriber(s)' : '');
+      const sendNote = !r.analystConfirmed ? 'Send stays off until an analyst confirms the event (Analyst column).'
+        : problems.length ? problems.join(' · ') + '.'
+        : exercise ? 'Expires 2 hours after sending. "[EXERCISE]" / "[EXERCICE]" is added to every message.'
+        : 'Needs ALERTS_LIVE=true on the server and typing SEND. Expires 2 hours after sending.';
+      const messages = () => {
+        const m = { title: { en: e.title.en.trim(), fr: e.title.fr.trim() }, body: { en: e.body.en.trim(), fr: e.body.fr.trim() }, sms: { en: e.sms.en.trim(), fr: e.sms.fr.trim() } };
+        const te = tipsOf('en'), tf = tipsOf('fr');
+        if (te.length && tf.length) m.safety_tips = { en: te, fr: tf };
+        return m;
+      };
+      const src = (r.draft && r.draft.source) || '';
+      return {
+        aria: 'Recommended alert for ' + (r.eventCode || 'event'),
+        level: r.level, levelName: A.levelName(r.level), levelStyle: CHIP + 'background: ' + A.levelColor(r.level) + '; color: #FFFFFF',
+        zonesText: zoneList(r.zones) || 'No zone', when: 'Origin ' + A.time(r.originTime) + ' · recommended ' + A.ago(r.createdAt), exercise,
+        modeLabel: r.mode === 'automatic' ? 'Automatic mode' : 'AI-recommended · human approval',
+        eventCode: r.eventCode || 'Event', eventHref: 'events.html?event=' + encodeURIComponent(r.eventId),
+        analystText: r.analystConfirmed ? '✓ Confirmed by an analyst' : 'Not confirmed by an analyst yet',
+        analystStyle: 'font-size: 14px; font-weight: 800; color: ' + (r.analystConfirmed ? '#1E6B34' : '#7A4A00'),
+        engineText: r.eventStatus + ' · Level ' + r.level + ' · ' + r.confidence + '%',
+        needsConfirm: !r.analystConfirmed,
+        confirmEvent: () => {
+          if (!confirm('Confirm ' + (r.eventCode || 'this event') + ' as a real event? This is the analyst decision that unlocks "Send alert".')) return;
+          this.run('Event confirmed by an analyst', () => A.rpc('confirm_event', { p_id: r.eventId }));
+        },
+        nAnalyses: c.analyses ?? an.length,
+        verdict: VERDICT[c.latestVerdict || last.verdict] || '—',
+        agreement: c.agreement == null ? '—' : Math.round(c.agreement * 100) + '%' + (c.window ? ' (' + c.agreeing + '/' + c.window + ')' : ''),
+        latestConf: (c.latestConfidence ?? last.confidence ?? '—') + '%',
+        trend: trend.map((t) => {
+          const same = t.verdict === (c.latestVerdict || last.verdict) && t.level === (c.level ?? r.level);
+          return { label: t.confidence + '%', title: 'Analysis #' + t.seq + ' · Level ' + t.level + ' · ' + (VERDICT[t.verdict] || t.verdict) + (t.template ? ' · template (AI unavailable)' : '') + ' · ' + A.time(t.at),
+            style: 'padding: 1px 7px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; ' + (same ? 'background: #E7F4EA; color: #1E6B34' : 'background: #FFF1D6; color: #7A4A00') + (t.template ? '; outline: 1px dashed #6B5A50' : '') };
+        }),
+        summary: last.summary || (r.conclusion && r.conclusion.aiSummary) || 'No AI summary yet.',
+        flags: (last.flags || (r.conclusion && r.conclusion.flags) || []).slice(0, 6), hasFlags: (last.flags || (r.conclusion && r.conclusion.flags) || []).length > 0,
+        templateNote: tpl ? tpl + ' of the last ' + an.length + ' analyses used the template (AI unavailable): they count, and are shown with a dashed outline.' : '',
+        sources: [[r.sources && r.sources.stations, 'station(s)', ''],
+          [r.sources && r.sources.seismoscopes, 'seismoscope(s)', ((r.sources && r.sources.seismoscopeProvenance) || []).filter(Boolean).join(' · ')],
+          [r.sources && r.sources.reports, 'citizen report(s)', '']].map(([n, label, tag]) => ({ n: n || 0, label, tag })),
+        ...thumb(s.zones, r),
+        mapAria: 'Map: epicentre and ' + (r.zones || []).length + ' affected zone(s)',
+        checks: (c.checks || []).map((x) => ({ mark: x.ok ? '✓' : '✗', label: x.label, style: 'font-size: 13px; font-weight: 600; color: ' + (x.ok ? '#1E6B34' : '#A12A1B') })),
+        langs: [['en', 'EN'], ['fr', 'FR']].map(([k, label]) => ({ label, on: String(lang === k), style: segBtn(lang === k), pick: () => this.setState({ recLang: { ...this.state.recLang, [r.id]: k } }) })),
+        langName: lang === 'fr' ? 'French' : 'English',
+        draftSource: src.indexOf('template') === 0 ? 'Draft: template from the engine values (AI unavailable). Review before sending.' : src ? 'Draft: AI (' + src + '). Review before sending.' : '',
+        resetDraft: () => this.dropEdit(r.id),
+        title: e.title[lang], body: e.body[lang], sms: e.sms[lang], tips: e.tips[lang],
+        onTitle: (ev) => this.patchEdit(r, (cur) => ({ title: { ...cur.title, [lang]: ev.target.value } })),
+        onBody: (ev) => this.patchEdit(r, (cur) => ({ body: { ...cur.body, [lang]: ev.target.value } })),
+        onSms: (ev) => this.patchEdit(r, (cur) => ({ sms: { ...cur.sms, [lang]: ev.target.value } })),
+        onTips: (ev) => this.patchEdit(r, (cur) => ({ tips: { ...cur.tips, [lang]: ev.target.value } })),
+        smsCount: smsLen + ' / 160 characters' + (seg.gsm ? '' : ' · contains characters outside the SMS alphabet'),
+        smsCountStyle: 'font-weight: 600; color: ' + (smsLen > 160 || !seg.gsm ? '#A12A1B' : '#6B5A50'),
+        zoneChips: s.zones.map((z) => {
+          const on = zonesSel.has(z.id);
+          return { name: z.name, on: String(on),
+            toggle: () => this.patchEdit(r, (cur) => ({ zones: on ? cur.zones.filter((x) => x !== z.id) : cur.zones.concat(z.id) })),
+            style: 'min-height: 34px; border-radius: 999px; padding: 0 12px; font-size: 12px; font-weight: 700; border: 1px solid ' + (on ? '#8E1B12' : '#E3D6CB') + '; background: ' + (on ? '#FDECEA' : '#FFFFFF') + '; color: ' + (on ? '#8E1B12' : '#2A1D17') };
+        }),
+        channels: CHANNELS.map(([k, label, hint]) => ({ label, hint, on: chSel.has(k),
+          toggle: () => this.patchEdit(r, (cur) => ({ channels: cur.channels.includes(k) ? cur.channels.filter((x) => x !== k) : cur.channels.concat(k) })) })),
+        recipients, sendNote, sendNoteStyle: 'margin-top: 2px; font-size: 12px; color: ' + (!r.analystConfirmed || problems.length ? '#A12A1B' : '#5E524B'),
+        sendDisabled: s.busy || !r.analystConfirmed || problems.length > 0,
+        sendTitle: !r.analystConfirmed ? 'Confirm the event first (Analyst column)' : problems.join(' · '),
+        sendLabel: exercise ? 'Send exercise alert' : 'Send alert',
+        send: () => {
+          const summary = 'Send a Level ' + r.level + ' DANGER alert' + (exercise ? ' (EXERCISE)' : '') + '?\n\nRecipients: ' + recipients + '\nChannels: ' + chTxt + '\nZones: ' + zonesTxt + '\nExpires: 2 hours after sending';
+          let word;
+          if (exercise) { if (!confirm(summary)) return; }
+          else {
+            const t = prompt(summary + '\n\nThis is a REAL public alert. Type SEND to confirm.');
+            if (t === null) return;
+            if (t.trim() !== 'SEND') { A.toast('Not sent: type SEND exactly to confirm a real alert.', 'error'); return; }
+            word = 'SEND';
+          }
+          this.run((res) => (exercise ? 'Exercise alert sent: ' : 'Danger alert sent: ') + ((res && res.push && res.push.devices) || 0) + ' phone(s)' + (res && res.sms ? ' + SMS' : ''), async () => {
+            const res = await A.fn('send-alert', { recommendationId: r.id, messages: messages(), zones: [...zonesSel], channels: [...chSel], confirm: word });
+            this.dropEdit(r.id);
+            return res;
+          });
+        },
+        dismiss: () => {
+          const reason = prompt('Why dismiss this recommendation? (required, kept in the audit log)');
+          if (reason === null) return;
+          if (!reason.trim()) { A.toast('A reason is required to dismiss.', 'error'); return; }
+          this.run('Recommendation dismissed', () => A.rpc('dismiss_recommendation', { p_id: r.id, p_reason: reason.trim() }));
+        }
+      };
+    };
+    const decided = s.recs.filter((r) => r.status !== 'pending').slice(0, 8).map((r) => {
+      const al = r.alert;
+      const dl = al && al.deliveries;
+      return {
+        status: r.status === 'sent' && al && al.status === 'cancelled' ? 'sent · all clear' : r.status, statusStyle: CHIP + (REC_ST[r.status] || ''),
+        title: (r.eventCode || 'Event') + ' · Level ' + r.level, exercise: !!r.isExercise,
+        by: (r.status === 'sent' ? 'Sent' : r.status === 'dismissed' ? 'Dismissed' : r.status.charAt(0).toUpperCase() + r.status.slice(1))
+          + ' by ' + (r.decidedBy || (r.status === 'sent' ? 'automatic mode' : 'staff')) + (r.decidedAt ? ' · ' + A.dateTime(r.decidedAt) : ''),
+        stats: dl ? phoneStats(dl) + (al.smsDelivered ? ' · SMS ' + al.smsDelivered : '') + (al.cancelledAt ? ' · all clear ' + A.time(al.cancelledAt) : '') : '',
+        reason: r.status === 'dismissed' ? r.dismissReason || '' : '',
+        canCancel: dangerActive(al),
+        cancel: () => this.allClear(al.id, (r.eventCode || 'Danger alert') + ' · Level ' + r.level, !!r.isExercise)
+      };
+    });
+    return {
+      recIntro: (mode === 'automatic' ? 'Mode: automatic by rules' : 'Mode: AI-recommended · a person sends') + ' · the engine computes every number; the AI explains it',
+      recs: pend.map(card), noRecs: pend.length === 0,
+      noRecsText: s.recError ? 'Recommendations are not available: ' + s.recError
+        : 'No pending recommendation. One appears when an event reaches ' + minAn + ' agreeing AI analyses at ≥ ' + minConf + '% engine confidence (the Monitor shows the progress).',
+      decided, hasDecided: decided.length > 0
+    };
+  }
   renderVals() {
-    const s = this.state, d = s.draft || { conf: 70, lvl: 3, src: 2, dup: 600, swarm: 3, critLvl: 5, critConf: 90 };
+    const s = this.state, d = s.draft || { conf: 70, lvl: 3, src: 2, dup: 600, swarm: 3, critLvl: 5, critConf: 90, mode: 'ai_recommended', minAn: 4, recConf: 90, minAgr: 0.8 };
     const isAdmin = s.role === 'admin';
     const names = Object.fromEntries(s.zones.map((z) => [z.id, z.name]));
     const zoneList = (ids) => (ids || []).map((z) => z === 'all' ? 'All zones' : (names[z] || z)).join(', ');
@@ -257,7 +558,9 @@ class Component extends DCLogic {
     const msg = s.edits[s.lang] ?? auto;
     const seg = segments(msg);
     const dirty = s.rule && d && (d.conf !== s.rule.min_confidence || d.lvl !== s.rule.min_level || d.src !== s.rule.min_sources || d.dup !== s.rule.duplicate_window_s || d.swarm !== s.rule.swarm_factor
-      || d.critLvl !== (s.rule.critical_level ?? 5) || d.critConf !== (s.rule.critical_confidence ?? 90));
+      || d.critLvl !== (s.rule.critical_level ?? 5) || d.critConf !== (s.rule.critical_confidence ?? 90)
+      || d.mode !== (s.rule.mode || 'ai_recommended') || d.minAn !== (s.rule.min_analyses ?? 4) || d.recConf !== (s.rule.recommend_min_confidence ?? 90)
+      || Math.round(d.minAgr * 100) !== Math.round(Number(s.rule.min_agreement ?? 0.8) * 100));
     // Last decision of an alert, for the History "By" column: who approved, rejected or tested it, and when.
     const byOf = (a) => {
       const last = (a.decisions || []).filter((x) => x.decision !== 'proposed').slice(-1)[0];
@@ -299,11 +602,25 @@ class Component extends DCLogic {
       critLvl: d.critLvl, critConf: d.critConf, onCritLvl: set('critLvl'), onCritConf: set('critConf'),
       onConf: set('conf'), onLvl: set('lvl'), onSrc: set('src'), onDup: set('dup'), onSwarm: set('swarm'),
       rulesClean: !dirty || s.busy, rulesNote: dirty ? 'Unsaved changes (admin only). Applied from the next fusion cycle.' : 'Saved. Applied without a redeploy.',
-      saveRules: () => this.run('Alert rules saved', async () => {
-        const r = await A.rpc('update_alert_rules', { p_patch: { min_confidence: d.conf, min_level: d.lvl, min_sources: d.src, duplicate_window_s: d.dup, swarm_factor: d.swarm,
-          critical_level: d.critLvl, critical_confidence: d.critConf } });
-        this.setState({ draft: null, rule: r });
-      }),
+      saveRules: () => {
+        if (d.mode === 'automatic' && (s.rule && (s.rule.mode || 'ai_recommended')) !== 'automatic'
+          && !confirm('Switch to AUTOMATIC mode? Danger alerts will go out without a person when the criteria and the alert rules match (simulations: [EXERCISE] to test devices only). The change is recorded in the audit log.')) return;
+        this.run('Alert rules saved', async () => {
+          const r = await A.rpc('update_alert_rules', { p_patch: { min_confidence: d.conf, min_level: d.lvl, min_sources: d.src, duplicate_window_s: d.dup, swarm_factor: d.swarm,
+            critical_level: d.critLvl, critical_confidence: d.critConf, mode: d.mode, min_analyses: d.minAn, recommend_min_confidence: d.recConf, min_agreement: d.minAgr } });
+          this.setState({ draft: null, rule: r });
+        });
+      },
+      modes: [['ai_recommended', 'AI-recommended (human approval)', 'After ' + d.minAn + ' agreeing AI analyses at ≥ ' + d.recConf + '% engine confidence, a recommendation appears above; an analyst confirms the event and a person sends it.'],
+        ['automatic', 'Automatic by rules', 'When the same criteria and the alert rules match, the danger alert goes out without a person. Simulations: [EXERCISE] to test devices only.']]
+        .map(([k, label, hint]) => ({ label, hint, on: String(d.mode === k), pick: () => this.setState({ draft: { ...d, mode: k } }),
+          style: 'text-align: left; width: 100%; padding: 10px 12px; border-radius: 12px; color: #2A1D17; ' + (d.mode === k ? 'border: 2px solid #C9480E; background: #FFF3EA' : 'border: 1px solid #E3D6CB; background: #FFFFFF') })),
+      minAn: d.minAn, recConf: d.recConf, minAgrPct: Math.round(d.minAgr * 100),
+      onMinAn: set('minAn'), onRecConf: set('recConf'), onMinAgr: (e) => this.setState({ draft: { ...d, minAgr: Number(e.target.value) / 100 } }),
+      rulesModeText: (s.rule && s.rule.mode) === 'automatic'
+        ? 'Automatic mode: Level 3 with instruments and ground confirmation goes out automatically; Level 4–5 waits for an analyst.'
+        : 'AI-recommended mode: the rules never send by themselves. Once the criteria are met, a recommendation appears above and a person sends it after an analyst confirms the event.',
+      ...this.recommendedVals(s, names, zoneList, segBtn),
       testZones: testZones.map((z) => names[z] || z).join(', '), testResult: s.testResult,
       runTest: () => {
         if (!confirm('Send a DEMO critical alert to the test numbers and test phones only (zones: ' + testZones.map((z) => names[z] || z).join(', ') + ')?')) return;
@@ -358,7 +675,11 @@ class Component extends DCLogic {
         tag: a.demo ? 'DEMO' : isExercise(a) ? 'EXERCISE' : a.provenance === 'simulator' ? 'SIM' : '', critical: a.severity === 'critical',
         zones: zoneList(a.zones), channels: (a.channels || []).join(' · '), status: a.status.replace('_', ' '), statusStyle: CHIP + (ST[a.status] || ''),
         delivered: a.status === 'sent' ? a.delivered + ' / ' + a.recipients + (a.smsDelivered ? ' · ' + a.smsDelivered + ' SMS confirmed' : '') + (a.smsFailed ? ' · ' + a.smsFailed + ' failed' : '') : '—',
-        by: byOf(a)
+        by: byOf(a),
+        danger: a.severity === 'danger',
+        phones: a.deliveries ? phoneStats(a.deliveries) : '',
+        canCancel: dangerActive(a),
+        cancel: () => this.allClear(a.id, (a.eventCode || 'Danger alert') + ' · Level ' + a.level, isExercise(a))
       })),
       noOutbox: s.outbox.length === 0,
       outbox: s.outbox.slice(0, 30).map((o) => ({ when: A.time(o.createdAt), status: o.status === 'blocked_not_test' ? 'blocked' : o.status, statusStyle: CHIP + (ST[o.status] || ''),
