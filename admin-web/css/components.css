@@ -1,0 +1,334 @@
+.btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-16);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: var(--action);
+  color: var(--on-ink);
+}
+
+.btn-primary:hover {
+  background: var(--action-hover);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-2);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--on-ink);
+}
+
+.btn-danger:hover {
+  background: #8C1F15;
+}
+
+.btn-lg {
+  min-height: 48px;
+}
+
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--level-tint);
+  color: var(--level-text);
+  font-size: var(--text-14);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: default;
+}
+
+.level-badge[data-level="1"] {
+  --level-fill: var(--level-1-fill);
+  --level-tint: var(--level-1-tint);
+  --level-text: var(--level-1-text);
+}
+
+.level-badge[data-level="2"] {
+  --level-fill: var(--level-2-fill);
+  --level-tint: var(--level-2-tint);
+  --level-text: var(--level-2-text);
+}
+
+.level-badge[data-level="3"] {
+  --level-fill: var(--level-3-fill);
+  --level-tint: var(--level-3-tint);
+  --level-text: var(--level-3-text);
+}
+
+.level-badge[data-level="4"] {
+  --level-fill: var(--level-4-fill);
+  --level-tint: var(--level-4-tint);
+  --level-text: var(--level-4-text);
+}
+
+.level-badge[data-level="5"] {
+  --level-fill: var(--level-5-fill);
+  --level-tint: var(--level-5-tint);
+  --level-text: var(--level-5-text);
+}
+
+.level-badge .level-meter {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+
+.level-badge .level-meter span {
+  width: 7px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--border);
+}
+
+.level-badge[data-level="1"] .level-meter span:nth-child(-n+1),
+.level-badge[data-level="2"] .level-meter span:nth-child(-n+2),
+.level-badge[data-level="3"] .level-meter span:nth-child(-n+3),
+.level-badge[data-level="4"] .level-meter span:nth-child(-n+4),
+.level-badge[data-level="5"] .level-meter span:nth-child(-n+5) {
+  background: var(--level-fill);
+}
+
+.link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+nav[aria-label="Main"] :focus-visible {
+  outline-color: var(--focus-on-dark);
+}
+
+/* --- Admin app shell + pinned sidebar --- */
+.app-shell {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+
+.sidebar-col {
+  flex: 0 0 88px;
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  background: #2A1D17;
+}
+
+.sidebar {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 0;
+  background: #2A1D17;
+}
+
+.sidebar-logo {
+  flex: none;
+  display: flex;
+  padding: 4px;
+}
+
+.sidebar-logo img {
+  display: block;
+  height: 34px;
+  width: auto;
+  object-fit: contain;
+}
+
+.sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #6B5A50 transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: #6B5A50;
+  border-radius: 3px;
+}
+
+.sidebar-item {
+  min-height: 56px;
+  padding: 10px 0;
+  box-sizing: border-box;
+}
+
+.sidebar-footer {
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+}
+
+@media (max-height: 800px) {
+  .sidebar {
+    padding: 10px 0;
+    gap: 4px;
+  }
+
+  .sidebar-logo img {
+    height: 32px;
+  }
+
+  .sidebar-nav {
+    gap: 2px;
+  }
+
+  .sidebar-item {
+    min-height: 50px;
+    padding-block: 6px;
+  }
+
+  .sidebar-footer {
+    gap: 2px;
+    padding-top: 4px;
+  }
+}
+
+@media (max-height: 600px) {
+  .sidebar-item {
+    min-height: 46px;
+  }
+}
+
+/* --- Live monitor: cinematic photo background (index.html only) --- */
+.monitor {
+  background: #1b1512;
+}
+
+.monitor .monitor-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: url("../assets/mountain-trail.jpg") center / cover no-repeat;
+  background-color: #1b1512;
+}
+
+.monitor .monitor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(90deg, rgba(10, 14, 16, .70) 0%, rgba(10, 14, 16, .40) 50%, rgba(10, 14, 16, .60) 100%);
+}
+
+.monitor .app-shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* --- Sources: cinematic photo background (inbox.html only) --- */
+.sources {
+  background: #1b1512;
+}
+
+.sources .sources-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: url("../assets/village-road.jpg") center / cover no-repeat;
+  background-color: #1b1512;
+}
+
+.sources .sources-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(90deg, rgba(10, 14, 16, .70) 0%, rgba(10, 14, 16, .40) 50%, rgba(10, 14, 16, .60) 100%);
+}
+
+.sources .app-shell {
+  position: relative;
+  z-index: 1;
+}
+
+.monitor-main {
+  padding: clamp(20px, 3vw, 40px) clamp(20px, 3vw, 44px) 48px;
+  gap: clamp(20px, 2.2vw, 30px);
+}
+
+.monitor-grid {
+  gap: clamp(16px, 2vw, 26px);
+}
+
+.monitor .glass-card {
+  background: rgba(255, 255, 255, .85);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .monitor .glass-card {
+    background: rgba(255, 255, 255, .96);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .monitor .glass-card {
+    background: rgba(255, 255, 255, .97);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .monitor-main {
+    padding: 20px 20px 32px;
+    gap: 20px;
+  }
+
+  .monitor-grid {
+    gap: 16px;
+  }
+}

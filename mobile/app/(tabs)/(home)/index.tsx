@@ -5,10 +5,7 @@ import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { IMAGES } from '@/assets';
 import { ActivityCarousel, CarouselSlide } from '@/components/activity/ActivityCarousel';
 import { ActivityLevelCard } from '@/components/activity/ActivityLevelCard';
-import { BrandLockup } from '@/components/brand/BrandLogo';
-import { AppHeader } from '@/components/navigation/AppHeader';
-import { ProfileAvatarButton } from '@/components/navigation/ProfileAvatarButton';
-import { NotificationCard } from '@/components/notifications/NotificationCard';
+import { MessageCard } from '@/components/messages/MessageCard';
 import { OfflineIndicator } from '@/components/ui/OfflineIndicator';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { Screen } from '@/components/ui/Screen';
@@ -27,20 +24,19 @@ const SLIDES: CarouselSlide[] = [
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { activity, activityLoading, notifications, refresh, stale } = useContent();
+  const { activity, activityLoading, messages, refresh, stale } = useContent();
 
-  const latest = useMemo(() => notifications.slice(0, 2), [notifications]);
+  const latest = useMemo(() => messages.slice(0, 2), [messages]);
   const greeting = `${greetingForHour(new Date().getHours())},`;
   const place = user?.zoneId ? zoneName(user.zoneId) : 'Buea';
 
   return (
     <View style={styles.root}>
-      <AppHeader left={<BrandLockup size="sm" />} right={<ProfileAvatarButton />} style={styles.header} />
       <Screen withTabBar refreshControl={<RefreshControl refreshing={activityLoading} onRefresh={() => void refresh()} tintColor={colors.primary} />}>
         <OfflineIndicator style={styles.offline} />
 
         <Text style={styles.greeting}>
-          {greeting} {place}. 👋
+          {greeting} {place}.
         </Text>
         <Text style={styles.intro}>Here is the latest activity around Mount Cameroon.</Text>
 
@@ -62,13 +58,13 @@ export default function HomeScreen() {
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Latest updates</Text>
-          <Pressable accessibilityRole="button" onPress={() => router.navigate('/(tabs)/notifications')} hitSlop={8} style={styles.seeAll}>
+          <Pressable accessibilityRole="button" onPress={() => router.navigate('/(tabs)/messages')} hitSlop={8} style={styles.seeAll}>
             <Text style={styles.seeAllText}>See all</Text>
             <ChevronRight size={16} color={colors.primaryDeep} />
           </Pressable>
         </View>
         {latest.map((n) => (
-          <NotificationCard key={n.id} notification={n} onPress={() => router.push({ pathname: '/(tabs)/notifications/[id]', params: { id: n.id } })} />
+          <MessageCard key={n.id} message={n} onPress={() => router.push({ pathname: '/(tabs)/messages/[id]', params: { id: n.id } })} />
         ))}
       </Screen>
     </View>
@@ -77,7 +73,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: { paddingHorizontal: spacing.xl },
   offline: { marginBottom: spacing.md },
   greeting: { ...typography.h1 },
   intro: { ...typography.bodySecondary, marginTop: spacing.xs },

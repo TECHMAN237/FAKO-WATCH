@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { ArrowRight, LocateFixed, MapPin, Trash2 } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { AppHeader } from '@/components/navigation/AppHeader';
 import { ReportProgress } from '@/components/report/ReportProgress';
 import { ZoneSelector } from '@/components/report/ZoneSelector';
 import { OfflineIndicator } from '@/components/ui/OfflineIndicator';
@@ -61,12 +60,15 @@ export default function ReportLocationScreen() {
 
   return (
     <View style={styles.root}>
-      <AppHeader
-        title="Report What You Felt"
-        style={styles.header}
-        right={hasDraftContent ? <Pressable accessibilityRole="button" accessibilityLabel="Discard draft" onPress={discard} hitSlop={8} style={styles.discard}><Trash2 size={20} color={colors.textSecondary} /></Pressable> : null}
-      />
       <Screen withTabBar footer={<PrimaryButton label="Next" onPress={next} icon={<ArrowRight size={18} color={colors.white} />} />}>
+        <View style={styles.titleRow}>
+          <Text style={styles.pageTitle}>Report What You Felt</Text>
+          {hasDraftContent ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Discard draft" onPress={discard} hitSlop={8} style={styles.discard}>
+              <Trash2 size={20} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
         <OfflineIndicator style={styles.offline} />
         <ReportProgress step={1} />
         <SectionTitle icon={<MapPin size={20} color={colors.primary} />} title="Where did you feel it?" subtitle="Select your area" />
@@ -111,7 +113,8 @@ export default function ReportLocationScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: { paddingHorizontal: spacing.md },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
+  pageTitle: { ...typography.h2, flex: 1, marginRight: spacing.sm },
   discard: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   offline: { marginBottom: spacing.md },
   zones: { marginTop: spacing.lg },
