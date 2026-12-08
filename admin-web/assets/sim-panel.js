@@ -72,7 +72,9 @@
   window.FakoSim = { store: S, refresh: refresh, start: start, isActive: isActive, plannedEpicenter: plannedEpicenter, elapsed: elapsed };
 
   // ── SimBanner ────────────────────────────────────────────────────────────
+  // Wrapped in a stable element (display: contents) so the page's DOM positions never shift when it appears.
   __dcRegister('SimBanner', [
+    '<div style="display: contents">',
     '<sc-if value="{{show}}">',
     '<div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #2A1D17; color: #FFFFFF; font-size: 13px; font-weight: 600">',
     '<span style="padding: 3px 9px; border-radius: 999px; background: #F26A1B; color: #2A1D17; font-size: 12px; font-weight: 800; letter-spacing: 0.06em">SIMULATION</span>',
@@ -80,7 +82,8 @@
     '<span style="color: #D9C9BE; font-weight: 500">Simulated data is tagged SIM; alerts from this run are exercises sent to test recipients only.</span>',
     '<sc-if value="{{showLink}}"><a href="index.html?sim=1" style="margin-left: auto; color: #F7935B; font-weight: 700">Follow the run</a></sc-if>',
     '</div>',
-    '</sc-if>'
+    '</sc-if>',
+    '</div>'
   ].join(''), (function () {
     class Banner extends DCLogic {
       constructor(props) { super(props); start(this); }
@@ -104,6 +107,7 @@
   var KNOB = 'width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; display: block';
 
   __dcRegister('SimPanel', [
+    '<div style="display: contents">',
     '<sc-if value="{{open}}">',
     '<aside aria-label="Run simulation" style="position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: 430px; max-width: 100%; box-sizing: border-box; overflow-y: auto; background: #FFFFFF; border-left: 1px solid #EFE4DA; box-shadow: -12px 0 32px rgba(42,29,23,0.18); padding: 18px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; color: #2A1D17">',
     '<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">',
@@ -178,7 +182,8 @@
     '</div>',
     '</sc-if>',
     '</aside>',
-    '</sc-if>'
+    '</sc-if>',
+    '</div>'
   ].join(''), (function () {
     var MS = [
       ['stations', 'Station readings'], ['command', 'Command sent to Wokwi'], ['ack', 'Wokwi acknowledged'], ['scope', 'Seismoscope reading'],

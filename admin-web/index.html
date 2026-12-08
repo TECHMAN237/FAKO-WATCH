@@ -172,7 +172,7 @@ return Component; })());</script>
 </div>
 </header>
 
-<sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if>
+<div style="display: contents"><sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if></div>
 
 <sc-if value="{{lowOn}}">
 <section aria-label="Live data (low bandwidth)" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
@@ -236,7 +236,6 @@ return Component; })());</script>
 </div>
 <div style="position: relative; border-radius: 16px; overflow: hidden; background: #E9F0EA">
 <fako-map data="{{mapJson}}"></fako-map>
-<span style="position: absolute; top: 10px; right: 10px; padding: 5px 9px; border-radius: 8px; background: rgba(255,255,255,0.92); font-size: 11px; font-weight: 600; color: #5E524B">{{mapBadge}}</span>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #5E524B; font-weight: 500">
 <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#2F8A4C"></path></svg>Station online</span>
@@ -352,13 +351,13 @@ return Component; })());</script>
 </sc-if>
 </main>
 
-<sc-if value="{{hasSel}}">
+<div style="display: contents"><sc-if value="{{hasSel}}">
 <div style="position: fixed; inset: 0; z-index: 50; background: rgba(42,29,23,0.45); display: flex; justify-content: flex-end; padding: 20px; box-sizing: border-box; overflow-y: auto">
 <div style="width: 460px; max-width: 100%; align-self: flex-start">
 <dc-import name="ReportDetail" report="{{sel}}" on-close="{{closeSel}}" on-action="{{reviewSel}}" hint-size="100%,1100px"></dc-import>
 </div>
 </div>
-</sc-if>
+</sc-if></div>
 
 <dc-import name="SimPanel" open="{{simOpen}}" on-close="{{closeSim}}"></dc-import>
 </div>
@@ -542,15 +541,19 @@ class Component extends DCLogic {
     const meta = s.eventMeta || {};
     const evSim = !!(meta.simulated || meta.run_id);
     const br = (ev && ev.confidenceBreakdown) || {};
+    // Maximum per source = the fusion weight (confStations / confSeismoscopes / confEyewitnessMax; defaults 40 / 30 / 30).
     const bars = ev ? [
-      ['Seismic stations', br.stations || 0, 50, '#2A1D17'], ['Seismoscopes', br.seismoscopes || 0, 20, '#14857A'], ['Eyewitness reports', br.eyewitness || 0, 30, '#F26A1B']
-    ].map(([label, v, max, c]) => ({ label, value: v + ' / ' + max, style: 'height: 8px; border-radius: 4px; background: ' + c + '; width: ' + Math.round(v / max * 100) + '%' })) : [];
+      ['Seismic stations', br.stations || 0, 40, '#2A1D17'], ['Seismoscopes', br.seismoscopes || 0, 30, '#14857A'], ['Eyewitness reports', br.eyewitness || 0, 30, '#F26A1B']
+    ].map(([label, v, def, c]) => { const max = Math.max(v, def); return { label, value: v + ' / ' + max, style: 'height: 8px; border-radius: 4px; background: ' + c + '; width: ' + Math.round(v / max * 100) + '%' }; }) : [];
     if (ev && br.penalty) bars.push({ label: 'Penalty (implausible reports)', value: '−' + br.penalty, style: 'height: 8px; border-radius: 4px; background: #A3271B; width: ' + Math.round(br.penalty / 10 * 100) + '%' });
     const flags = [];
     if (ev) {
+      // The AI's flags when it produced some (they already cover coverage and outliers); otherwise derived from the event.
       (ev.aiFlags || []).forEach((f) => flags.push(typeof f === 'string' ? f : f.text || JSON.stringify(f)));
-      if (ev.provisional) flags.push('Provisional: ' + (ev.offlineNearby || []).join(', ') + ' not online near the epicentre.');
-      (ev.reports || []).filter((r) => r.status === 'review').slice(0, 3).forEach((r) => flags.push('Report from ' + (r.zoneId || '?') + ' answered “' + r.shaking + '”' + (r.expectedLevel != null ? ', expected level ' + r.expectedLevel : '') + ': held for review.'));
+      if (!flags.length) {
+        if (ev.provisional) flags.push('Provisional: ' + (ev.offlineNearby || []).join(', ') + ' not online near the epicentre.');
+        (ev.reports || []).filter((r) => r.status === 'review').slice(0, 3).forEach((r) => flags.push('Report from ' + (r.zoneId || '?') + ' answered “' + r.shaking + '”' + (r.expectedLevel != null ? ', expected level ' + r.expectedLevel : '') + ': held for review.'));
+      }
     }
     const sensorsForMap = s.sensors.map((x) => ({ code: x.code, type: x.type, lat: x.latitude, lon: x.longitude, status: x.status, provenance: x.provenance }));
     const dev = FakoSim.store.device;
@@ -599,7 +602,6 @@ class Component extends DCLogic {
       setFrom: (e) => { this.setState({ histFrom: e.target.value }); setTimeout(() => this.load()); },
       setTo: (e) => { this.setState({ histTo: e.target.value }); setTimeout(() => this.load()); },
       mapJson: JSON.stringify(mapData),
-      mapBadge: 'Schematic map · no tiles',
       mapCaption: mapData.clickable ? 'Click the map to choose the epicentre' : (ev ? ev.code + (evSim ? ' (simulation)' : '') : 'No event in the last 24 h'),
       hasEvent: !!ev, noEvent: !ev && s.loaded.event, eventLoading: !ev && !s.loaded.event, ev: ev || {}, eventHref: ev ? 'events.html?id=' + ev.id : '#',
       evSim, levelName: ev ? A.levelName(ev.level) : '',

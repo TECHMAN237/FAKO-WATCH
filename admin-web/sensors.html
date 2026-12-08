@@ -80,13 +80,13 @@ return Component; })());</script>
 </div>
 </header>
 
-<sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if>
+<div style="display: contents"><sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if></div>
 
-<sc-if value="{{hasGap}}">
+<div style="display: contents"><sc-if value="{{hasGap}}">
 <div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #FBE4E1; color: #7A1D13">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3271B" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2 20h20zM12 10v5M12 18v.5"></path></svg><span style="font-size: 14px"><strong>Coverage gap: {{gapText}}</strong> not online. Events near these stations are provisional and their confidence is capped until they are back.</span>
 </div>
-</sc-if>
+</sc-if></div>
 
 <section aria-label="Wokwi seismoscope" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; box-shadow: 0 4px 14px rgba(42,29,23,0.05)">
 <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">

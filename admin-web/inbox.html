@@ -167,7 +167,7 @@ return Component; })());</script>
 </div>
 </header>
 
-<sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if>
+<div style="display: contents"><sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if></div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 12px">
 <div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #6B5A50; font-weight: 600">Station readings · {{periodLabel}}</div><div style="font-size: 24px; font-weight: 800">{{k.picks}} <span style="font-size: 13px; color: #6B5A50; font-weight: 600">from {{k.stations}} station(s)</span></div></div>

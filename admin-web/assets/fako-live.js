@@ -131,19 +131,106 @@
   if (window.customElements && !customElements.get('fako-map')) {
     customElements.define('fako-map', class extends HTMLElement {
       static get observedAttributes() { return ['data']; }
-      connectedCallback() { this.build(); this.draw(); }
+      connectedCallback() { this.build(); this.draw(); this.tryGoogle(); }
       attributeChangedCallback() { if (this.root) this.draw(); }
+      // Google Maps + deck.gl when a key is configured and not in low-bandwidth mode; the SVG stays as the fallback.
+      tryGoogle() {
+        if (this.gTried || !window.FakoApi) return;
+        this.gTried = true;
+        if (FakoApi.lowBandwidth()) { this.setBadge('Schematic map · low-bandwidth mode'); return; }
+        var self = this;
+        FakoApi.loadMaps().then(function (m) { self.initGoogle(m.google, m.deck); })
+          .catch(function (e) { self.setBadge('Schematic map · ' + (/key/i.test(e.message) ? 'no Google Maps key' : 'Google Maps unavailable')); });
+      }
+      setBadge(t) { if (this.badge) this.badge.textContent = t; }
+      initGoogle(google, deck) {
+        var host = document.createElement('div');
+        host.style.cssText = 'width:100%;aspect-ratio:600/440;min-height:300px;border-radius:inherit';
+        this.appendChild(host); // light DOM, shown through the shadow <slot>
+        this.gmap = new google.maps.Map(host, {
+          center: { lat: 4.17, lng: 9.20 }, zoom: 10.5, mapTypeId: 'terrain', streetViewControl: false, fullscreenControl: true,
+          mapTypeControl: true, clickableIcons: false, gestureHandling: 'cooperative'
+        });
+        this.overlay = new deck.GoogleMapsOverlay({ layers: [] });
+        this.overlay.setMap(this.gmap);
+        var self = this;
+        this.gmap.addListener('click', function (e) { if (self.data && self.data.clickable) emit('pickEpicenter', { lat: e.latLng.lat(), lon: e.latLng.lng() }); });
+        this.deckNs = deck; this.mode = 'google'; this.rings = [];
+        this.svg.style.display = 'none';
+        this.setBadge('Google Maps · deck.gl');
+        this.drawGoogle();
+      }
+      drawGoogle() {
+        var d = this.data || {}, D = this.deckNs, self = this, now = Date.now();
+        var color = function (se) {
+          if (se.provenance === 'real_xb_2005_2007') return [91, 125, 177];
+          if (se.status !== 'online') return [156, 145, 138];
+          return se.type === 'station' ? [47, 138, 76] : [20, 133, 122];
+        };
+        (d.sensors || []).forEach(function (se) {
+          var tok = d.pulses && d.pulses[se.code];
+          if (tok && self.tokens[se.code] !== tok && !d.low) self.rings.push({ lat: se.lat, lon: se.lon, t0: now });
+          self.tokens[se.code] = tok;
+        });
+        this.rings = this.rings.filter(function (r) { return now - r.t0 < 2600; });
+        var reports = (d.reports || []).filter(function (r) { return r.lat != null; });
+        var ev = d.event && d.event.lat != null ? d.event : null;
+        var layers = [
+          new D.HeatmapLayer({ id: 'heat', data: reports.filter(function (r) { return !r.flagged; }), getPosition: function (r) { return [r.lon, r.lat]; },
+            getWeight: function (r) { return Math.max(0.1, r.weight || 0.3); }, radiusPixels: 55, intensity: 1.2, threshold: 0.04,
+            colorRange: [[247, 178, 103, 60], [247, 147, 91, 120], [242, 106, 27, 170], [229, 54, 27, 210], [178, 40, 20, 230], [142, 27, 18, 240]] }),
+          new D.ScatterplotLayer({ id: 'flagged', data: reports.filter(function (r) { return r.flagged; }), getPosition: function (r) { return [r.lon, r.lat]; },
+            radiusUnits: 'pixels', getRadius: 5, getFillColor: [156, 145, 138, 160] }),
+          new D.ScatterplotLayer({ id: 'zone', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
+            radiusUnits: 'meters', getRadius: function (e) { return Math.max(500, (e.radiusKm || 1) * 1000); }, filled: true, stroked: true,
+            getFillColor: [242, 106, 27, 45], getLineColor: [201, 72, 14, 230], lineWidthUnits: 'pixels', getLineWidth: 2,
+            transitions: { getRadius: { duration: 900 }, getPosition: { duration: 900 } } }),
+          new D.ScatterplotLayer({ id: 'epi', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
+            radiusUnits: 'pixels', getRadius: 7, getFillColor: [201, 72, 14], stroked: true, getLineColor: [255, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 3,
+            transitions: { getPosition: { duration: 900 } } }),
+          new D.ScatterplotLayer({ id: 'rings', data: this.rings, getPosition: function (r) { return [r.lon, r.lat]; }, radiusUnits: 'pixels', filled: false, stroked: true,
+            getRadius: function (r) { return 6 + (now - r.t0) / 1300 % 1 * 24; }, getLineColor: function (r) { return [242, 106, 27, Math.max(0, 230 - ((now - r.t0) % 1300) / 1300 * 230)]; },
+            lineWidthUnits: 'pixels', getLineWidth: 3, updateTriggers: { getRadius: now, getLineColor: now } }),
+          new D.ScatterplotLayer({ id: 'sensors', data: d.sensors || [], getPosition: function (se) { return [se.lon, se.lat]; }, radiusUnits: 'pixels',
+            getRadius: function (se) { return se.type === 'station' ? 9 : 7; }, getFillColor: color, stroked: true, getLineColor: [255, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 2,
+            updateTriggers: { getFillColor: (d.sensors || []).map(function (se) { return se.code + se.status; }).join() } }),
+          new D.TextLayer({ id: 'labels', data: d.sensors || [], getPosition: function (se) { return [se.lon, se.lat]; },
+            getText: function (se) { return (se.type === 'station' ? '▲ ' : '● ') + se.code.replace('FKO-', '') + (se.firmware === 'wokwi' && se.status === 'online' ? ' · Wokwi' : ''); },
+            characterSet: 'auto', getSize: 11, getColor: [42, 29, 23], getPixelOffset: [12, 12], getTextAnchor: 'start', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600,
+            background: true, getBackgroundColor: [255, 255, 255, 200], backgroundPadding: [3, 1] }),
+          new D.TextLayer({ id: 'evlabel', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
+            getText: function (e) { return (e.simulated ? 'SIM · ' : '') + e.code + ' · Level ' + e.level + '\n' + e.confidence + '% · ' + e.status + ' · ±' + (Math.round((e.radiusKm || 0) * 10) / 10) + ' km'; },
+            characterSet: 'auto', getSize: 12, getColor: [255, 255, 255], getPixelOffset: [0, -38], fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700,
+            background: true, getBackgroundColor: [42, 29, 23, 235], backgroundPadding: [8, 5] }),
+          new D.ScatterplotLayer({ id: 'planned', data: d.planned ? [d.planned] : [], getPosition: function (p) { return [p.lon, p.lat]; }, radiusUnits: 'pixels',
+            getRadius: 10, filled: false, stroked: true, getLineColor: [42, 29, 23], lineWidthUnits: 'pixels', getLineWidth: 2.5 }),
+          new D.TextLayer({ id: 'plannedlabel', data: d.planned ? [d.planned] : [], getPosition: function (p) { return [p.lon, p.lat]; }, getText: function () { return '✛ Planned epicentre'; },
+            characterSet: 'auto', getSize: 11, getColor: [42, 29, 23], getPixelOffset: [14, -12], getTextAnchor: 'start', fontWeight: 700, background: true, getBackgroundColor: [255, 255, 255, 220] })
+        ];
+        this.overlay.setProps({ layers: layers });
+        this.gmap.setOptions({ draggableCursor: d.clickable ? 'crosshair' : null });
+        // Keep the pulse rings moving while any is alive.
+        if (this.rings.length && !this.raf) {
+          this.raf = requestAnimationFrame(function () { self.raf = null; self.drawGoogle(); });
+        }
+      }
       build() {
         if (this.root) return;
         var shadow = this.attachShadow({ mode: 'open' });
         var style = document.createElement('style');
-        style.textContent = ':host{display:block}svg{display:block;width:100%;height:auto;font-family:Inter,system-ui,sans-serif}' +
+        style.textContent = ':host{display:block;position:relative}svg{display:block;width:100%;height:auto;font-family:Inter,system-ui,sans-serif}' +
+          '.badge{position:absolute;top:10px;left:10px;z-index:2;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.92);font:600 11px Inter,system-ui,sans-serif;color:#5E524B;pointer-events:none}' +
           '.zone{transition:r .9s ease,cx .9s ease,cy .9s ease}.grow{animation:g .7s ease-out}@keyframes g{from{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.2)}to{opacity:1;transform:none}}' +
           '.ring{fill:none;stroke:#F26A1B;stroke-width:3;animation:ring 1.3s ease-out 2}@keyframes ring{0%{r:6px;opacity:.95}100%{r:28px;opacity:0}}' +
           '.click{cursor:crosshair}';
         shadow.appendChild(style);
         var s = svg('svg', { viewBox: '0 0 600 440', role: 'img', 'aria-label': 'Schematic map of Mount Cameroon: sensors, event zone and eyewitness reports' });
         shadow.appendChild(s);
+        shadow.appendChild(document.createElement('slot'));
+        this.badge = document.createElement('div');
+        this.badge.className = 'badge';
+        this.badge.textContent = 'Schematic map · loading…';
+        shadow.appendChild(this.badge);
         var defs = svg('defs', {}, s);
         var g = svg('radialGradient', { id: 'heat', cx: '50%', cy: '50%', r: '50%' }, defs);
         svg('stop', { offset: '0%', 'stop-color': '#E5361B', 'stop-opacity': '0.7' }, g);
@@ -178,6 +265,7 @@
       draw() {
         var d; try { d = JSON.parse(this.getAttribute('data') || '{}'); } catch (e) { return; }
         this.data = d; this.pass = (this.pass || 0) + 1;
+        if (this.mode === 'google') { this.drawGoogle(); return; }
         this.svg.setAttribute('class', d.clickable ? 'click' : '');
         var self = this;
         (d.zones || []).forEach(function (z) {
