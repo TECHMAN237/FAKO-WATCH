@@ -15,12 +15,19 @@ serve(async (req) => {
       .map((m: { name: string }) => m.name.replace('models/', ''));
     const probes: Record<string, unknown> = {};
     for (const m of (b as { probe?: string[] }).probe ?? []) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with {"ok":true}' }] }], generationConfig: { responseMimeType: 'application/json' } }),
-      });
-      const t0 = await r.text();
-      probes[m] = { status: r.status, sample: t0.slice(0, 160) };
+      for (const thinking of [true, false]) {
+        const started = Date.now();
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'Summarise in one sentence: a Level 3 tremor, confidence 80%, felt in Buea and Molyko.' }] }],
+            generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { summary: { type: 'STRING' } }, required: ['summary'] },
+              ...(thinking ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}) },
+          }),
+        });
+        const t0 = await r.text();
+        probes[`${m}${thinking ? '+minimal' : ''}`] = { status: r.status, ms: Date.now() - started, sample: t0.slice(0, 120) };
+      }
     }
     return json({ configuredModel: env('GEMINI_MODEL', '(default gemini-2.5-flash)'), keyStatus: res.status, models, probes });
   }

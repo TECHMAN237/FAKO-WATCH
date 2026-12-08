@@ -32,6 +32,7 @@ export async function geminiJson<T>(system: string, user: string, schema: Record
   try {
     let res = await call(true);
     if (res.status === 400) res = await call(false);
+    if (res.status === 503) { await new Promise((r) => setTimeout(r, 300)); res = await call(false); } // "high demand": one retry
     if (!res.ok) return { ok: false, reason: `http_${res.status}` };
     const body = await res.json();
     const txt = (body?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
@@ -176,8 +177,15 @@ const ASK_SCHEMA = {
 export async function askAi(question: string, context: { event: EventJson | null; recent: EventJson[] }):
   Promise<{ answer: string; usedIds: string[]; source: string }> {
   const allowed = new Set<string>([context.event?.code, ...context.recent.map((e) => e.code)].filter(Boolean));
+  const ev = context.event;
   const ctx = {
-    selectedEvent: context.event,
+    selectedEvent: ev ? {
+      ...ev,
+      feltValidatedZones: (ev.intensityByZone ?? []).filter((z: EventJson) => z.feltValidated).map((z: EventJson) => z.name),
+      alertZones_predictedMmiIVorFelt: ev.affectedZones,
+      affectedZones: undefined,
+      note: 'feltValidatedZones = zones where at least 5 people confirmed shaking; alertZones = zones where intensity IV or more is expected.',
+    } : null,
     recentEvents: context.recent.map((e) => ({ code: e.code, originTime: e.originTime, level: e.level, confidence: e.confidence, status: e.status,
       classification: e.classification, stationCount: e.stationCount, linkedReportCount: e.linkedReportCount, epicentre: e.epicentre })),
   };
