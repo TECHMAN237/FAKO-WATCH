@@ -4,7 +4,8 @@ import { buildPlan, DEFAULT_PARAMS, displacementMmFromG, normalizeParams, PRESET
 import { FusionInput, runFusion } from '../_shared/fusion.ts';
 import { FKO_SENSORS, ZONES } from '../_shared/network.ts';
 import { SHAKING_TO_MMI } from '../_shared/intensity.ts';
-import { XB_SEED } from '../_shared/xb_seed.ts';
+// Offline copy of the events simulation-start reads from seismic_replay_events (scripts/build_sim_seed.ts).
+import { XB_SEED } from './fixtures/xb_seed.ts';
 
 const NOW = Date.UTC(2026, 11, 8, 10, 0, 0);
 
@@ -29,7 +30,7 @@ function fusionInput(plan: SimPlan): FusionInput {
 }
 
 function run(p: Partial<SimParams>) {
-  const plan = buildPlan({ ...DEFAULT_PARAMS, ...p }, NOW, '7f3a9c1e-0000-4000-8000-000000000001');
+  const plan = buildPlan({ ...DEFAULT_PARAMS, ...p }, NOW, '7f3a9c1e-0000-4000-8000-000000000001', undefined, undefined, XB_SEED);
   const out = runFusion(fusionInput(plan));
   const main = out.events.slice().sort((a, b) => (b.stationCount + b.seismoscopeCount) - (a.stationCount + a.seismoscopeCount))[0];
   return { plan, out, main };
@@ -43,6 +44,15 @@ describe('simulation planner', () => {
     expect(p.fakeRatio).toBe(0.5);
     expect(() => normalizeParams({ scenario: 'bogus' })).toThrow();
     expect(() => normalizeParams({ epicenter: { lat: 5, lon: 9.2 } })).toThrow();
+  });
+
+  test('replay events come from the seed passed in (the database at run time), never from a bundled file', () => {
+    expect(normalizeParams({ scenario: 'replay_xb', xbEventRef: XB_SEED.events[1].eventRef }, XB_SEED).xbEventRef).toBe(XB_SEED.events[1].eventRef);
+    expect(normalizeParams({ scenario: 'replay_xb', xbEventRef: 'not-a-real-event' }, XB_SEED).xbEventRef).toBe(XB_SEED.events[0].eventRef);
+    expect(normalizeParams({ scenario: 'replay_xb' }, null).xbEventRef).toBeNull();
+    const p = normalizeParams({ scenario: 'replay_xb' }, XB_SEED);
+    expect(() => buildPlan(p, NOW, '7f3a9c1e-0000-4000-8000-000000000002')).toThrow(/seismic_replay_events/);
+    expect(() => buildPlan(p, NOW, '7f3a9c1e-0000-4000-8000-000000000002', undefined, undefined, { ...XB_SEED, events: [] })).toThrow();
   });
 
   test('displacement estimate matches the firmware formula (a / (2π·4 Hz)²)', () => {

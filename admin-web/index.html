@@ -173,7 +173,8 @@ return Component; })());</script>
 <a href="sensors.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none"><span style="{{sensorDot}}"></span>{{sensorsText}}</a>
 <a href="events.html" style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none">{{eventsText}}</a>
 <a href="inbox.html" style="{{reviewStyle}}">{{reviewText}}</a>
-<sc-if value="{{canSimulate}}"><button onClick="{{openSim}}" style="min-height: 38px; padding: 8px 14px; border: 0; border-radius: 999px; background: #F26A1B; color: #2A1D17; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg>Run simulation</button></sc-if>
+<span title="Wokwi-simulated seismoscope, from its heartbeats (every 15 s)" style="{{wokwiChipStyle}}"><span style="{{wokwiDot}}"></span>{{wokwiChip}}</span>
+<sc-if value="{{canSimulate}}"><button onClick="{{openSim}}" disabled="{{simRunning}}" title="{{triggerTitle}}" style="min-height: 38px; padding: 8px 14px; border: 0; border-radius: 999px; background: #F26A1B; color: #2A1D17; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="#2A1D17" stroke="#2A1D17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg>{{triggerLabel}}</button></sc-if>
 <button onClick="{{toggleLow}}" style="{{lowStyle}}">{{lowLabel}}</button>
 </div>
 </header>
@@ -182,7 +183,7 @@ return Component; })());</script>
 
 <sc-if value="{{lowOn}}">
 <section aria-label="Live data (low bandwidth)" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
-<div style="font-size: 13px; font-weight: 700; color: #8A3A10">Low-bandwidth mode · no map, no animations · refreshed every 60 s · last sync {{lastSync}}</div>
+<div style="font-size: 13px; font-weight: 700; color: #8A3A10">Low-bandwidth mode · no map, no animations · {{lowRefresh}} · last sync {{lastSync}}</div>
 <div style="font-size: 14px; line-height: 1.5">{{lowSummary}}</div>
 <ol style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45">
 <sc-for list="{{rows}}" as="r"><li>{{r.time}} · {{r.srcLabel}} · {{r.title}} · {{r.detail}} · {{r.status}} · {{r.provLabel}}<sc-if value="{{r.sim}}"> · SIM</sc-if></li></sc-for>
@@ -440,6 +441,12 @@ class Component extends DCLogic {
     this.load();
     A.live(['seismic_readings', 'seismoscope_readings', 'reports', 'events', 'sensors', 'alerts', 'simulation_runs'], () => this.load(), 300);
     setInterval(() => this.forceUpdate(), 5000); // keeps "fresh" highlights and ages current
+    // No live socket (low-bandwidth mode, or Realtime dropped on a bad network): while a simulation runs, the same data
+    // is re-read every 5 s, so the inbox, map and gauge keep moving.
+    setInterval(() => {
+      if (FakoSim.isActive(FakoSim.store.run) && (A.lowBandwidth() || A.connection.realtime !== 'SUBSCRIBED')) this.load();
+    }, 5000);
+    L.on('openSimPanel', () => this.setState({ simOpen: true }));
   }
 
   async currentEventId() {
@@ -572,7 +579,8 @@ class Component extends DCLogic {
       zones: (s.map && s.map.zones || []).map((z) => ({ id: z.id, name: z.name, lat: z.latitude, lon: z.longitude })),
       reports: (s.map && s.map.reports || []).map((r) => ({ id: r.id, lat: r.latitude, lon: r.longitude, weight: r.weight, flagged: r.flagged || r.status === 'duplicate' || r.status === 'rejected' })),
       event: ev && ev.epicentre ? { code: ev.code, lat: ev.epicentre.latitude, lon: ev.epicentre.longitude, radiusKm: ev.uncertaintyRadiusKm, level: ev.level, confidence: ev.confidence, status: ev.status, simulated: evSim } : null,
-      planned, pulses: s.pulses, clickable: !!(s.simOpen && FakoSim.store.form && FakoSim.store.form.scenario === 'synthetic'), low: lb
+      planned, pulses: s.pulses, low: lb,
+      clickable: !!(s.simOpen && !FakoSim.isActive(FakoSim.store.run) && FakoSim.store.form && FakoSim.store.form.scenario === 'synthetic')
     };
     const extract = ev ? JSON.stringify({ event_id: ev.code, lat: ev.epicentre && ev.epicentre.latitude, lon: ev.epicentre && ev.epicentre.longitude, radius_km: ev.uncertaintyRadiusKm,
       level: ev.level, confidence: ev.confidence, status: ev.status, simulated: evSim, sources: { stations: ev.stationCount, seismoscopes: ev.seismoscopeCount, reports: ev.linkedReportCount } }, null, 1) : '';
@@ -590,7 +598,17 @@ class Component extends DCLogic {
     const suggestions = (ev ? ['Why this confidence score?', 'Which reports disagree with the instruments?', 'Which places felt it most?', 'Is this a sign of an eruption?'] : ['How many events in the last 7 days?', 'Which sensors are offline?'])
       .map((q) => ({ q, ask: () => this.ask(q) }));
     const staff = s.role === 'admin' || s.role === 'analyst';
+    const simRunning = FakoSim.isActive(FakoSim.store.run);
+    const wk = L.deviceStatus(FakoSim.store.device);
+    const wkKnown = FakoSim.store.loaded;
     return {
+      wokwiChip: 'Wokwi ' + L.WOKWI + ' · ' + (!wkKnown ? '…' : wk.online ? 'Online' : 'Offline'),
+      wokwiChipStyle: 'display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; ' +
+        (wk.online ? 'background: #E7F4EA; color: #1E6B34; border: 1px solid #BFE0C8' : 'background: #FFFFFF; color: #4F453F; border: 1px solid #EFE4DA'),
+      wokwiDot: 'width: 8px; height: 8px; border-radius: 50%; background: ' + (wk.online ? '#2F8A4C' : '#9C918A'),
+      simRunning, triggerLabel: simRunning ? 'Simulation running…' : 'Trigger simulation',
+      triggerTitle: simRunning ? 'A run is in progress: follow it with "Show run timeline" in the banner' : 'Open the simulation panel',
+      lowRefresh: simRunning ? 'refreshed every 5 s while the simulation runs' : 'refreshed every 60 s',
       rootClass: lb ? 'fako-low' : '', simTag: L.SIM_TAG_STYLE,
       sensorsText: s.loaded.summary ? 'Sensors ' + (sens.online || 0) + '/' + total + ' online' : 'Sensors …',
       sensorDot: 'width: 8px; height: 8px; border-radius: 50%; background: ' + ((sens.online || 0) === total && total ? '#2F8A4C' : '#E0A100'),

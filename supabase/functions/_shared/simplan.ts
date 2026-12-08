@@ -6,6 +6,8 @@
 // Scenarios
 //   replay_xb : one real archived XB event (Wiens & Nyblade 2005), re-timed so its origin is `leadS` from now.
 //               Amplitudes are the real ones (micro-earthquakes, not felt). Provenance real_xb_2005_2007.
+//               The events come from the database (seismic_replay_events, see _shared/replay.ts) and are passed in
+//               as a ReplaySeed; this file reads no data file.
 //   synthetic : chosen epicentre and target level; P/S arrivals at the FKO stations from Vp 6.0 / Vs 3.5 km/s with
 //               ±0.2 s noise, PGV falling as 1/R. Provenance synthetic_physics_based.
 
@@ -15,7 +17,15 @@ import { attenuate, mmiFromPgv, mmiToShakingIndex, Shaking, SHAKING_BY_INDEX, SH
 import { synthPicks } from './synthetic.ts';
 import { locate } from './locate.ts';
 import { DEFAULT_SETTINGS } from './fusion.ts';
-import { XB_SEED } from './xb_seed.ts';
+
+/** Real archived events for the replay scenario (rows of seismic_replay_stations / seismic_replay_events). */
+export interface ReplayStation { stationId: string; latitude: number; longitude: number; elevationM: number }
+export interface ReplayEvent {
+  eventRef: string; triggerTime: string; stations: readonly string[]; pickQuality: Record<string, string>; pickSpreadS: number | null;
+  /** SeismicReading records exactly as in data/processed/seismic_readings.json. */
+  readings: readonly ({ readingId: string; stationId: string; pArrival: string; pgvCmS?: number | null } & Record<string, unknown>)[];
+}
+export interface ReplaySeed { citation: string; doi: string | null; source: string; stations: readonly ReplayStation[]; events: readonly ReplayEvent[] }
 
 export const VP = 6.0, VS = 3.5, PICK_SIGMA_S = 0.2;
 export const WOKWI_DEVICE = 'FKO-SC01';
@@ -72,7 +82,8 @@ export interface SimParams {
 
 export const DEFAULT_PARAMS: SimParams = {
   scenario: 'synthetic', preset: 'east_flank', epicenter: null, depthKm: null, level: 3, xbEventRef: null,
-  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 40,
+  // Reports arrive 15–30 s after the origin, so a default run (10 s lead) ends in about a minute with fusion, AI and alert.
+  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 30,
 };
 
 export interface PlannedPick {
@@ -93,7 +104,7 @@ export interface SimPlan {
   scenario: SimParams['scenario']; originMs: number;
   epicenter: { lat: number; lon: number; depthKm: number; source: 'chosen' | 'xb_relocated' };
   level: number | null; pgvAt10Km: number | null;
-  xb: { eventRef: string; citation: string; originalOrigin: string; shiftS: number } | null;
+  xb: { eventRef: string; citation: string; originalOrigin: string; shiftS: number; source: string } | null;
   picks: PlannedPick[]; scope: PlannedScope | null; reports: PlannedReport[];
 }
 
@@ -118,7 +129,8 @@ function expectedMmiAt(ref: RefStation | null, ep: { lat: number; lon: number; d
   return attenuate(ref.mmi, ref.r, hypocentralKm(ep.lat, ep.lon, ep.depthKm, z.lat, z.lon, z.elevationM), z.siteCorrection);
 }
 
-export function buildPlan(p: SimParams, nowMs: number, runId: string, sensors: NetSensor[] = FKO_SENSORS, zones: NetZone[] = ZONES): SimPlan {
+export function buildPlan(p: SimParams, nowMs: number, runId: string, sensors: NetSensor[] = FKO_SENSORS, zones: NetZone[] = ZONES,
+  replay: ReplaySeed | null = null): SimPlan {
   const tag = 'sim' + runId.replace(/-/g, '').slice(0, 8);
   const seed = hashString(runId);
   const originMs = nowMs + p.leadS * 1000;
@@ -129,8 +141,9 @@ export function buildPlan(p: SimParams, nowMs: number, runId: string, sensors: N
   let level: number | null = null, pgv10: number | null = null;
 
   if (p.scenario === 'replay_xb') {
-    const ev = XB_SEED.events.find((e) => e.eventRef === p.xbEventRef) ?? XB_SEED.events[0];
-    const st = new Map(XB_SEED.stations.map((s) => [s.stationId, s]));
+    if (!replay || !replay.events.length) throw new Error('No real replay events: seed seismic_replay_events first (bun scripts/seed_replay_events.ts)');
+    const ev = replay.events.find((e) => e.eventRef === p.xbEventRef) ?? replay.events[0];
+    const st = new Map(replay.stations.map((s) => [s.stationId, s]));
     const rs = ev.readings.map((r) => ({ r, s: st.get(r.stationId)! })).filter((x) => x.s);
     const p0 = Math.min(...rs.map((x) => Date.parse(x.r.pArrival)));
     // Where and when the archived event happened, by the same grid search the fusion engine uses.
@@ -139,14 +152,14 @@ export function buildPlan(p: SimParams, nowMs: number, runId: string, sensors: N
     const originalOrigin = p0 + sol.originTime * 1000;
     const shift = originMs - originalOrigin;
     epicenter = { lat: sol.lat, lon: sol.lon, depthKm: sol.depthKm, source: 'xb_relocated' };
-    xb = { eventRef: ev.eventRef, citation: XB_SEED.citation, originalOrigin: isoOf(originalOrigin), shiftS: Math.round(shift / 1000) };
+    xb = { eventRef: ev.eventRef, citation: replay.citation, originalOrigin: isoOf(originalOrigin), shiftS: Math.round(shift / 1000), source: replay.source };
     picks = rs.map(({ r, s }) => {
       const pa = Date.parse(r.pArrival) + shift;
       return {
         due: pa, stationId: r.stationId, provenance: 'real_xb_2005_2007' as const,
         reading: {
           ...r, readingId: `${tag}-${r.readingId}`.slice(0, 64), recordedAt: isoOf(pa), pArrival: isoOf(pa), sArrival: null,
-          source: 'replay', replayOf: r.readingId, originalPArrival: r.pArrival, citation: XB_SEED.doi,
+          source: 'replay', replayOf: r.readingId, originalPArrival: r.pArrival, citation: replay.doi ?? replay.citation,
         },
       };
     });
@@ -247,7 +260,8 @@ function planReports(p: SimParams, originMs: number, ep: SimPlan['epicenter'], r
     const k = order.length + f;
     if (kind === 'duplicate' && out.length > 0) {
       const src = out[f % out.length];
-      const t = Math.max(src.feltAt + 20_000, feltAt(k, order.length + nFake));
+      // Re-sent a few seconds after the original (same phone, other channel), never after the report window.
+      const t = Math.min(Math.max(src.feltAt + 8_000, feltAt(k, order.length + nFake)), originMs + (win + 1.5) * 1000);
       out.push({ ...src, label: `duplicate-of-${src.label}`, kind, channel: src.channel === 'app' ? 'sms' : 'app', feltAt: t, due: t, expect: 'duplicate' });
       continue;
     }
@@ -272,7 +286,7 @@ function planReports(p: SimParams, originMs: number, ep: SimPlan['epicenter'], r
 }
 
 /** Validates and completes dashboard input. Throws Error(message) on bad input. */
-export function normalizeParams(input: Record<string, unknown>): SimParams {
+export function normalizeParams(input: Record<string, unknown>, replay: ReplaySeed | null = null): SimParams {
   const b = input as Partial<SimParams> & Record<string, unknown>;
   const scenario = b.scenario === 'replay_xb' ? 'replay_xb' : b.scenario === 'synthetic' || b.scenario === undefined ? 'synthetic' : null;
   if (!scenario) throw new Error('scenario must be replay_xb or synthetic');
@@ -287,7 +301,8 @@ export function normalizeParams(input: Record<string, unknown>): SimParams {
     epicenter = { lat, lon };
   }
   const preset = typeof b.preset === 'string' && PRESETS[b.preset] ? b.preset : DEFAULT_PARAMS.preset;
-  const xbEventRef = typeof b.xbEventRef === 'string' && XB_SEED.events.some((e) => e.eventRef === b.xbEventRef) ? b.xbEventRef : XB_SEED.events[0].eventRef;
+  const refs = (replay?.events ?? []).map((e) => e.eventRef);
+  const xbEventRef = typeof b.xbEventRef === 'string' && refs.includes(b.xbEventRef) ? b.xbEventRef : refs[0] ?? null;
   return {
     scenario, preset, epicenter, xbEventRef,
     depthKm: b.depthKm == null ? null : Math.min(20, Math.max(1, num(b.depthKm, 6))),
@@ -301,6 +316,6 @@ export function normalizeParams(input: Record<string, unknown>): SimParams {
   };
 }
 
-export function xbEvents() {
-  return XB_SEED.events.map((e) => ({ eventRef: e.eventRef, triggerTime: e.triggerTime, stations: e.stations, pickQuality: e.pickQuality }));
+export function xbEvents(replay: ReplaySeed | null) {
+  return (replay?.events ?? []).map((e) => ({ eventRef: e.eventRef, triggerTime: e.triggerTime, stations: e.stations, pickQuality: e.pickQuality }));
 }
