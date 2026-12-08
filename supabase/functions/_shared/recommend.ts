@@ -7,24 +7,46 @@
 //   when all are met → one pending alert_recommendations row per event (idempotent), with the conclusion and a
 //   DRAFT_PUBLIC_ALERT draft; in 'automatic' mode, if the existing alert rules also match, it is sent right away
 //   (still exercise-only for simulations).
-// sendRecommendation() creates the alerts row (severity 'danger', expires_at, payload), queues the danger push
-// (danger_alert_fanout: exercise → test devices only), optional SMS through the existing send-alert path.
+// sendRecommendation() creates the alerts row (severity 'danger', expires_at, payload) and delivers it ONLINE
+// (danger_alert_fanout): the active_alerts row (Supabase Realtime + the HTTPS check alerts-active) and, unless
+// unticked, the Expo push (exercise → test devices only). SMS only when SMS_ALERTS_ENABLED=true, the person ticked
+// it, and the alert is not an exercise (then through the existing send-alert SMS path).
 // Wording: a confidence that the event is real and stable, never a probability of an eruption.
 import { db, rpc } from './db.ts';
 import { env, HttpError } from './http.ts';
-import { decideAlerts, DEFAULT_RULE, levelName } from './alerts.ts';
+import { alertMessage, decideAlerts, DEFAULT_RULE, levelName } from './alerts.ts';
 import { runTask } from './ai/index.ts';
 import { loadEventContext } from './ai/context-loader.ts';
 import type { DraftPublicAlertOut } from './ai/schemas.ts';
+import { smsAlertsEnabled } from './smsadapter.ts';
 
 export type Lang = 'en' | 'fr';
-export type Channel = 'danger' | 'push' | 'sms';
+/** inapp: the app's danger screen through Realtime + the HTTPS check (always on) · push: Expo push · sms: off by default. */
+export type Channel = 'inapp' | 'push' | 'sms';
 export interface DraftMessage {
   title: Record<Lang, string>; body: Record<Lang, string>; sms: Record<Lang, string>; safety_tips: Record<Lang, string[]>;
 }
 export interface Actor { id: string; email?: string | null; role: string }
 export interface SendInput {
-  recommendationId: string; messages?: Partial<DraftMessage>; zones?: string[]; channels?: Channel[]; confirm?: string;
+  recommendationId: string; messages?: Partial<DraftMessage>; zones?: string[]; channels?: string[]; confirm?: string;
+}
+
+/** Pure: the channels of a send. In-app is always on; 'danger' (older clients) means push. Default: in-app + push. */
+export function normalizeChannels(input?: readonly string[] | null): Channel[] {
+  const set = new Set<Channel>(['inapp']);
+  for (const c of input?.length ? input : ['inapp', 'push']) {
+    if (c === 'push' || c === 'danger') set.add('push');
+    else if (c === 'sms') set.add('sms');
+  }
+  return (['inapp', 'push', 'sms'] as const).filter((c) => set.has(c));
+}
+
+/** Pure: SMS for an outgoing alert needs SMS_ALERTS_ENABLED=true and is never used for an exercise. */
+export function checkChannels(p: { channels: readonly Channel[]; exercise: boolean; smsEnabled: boolean }): { status: number; code: string; message: string } | null {
+  if (!p.channels.includes('sms')) return null;
+  if (p.exercise) return { status: 400, code: 'sms_not_for_exercise', message: 'Exercises are never sent by SMS. Untick SMS.' };
+  if (!p.smsEnabled) return { status: 403, code: 'sms_alerts_disabled', message: 'SMS alerts are off (SMS_ALERTS_ENABLED is not true). Untick SMS.' };
+  return null;
 }
 
 const EXPIRES_MS = 2 * 3600_000;
@@ -190,37 +212,109 @@ export async function sendRecommendation(input: SendInput, actor: Actor | null):
   };
   const zones = (input.zones?.length ? input.zones : ev.affected_zones ?? []).filter((z: string) => typeof z === 'string' && z.length <= 40);
   if (!zones.length) throw new HttpError(400, 'validation_failed', [{ field: 'zones', message: 'at least one zone' }]);
-  const channels: Channel[] = (input.channels?.length ? input.channels : ['danger', 'sms']).filter((c) => ['danger', 'push', 'sms'].includes(c));
+  // Automatic mode never uses SMS; a person may tick it only when SMS_ALERTS_ENABLED=true (never for an exercise).
+  const channels = normalizeChannels(actor ? input.channels : ['inapp', 'push']);
+  const chRefusal = checkChannels({ channels, exercise, smsEnabled: smsAlertsEnabled() });
+  if (chRefusal) throw new HttpError(chRefusal.status, chRefusal.code, undefined, chRefusal.message);
+
+  const sent = await createDangerAlert({ ev, exercise, level: ev.level, zones, channels, messages, actor, recommendationId: rec.id });
+  const now = new Date().toISOString();
+  await db().from('alert_recommendations').update({ status: 'sent', alert_id: sent.alertId, decided_by: actor?.id ?? null, decided_at: now, updated_at: now }).eq('id', rec.id);
+  await rpc('audit', { p_action: 'recommendation_sent', p_target_type: 'alert', p_target: sent.alertId, p_actor: actor?.id ?? null,
+    p_details: { recommendationId: rec.id, eventId: ev.id, eventCode: ev.code, exercise, zones, channels, mode: actor ? 'ai_recommended' : 'automatic', devices: sent.push.devices } }).catch(() => undefined);
+  await logSent(ev, exercise, actor, sent);
+  return { ...sent, recommendationId: rec.id };
+}
+
+interface CreateDanger {
+  ev: Row; exercise: boolean; level: number; zones: string[]; channels: Channel[]; messages: DraftMessage; actor: Actor | null;
+  recommendationId: string | null;
+}
+
+/**
+ * The alerts row (severity 'danger', expires in 2 h) and its online delivery: active_alerts (Realtime + HTTPS check)
+ * and the Expo push when ticked. status 'queued' only when SMS was allowed and ticked: the alerts trigger then runs
+ * send-alert's SMS path for it.
+ */
+async function createDangerAlert(c: CreateDanger) {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + EXPIRES_MS).toISOString();
-  const sms = channels.includes('sms');
-
-  // The alerts row. status 'queued' only when SMS is wanted: the alerts trigger then runs send-alert's existing SMS
-  // path (exercise → test numbers only, "[EXERCISE]" prefix). The danger push goes through danger_alert_fanout below.
+  const sms = c.channels.includes('sms');
   const { data: alert, error } = await db().from('alerts').insert({
-    event_id: ev.id, kind: 'alert', level: ev.level, confidence: ev.confidence, zones,
-    channels: channels.map((c) => (c === 'danger' ? 'danger' : c)), messages: { en: messages.sms.en, fr: messages.sms.fr }, message: messages.sms.en,
-    status: sms ? 'queued' : 'sent', sent_at: sms ? null : now.toISOString(), severity: 'danger', auto: actor === null,
-    sent_by: actor?.id ?? null, approved_by: actor?.id ?? null, approved_at: actor ? now.toISOString() : null,
-    expires_at: expiresAt, recommendation_id: rec.id, provenance: exercise ? 'simulator' : 'device',
+    event_id: c.ev.id, kind: 'alert', level: c.level, confidence: c.ev.confidence, zones: c.zones,
+    channels: c.channels, messages: { en: c.messages.sms.en, fr: c.messages.sms.fr }, message: c.messages.sms.en,
+    status: sms ? 'queued' : 'sent', sent_at: sms ? null : now.toISOString(), severity: 'danger', auto: c.actor === null,
+    sent_by: c.actor?.id ?? null, approved_by: c.actor?.id ?? null, approved_at: c.actor ? now.toISOString() : null,
+    expires_at: expiresAt, recommendation_id: c.recommendationId, provenance: c.exercise ? 'simulator' : 'device',
   }).select('*').single();
   if (error) throw new Error(`alerts insert: ${error.message}`);
-  const payload = buildDangerPayload({ alertId: alert.id, level: ev.level, exercise: alert.exercise ?? exercise, eventId: ev.id, expiresAt, messages });
+  const payload = buildDangerPayload({ alertId: alert.id, level: c.level, exercise: alert.exercise ?? c.exercise, eventId: c.ev.id, expiresAt, messages: c.messages });
   await db().from('alerts').update({ payload }).eq('id', alert.id);
+  // checkSendAllowed already refused a real alert without ALERTS_LIVE, so a real one here goes to its zones.
+  const push = await rpc<{ users: number; devices: number }>('danger_alert_fanout', { p_alert_id: alert.id, p_payload: payload, p_push: c.channels.includes('push'), p_test_only: false });
+  return { alertId: alert.id as string, exercise: !!(alert.exercise ?? c.exercise), zones: c.zones, channels: c.channels, push, sms, expiresAt, sentAt: now.toISOString() };
+}
 
-  let push = { users: 0, devices: 0 };
-  if (channels.includes('danger') || channels.includes('push')) {
-    push = await rpc('danger_alert_fanout', { p_alert_id: alert.id, p_payload: payload, p_alarm: channels.includes('danger') });
+async function logSent(ev: Row, exercise: boolean, actor: Actor | null, sent: { alertId: string; channels: Channel[]; push: { devices: number } }) {
+  if (!ev.run_id) return;
+  const how = [sent.channels.includes('push') ? `push to ${sent.push.devices} test phone(s)` : null, 'in-app (Realtime + HTTPS check)'].filter(Boolean).join(' + ');
+  await rpc('sim_step', { p_run: ev.run_id, p_key: 'danger_alert_sent', p_state: 'ok',
+    p_label: `${exercise ? '[EXERCISE] ' : ''}Danger alert Level ${ev.level} sent online${actor ? ` by ${actor.email ?? actor.role}` : ' automatically'}: ${how}; no SMS`,
+    p_detail: { alertId: sent.alertId, devices: sent.push.devices, channels: sent.channels } }).catch(() => undefined);
+}
+
+export interface ComposeInput { eventId: string; level: number; zones: string[]; text: Record<Lang, string>; channels?: string[]; confirm?: string }
+
+/**
+ * Alerts page composer: the analyst's own EN/FR text, sent online like a recommendation (same guard: an
+ * analyst-confirmed event; a real alert also needs ALERTS_LIVE=true and typing SEND; a critical level needs an admin).
+ */
+export async function sendComposed(input: ComposeInput, actor: Actor): Promise<Row> {
+  const { data: ev } = await db().from('events').select('id, code, level, confidence, status, analyst_override, run_id, affected_zones, origin_time').eq('id', input.eventId).maybeSingle();
+  if (!ev) throw new HttpError(404, 'not_found', undefined, 'No such event.');
+  const exercise = !!ev.run_id;
+  const refusal = checkSendAllowed({ status: 'pending', system: false, analystConfirmed: !!(ev.analyst_override && ev.status === 'confirmed'),
+    exercise, alertsLive: env('ALERTS_LIVE', 'false') === 'true', confirm: input.confirm });
+  if (refusal) throw new HttpError(refusal.status, refusal.code, undefined, refusal.message);
+  const { data: rule } = await db().from('alert_rules').select('critical_level, critical_confidence').eq('active', true).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+  if (input.level >= (rule?.critical_level ?? 5) && ev.confidence >= (rule?.critical_confidence ?? 90) && actor.role !== 'admin') {
+    throw new HttpError(403, 'admin_required', undefined, 'A critical alert can only be sent by an administrator.');
   }
-  await db().from('alert_recommendations').update({ status: 'sent', alert_id: alert.id, decided_by: actor?.id ?? null, decided_at: now.toISOString(), updated_at: now.toISOString() }).eq('id', rec.id);
-  await rpc('audit', { p_action: 'recommendation_sent', p_target_type: 'alert', p_target: alert.id, p_actor: actor?.id ?? null,
-    p_details: { recommendationId: rec.id, eventId: ev.id, eventCode: ev.code, exercise, zones, channels, mode: actor ? 'ai_recommended' : 'automatic', devices: push.devices } }).catch(() => undefined);
-  if (ev.run_id) {
-    await rpc('sim_step', { p_run: ev.run_id, p_key: 'danger_alert_sent', p_state: 'ok',
-      p_label: `${exercise ? '[EXERCISE] ' : ''}Danger alert Level ${ev.level} sent${actor ? ` by ${actor.email ?? actor.role}` : ' automatically'}: ${push.devices} test device(s)${sms ? ', SMS to test numbers' : ''}`,
-      p_detail: { alertId: alert.id, devices: push.devices, channels } }).catch(() => undefined);
-  }
-  return { alertId: alert.id, recommendationId: rec.id, exercise, zones, channels, push, sms, expiresAt };
+  const channels = normalizeChannels(input.channels);
+  const chRefusal = checkChannels({ channels, exercise, smsEnabled: smsAlertsEnabled() });
+  if (chRefusal) throw new HttpError(chRefusal.status, chRefusal.code, undefined, chRefusal.message);
+  const { data: zoneRows } = await db().from('zones').select('id, name');
+  const zoneNames = input.zones.map((id) => zoneRows?.find((z) => z.id === id)?.name ?? id);
+  const t = templateDraft(input.level, zoneNames, exercise);
+  const messages: DraftMessage = { title: t.title, body: { en: input.text.en, fr: input.text.fr }, sms: { en: input.text.en, fr: input.text.fr }, safety_tips: t.safety_tips };
+  const sent = await createDangerAlert({ ev, exercise, level: input.level, zones: input.zones, channels, messages, actor, recommendationId: null });
+  await rpc('audit', { p_action: 'alert_composed_sent', p_target_type: 'alert', p_target: sent.alertId, p_actor: actor.id,
+    p_details: { eventId: ev.id, eventCode: ev.code, exercise, level: input.level, zones: input.zones, channels, devices: sent.push.devices } }).catch(() => undefined);
+  await logSent({ ...ev, level: input.level }, exercise, actor, sent);
+  return sent;
+}
+
+/**
+ * Online delivery of an alert made by the rules (automatic mode) or approved from "Waiting for approval": same
+ * danger payload (title and tips from the template, the alert's message as the body), active_alerts + push.
+ */
+// deno-lint-ignore no-explicit-any
+export async function deliverAlertOnline(a: any, text: Record<Lang, string>, zoneNames: string[]): Promise<{ users: number; devices: number }> {
+  const exercise = !!a.exercise;
+  const t = templateDraft(a.level ?? 3, zoneNames, exercise);
+  const messages: DraftMessage = { title: t.title, body: { en: text.en, fr: text.fr }, sms: { en: text.en, fr: text.fr }, safety_tips: t.safety_tips };
+  const expiresAt = new Date(Date.now() + EXPIRES_MS).toISOString();
+  const payload = buildDangerPayload({ alertId: a.id, level: a.level ?? 3, exercise, eventId: a.event_id ?? null, expiresAt, messages });
+  await db().from('alerts').update({ payload, expires_at: expiresAt }).eq('id', a.id);
+  // A real rules alert while ALERTS_LIVE is off reaches test accounts only (the SMS adapter's rule, now online).
+  const testOnly = !exercise && env('ALERTS_LIVE', 'false') !== 'true';
+  return await rpc<{ users: number; devices: number }>('danger_alert_fanout', { p_alert_id: a.id, p_payload: payload, p_push: true, p_test_only: testOnly });
+}
+
+/** The public alert text for a rules alert (same as send-alert's SMS templates). */
+export function ruleAlertText(level: number, confidence: number, zoneNames: string[], originTime: number): Record<Lang, string> {
+  const p = { level, confidence, zones: zoneNames, originTime };
+  return { en: alertMessage('alert', 'en', p), fr: alertMessage('alert', 'fr', p) };
 }
 
 /** "All clear": cancels a danger alert and stops alarms still ringing. */

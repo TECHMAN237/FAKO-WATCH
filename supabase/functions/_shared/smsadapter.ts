@@ -9,6 +9,14 @@ import { maskPhone, normalizePhone } from './phone.ts';
 export type SmsStatus = 'sent' | 'mocked' | 'blocked_not_test' | 'failed';
 export interface SmsResult { status: SmsStatus; provider: string; response?: unknown; messageId?: string | null }
 
+/**
+ * Outgoing ALERTS by SMS (public alerts, responder pages, DEMO tests) are off unless SMS_ALERTS_ENABLED=true: alerts
+ * go online (push + in-app). Other SMS (sign-in codes, replies to citizen reports) are not affected.
+ */
+export function smsAlertsEnabled(): boolean {
+  return env('SMS_ALERTS_ENABLED', 'false') === 'true';
+}
+
 /** Test numbers: SMS_TEST_NUMBERS plus SMS_DEMO_NUMBERS (e.g. the demo sign-in numbers used in the AT simulator). */
 export function testNumbers(): Set<string> {
   return new Set(`${env('SMS_TEST_NUMBERS')},${env('SMS_DEMO_NUMBERS')}`.split(',').map((n) => normalizePhone(n)).filter(Boolean) as string[]);

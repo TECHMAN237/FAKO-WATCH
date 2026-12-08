@@ -4,7 +4,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 // recommend.ts imports the database client (Deno "npm:" specifier); these tests only use its pure functions.
 mock.module('npm:@supabase/supabase-js@2.119.2', () => ({ createClient: () => ({}) }));
-const { buildDangerPayload, checkSendAllowed, templateDraft } = await import('../_shared/recommend.ts');
+const { buildDangerPayload, checkChannels, checkSendAllowed, normalizeChannels, templateDraft } = await import('../_shared/recommend.ts');
 const { pushStyle } = await import('../_shared/push.ts');
 
 const base = { status: 'pending', system: false, analystConfirmed: true, exercise: true, alertsLive: false };
@@ -32,6 +32,23 @@ describe('checkSendAllowed (Send alert guard)', () => {
     expect(checkSendAllowed({ ...base, system: true, analystConfirmed: false })).toBeNull();
     expect(checkSendAllowed({ ...base, system: true, exercise: false })?.code).toBe('alerts_not_live');
     expect(checkSendAllowed({ ...base, system: true, exercise: false, alertsLive: true })).toBeNull();
+  });
+});
+
+describe('channels: online by default, SMS off unless SMS_ALERTS_ENABLED', () => {
+  test('in-app is always on; default is in-app + push; "danger" (older clients) means push', () => {
+    expect(normalizeChannels(undefined)).toEqual(['inapp', 'push']);
+    expect(normalizeChannels([])).toEqual(['inapp', 'push']);
+    expect(normalizeChannels(['push'])).toEqual(['inapp', 'push']);
+    expect(normalizeChannels(['inapp'])).toEqual(['inapp']);
+    expect(normalizeChannels(['danger', 'sms'])).toEqual(['inapp', 'push', 'sms']);
+    expect(normalizeChannels(['sms'])).toEqual(['inapp', 'sms']);
+  });
+  test('SMS is refused while SMS_ALERTS_ENABLED is off, and always for an exercise', () => {
+    expect(checkChannels({ channels: ['inapp', 'push'], exercise: true, smsEnabled: false })).toBeNull();
+    expect(checkChannels({ channels: ['inapp', 'push', 'sms'], exercise: false, smsEnabled: false })?.code).toBe('sms_alerts_disabled');
+    expect(checkChannels({ channels: ['inapp', 'sms'], exercise: true, smsEnabled: true })?.code).toBe('sms_not_for_exercise');
+    expect(checkChannels({ channels: ['inapp', 'sms'], exercise: false, smsEnabled: true })).toBeNull();
   });
 });
 

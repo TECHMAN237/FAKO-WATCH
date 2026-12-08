@@ -29,6 +29,11 @@ for (const [name, body] of [['send-alert', { recommendationId: someId }], ['aler
   const anon = await req(`${FN}/${name}`, { method: 'POST', headers: { ...json, apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${PUBLISHABLE_KEY}` }, body: JSON.stringify(body) });
   check(`${name} with the public (anon) key is refused`, anon.status === 401, `HTTP ${anon.status}`);
 }
+// alerts-active (the app's HTTPS check): a citizen session is required.
+for (const [label, headers] of [['without a session', {}], ['with the public (anon) key', { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${PUBLISHABLE_KEY}` }]] as const) {
+  const r = await req(`${FN}/alerts-active`, { headers });
+  check(`alerts-active ${label} is refused`, r.status === 401, `HTTP ${r.status}`);
+}
 // alert-ack: a phone without a session or a known push token cannot write an acknowledgement.
 const ack = await req(`${FN}/alert-ack`, { method: 'POST', headers: json, body: JSON.stringify({ alertId: someId, status: 'acknowledged_safe' }) });
 check('alert-ack without a session or push token is refused', ack.status === 401 || ack.status === 403, `HTTP ${ack.status}`);
@@ -37,12 +42,14 @@ check('alert-ack with an unknown push token writes nothing', ackTok.status === 4
 
 // RLS: anon cannot read or write the simulation tables.
 const anonH = { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${PUBLISHABLE_KEY}` };
-for (const t of ['ai_analyses', 'alert_recommendations', 'alert_deliveries', 'audit_log']) {
+for (const t of ['ai_analyses', 'alert_recommendations', 'alert_deliveries', 'audit_log', 'active_alerts', 'test_accounts']) {
   const r = await req(`${SUPABASE_URL}/rest/v1/${t}?select=id&limit=1`, { headers: anonH });
   check(`anon cannot read ${t}`, r.status === 401 || r.status === 403 || r.text === '[]', `HTTP ${r.status}`);
 }
 for (const [fn, args] of [['get_recommendations', {}], ['recommendation_criteria', { p_event: someId }], ['dismiss_recommendation', { p_id: someId, p_reason: 'x' }],
-  ['danger_alert_fanout', { p_alert_id: someId, p_payload: {}, p_alarm: true }], ['audit', { p_action: 'x', p_target_type: 'x', p_target: someId }]] as const) {
+  ['danger_alert_fanout', { p_alert_id: someId, p_payload: {}, p_push: true, p_test_only: false }], ['audit', { p_action: 'x', p_target_type: 'x', p_target: someId }],
+  ['active_danger_alerts_for', { p_user: someId }], ['record_alert_ack', { p_alert: someId, p_user: someId, p_device: null, p_status: 'delivered', p_via: 'https' }],
+  ['count_danger_targets', { p_zones: ['buea'], p_exercise: true }]] as const) {
   const r = await req(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { ...anonH, ...json }, body: JSON.stringify(args) });
   check(`anon cannot call ${fn}`, r.status >= 400, `HTTP ${r.status}`);
 }

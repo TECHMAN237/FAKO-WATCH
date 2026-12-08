@@ -1,12 +1,11 @@
-// Exercise alerts (alerts.exercise = true: the event belongs to a simulation run).
-// Same message templates, prefixed "[EXERCISE]". SMS go ONLY to subscribers flagged as test numbers, even when
-// ALERTS_LIVE=true. No app inbox message and no push: app_messages is the public feed, so a drill never reaches it.
+// Exercise alerts (alerts.exercise = true: the event belongs to a simulation run), made by the rules in automatic
+// mode. Same message templates, prefixed "[EXERCISE]". Delivered ONLINE to test accounts only (devices.is_test /
+// test_accounts: the danger push and the in-app danger screen through Realtime + the HTTPS check). Never SMS, never
+// the public feed (app_messages).
 import { db, rpc } from './db.ts';
-import { env } from './http.ts';
 import { alertMessage } from './alerts.ts';
-import { sendSms } from './smsadapter.ts';
+import { deliverAlertOnline } from './recommend.ts';
 
-type Recipient = { id: string; phone: string; phone_masked: string; language: string; role: string; test_number: boolean };
 type Kind = 'alert' | 'responder_pending' | 'responder' | 'all_clear' | 'stand_down';
 
 export const EXERCISE_PREFIX = '[EXERCISE] ';
@@ -23,32 +22,19 @@ export async function sendExerciseAlert(a: any) {
     en: exerciseText(a.messages?.en ?? alertMessage(kind, 'en', p)),
     fr: exerciseText(a.messages?.fr ?? alertMessage(kind, 'fr', p)),
   };
-  const responderText = { en: exerciseText(alertMessage('responder', 'en', p)), fr: exerciseText(alertMessage('responder', 'fr', p)) };
-  const languages: string[] = env('ALERT_LANGUAGES', 'en,fr').split(',').map((s) => s.trim()).filter((l) => l === 'en' || l === 'fr');
 
-  const residents = kind === 'alert' || kind === 'all_clear';
-  const roles = residents ? (a.auto && kind === 'alert' ? ['resident', 'responder'] : ['resident']) : ['responder'];
-  const all = await rpc<Recipient[]>('subscribers_for', { p_zones: a.zones, p_roles: roles });
-  const recipients = all.filter((r) => r.test_number);           // the whole point: test recipients only
-
-  let delivered = 0, blocked = 0, failed = 0;
-  if ((a.channels as string[]).includes('sms')) {
-    for (const r of recipients) {
-      const lang = (languages.includes(r.language) ? r.language : 'en') as 'en' | 'fr';
-      const body = kind === 'alert' && r.role === 'responder' ? responderText[lang] : messages[lang];
-      const s = await sendSms(r.phone, body, { reason: 'exercise', alertId: a.id, language: lang, provenance: 'simulator' });
-      if (s.status === 'sent' || s.status === 'mocked') delivered++; else if (s.status === 'blocked_not_test') blocked++; else failed++;
-    }
-  }
-
-  await db().from('alerts').update({ recipients: recipients.length, delivered, messages, message: messages.en, status: failed && !delivered ? 'failed' : 'sent' }).eq('id', a.id);
+  // Public alerts go online to test accounts; responder pages were SMS-only, and exercises never use SMS.
+  const online = kind === 'alert' ? await deliverAlertOnline(a, messages, zoneNames) : { users: 0, devices: 0 };
+  await db().from('alerts').update({ recipients: online.devices, delivered: online.devices, messages, message: messages.en, status: 'sent' }).eq('id', a.id);
   if (kind === 'alert' && a.event_id) await db().from('events').update({ alert_sent: true, alert_sent_at: new Date().toISOString() }).eq('id', a.event_id);
   if (a.run_id) {
     await rpc('sim_step', {
-      p_run: a.run_id, p_key: 'alert_exercise_sent', p_state: failed && !delivered ? 'fail' : 'ok',
-      p_label: `Exercise ${kind.replace('_', ' ')} sent to ${recipients.length} test recipient(s) (${delivered} delivered${all.length > recipients.length ? `, ${all.length - recipients.length} real subscriber(s) skipped` : ''}); no app or push`,
-      p_detail: { alertId: a.id, kind, level: a.level, recipients: recipients.length, delivered, skippedReal: all.length - recipients.length, blocked, failed },
+      p_run: a.run_id, p_key: 'alert_exercise_sent', p_state: 'ok',
+      p_label: kind === 'alert'
+        ? `Exercise alert sent online: push to ${online.devices} test phone(s) + in-app (Realtime + HTTPS check) for test accounts; no SMS`
+        : `Exercise ${kind.replace('_', ' ')}: not sent (responder pages are SMS-only and exercises never use SMS)`,
+      p_detail: { alertId: a.id, kind, level: a.level, devices: online.devices, users: online.users, sms: 0 },
     }).catch(() => undefined);
   }
-  return { alertId: a.id, kind, exercise: true, recipients: recipients.length, skippedRealSubscribers: all.length - recipients.length, delivered, blockedNotTest: blocked, failed, app: 'skipped_exercise' };
+  return { alertId: a.id, kind, exercise: true, online, sms: 'never_for_exercises', app: 'skipped_exercise' };
 }

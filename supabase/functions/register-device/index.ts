@@ -31,6 +31,8 @@ serve(async (req) => {
     last_seen: new Date().toISOString(), deactivated_at: null,
   }, { onConflict: 'push_token' }).select('id, provider, platform, language, neighbourhood, app_version, active, last_seen, created_at').single();
   if (error) throw new Error(`devices upsert: ${error.message}`);
+  // Test account (exercise danger alerts in-app too, through Realtime and the HTTPS check).
+  if (testNumbers().has(c.e164)) await db().from('test_accounts').upsert({ user_id: c.userId, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
   return json({ device: {
     id: data.id, provider: data.provider, platform: data.platform, language: data.language, neighbourhood: data.neighbourhood,
     appVersion: data.app_version, active: data.active, lastSeen: data.last_seen, createdAt: data.created_at,

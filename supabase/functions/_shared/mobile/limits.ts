@@ -11,6 +11,9 @@ export const RATE = {
   deleteAccount: { max: 3, windowS: 86400 },
   publicFeed: { max: 60, windowS: 60 },
   testAlert: { max: 5, windowS: 600 },
+  // Danger alerts: the app checks every 30 s in the foreground plus on start, resume and reconnect; acks are a handful per alert.
+  alertsActive: { max: 20, windowS: 60 },
+  alertAck: { max: 60, windowS: 60 },
 } as const;
 
 /** Counts one request; throws 429 rate_limited when the window is full. */

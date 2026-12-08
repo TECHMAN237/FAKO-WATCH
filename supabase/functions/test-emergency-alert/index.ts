@@ -1,6 +1,6 @@
 // POST /test-emergency-alert — dashboard "Test Emergency Alert" (admin or analyst).
 // Creates a DEMO critical alert with a simulated approval (recorded in alert_decisions), then delivers it ONLY to:
-//   • SMS: the test numbers (SMS_TEST_NUMBERS + SMS_DEMO_NUMBERS), "DEMO" in every message;
+//   • SMS (only when SMS_ALERTS_ENABLED=true and asked): the test numbers (SMS_TEST_NUMBERS + SMS_DEMO_NUMBERS), "DEMO" in every message;
 //   • push: devices of the app accounts whose phone is one of those test numbers (emergency sound), as a personal
 //     DEMO notification in their inbox.
 // It never writes app_messages (the public feed), never queues the alert, and never reaches real subscribers.
@@ -9,14 +9,15 @@ import { serve, json, readJson, HttpError } from '../_shared/http.ts';
 import { db, requireUser, rpc } from '../_shared/db.ts';
 import { fieldErrors, z } from '../_shared/schemas.ts';
 import { alertMessage } from '../_shared/alerts.ts';
-import { sendSms, testNumbers } from '../_shared/smsadapter.ts';
+import { sendSms, smsAlertsEnabled, testNumbers } from '../_shared/smsadapter.ts';
 import { rateLimit } from '../_shared/mobile/limits.ts';
 import { ZONE_IDS } from '../_shared/mobile/contract.ts';
 
 const Body = z.object({
   zones: z.array(z.enum(ZONE_IDS)).min(1).max(9).default(['buea']),
   level: z.number().int().min(1).max(5).default(5),
-  channels: z.array(z.enum(['sms', 'push'])).min(1).default(['sms', 'push']),
+  // SMS is ignored unless SMS_ALERTS_ENABLED=true.
+  channels: z.array(z.enum(['sms', 'push'])).min(1).default(['push']),
   idempotencyKey: z.string().min(8).max(100).optional(),
 }).strict();
 
@@ -64,8 +65,9 @@ if (import.meta.main) {
     });
 
     const phones = [...testNumbers()];
-    const sms = { recipients: 0, sent: 0, mocked: 0, failed: 0, blocked: 0 };
-    if (b.channels.includes('sms')) {
+    const sms = { recipients: 0, sent: 0, mocked: 0, failed: 0, blocked: 0, off: !smsAlertsEnabled() };
+    // Outgoing alert SMS (even DEMO ones to test numbers) only when SMS_ALERTS_ENABLED=true.
+    if (b.channels.includes('sms') && smsAlertsEnabled()) {
       // Language of each test number when it is also a subscriber; English otherwise.
       const subs = await rpc<{ phone: string; language: string }[]>('subscribers_for', { p_zones: ['all', ...b.zones], p_roles: ['resident', 'responder', 'analyst'] });
       const lang = new Map(subs.map((s) => [s.phone, s.language === 'fr' ? 'fr' : 'en'] as const));
