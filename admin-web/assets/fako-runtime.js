@@ -161,7 +161,8 @@
     }
     Object.keys(v.attrs).forEach(function (a) { if (el.getAttribute(a) !== v.attrs[a]) el.setAttribute(a, v.attrs[a]); });
     bind(el, v.events);
-    patchChildren(el, v.children);
+    // Custom elements (tag with a hyphen, e.g. <fako-map>) manage their own children (Google Maps DOM).
+    if (v.tag.indexOf('-') < 0) patchChildren(el, v.children);
     if ('value' in v.props && el.value !== v.props.value) el.value = v.props.value;
   }
 

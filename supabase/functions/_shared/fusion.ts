@@ -14,7 +14,7 @@
 //   link_reports      : feltAt in [origin − reportBeforeS, origin + reportAfterS], within reportMaxKm.
 //                       Expected MMI from the attenuation model in intensity.ts. Reported MMI ≥ expected +
 //                       implausibleDelta → flag implausible_intensity, weight × implausibleWeight, status review.
-//   compute_confidence: min(100, S + K + min(30, E) − P), S = 50 with ≥ 2 stations, K = 20 with ≥ 1 seismoscope,
+//   compute_confidence: min(100, S + K + min(30, E) − P), S = 40 with ≥ 2 stations, K = 30 with ≥ 1 seismoscope,
 //                       E = 15 trusted observer + 15 per felt-validated zone, P = 10 when half the linked
 //                       reports are implausible. No instrument → capped at 40. A stale/offline station within
 //                       coverageKm → provisional, capped at coverageCap. Duplicates are never linked (count once).
@@ -54,7 +54,8 @@ export const DEFAULT_SETTINGS: FusionSettings = {
   implausibleDelta: 2, implausibleWeight: 0.3,
   coverageKm: 30, coverageCap: 85,
   matchOriginS: 30, matchDistanceKm: 30,
-  confStations: 50, confSeismoscopes: 20, confEyewitnessMax: 30, confPerFeltZone: 15,
+  // Confidence = stations 40 + seismoscopes 30 + reports 30 (product spec; the PRD v1.1 placeholder was 50/20/30).
+  confStations: 40, confSeismoscopes: 30, confEyewitnessMax: 30, confPerFeltZone: 15,
   confTrustedObserver: 15, confPenalty: 10, crowdOnlyCap: 40,
   affectedMinMmi: 4,
 };

@@ -26,6 +26,8 @@
     "explain-event": { "verify_jwt": false },
     "ask-ai": { "verify_jwt": false },
     "get-config": { "verify_jwt": false },
+    "draft-public-alert": { "verify_jwt": false },
+    "weekly-summary": { "verify_jwt": false },
     // Citizen app (mobile backend). User functions verify the session themselves (auth.getUser + role citizen);
     // public-feed is public; the hook verifies its Standard Webhooks signature; the last two are internal or admin.
     "auth-send-sms-hook": { "verify_jwt": false },

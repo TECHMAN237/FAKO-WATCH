@@ -17,7 +17,10 @@ button{font-family:inherit;cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script src="assets/auth-config.js"></script>
 <script src="assets/auth.js"></script>
+<script src="assets/fako-api.js"></script>
 <script src="assets/fako-runtime.js"></script>
+<script src="assets/fako-live.js"></script>
+<script src="assets/sim-panel.js"></script>
 <script type="text/x-dc-template" id="tpl-Sidebar">
 
 <nav aria-label="Main" style="font-family: Inter, system-ui, sans-serif; width: 88px; min-height: 900px; box-sizing: border-box; background: #2A1D17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0">
@@ -27,7 +30,7 @@ button{font-family:inherit;cursor:pointer}
 <a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
 </sc-for>
 <div style="flex: 1"></div>
-<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="{{dotStyle}}"></span>{{connLabel}}</div>
 <div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="{{userEmail}}">{{initials}}</div>
 <button type="button" onClick="{{signOut}}" title="Sign out of Fako Watch" style="width: 72px; padding: 8px 0 2px; border: 0; border-radius: 12px; background: transparent; color: #D9C9BE; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9C9BE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H9"></path></svg>Sign out</button>
 </nav>
@@ -52,19 +55,24 @@ class Component extends DCLogic {
         style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
       };
     });
-    return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut() };
+    const lb = FakoApi.lowBandwidth();
+    const live = FakoApi.connection.realtime === 'SUBSCRIBED';
+    return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut(),
+      connLabel: lb ? 'Polling' : live ? 'Live' : 'Connecting',
+      dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + (lb ? '#E0A100' : live ? '#4CC27A' : '#9C918A') };
   }
 }
 
 return Component; })());</script>
 <script type="text/x-dc-template" id="tpl-Root">
 
-<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div class="{{rootClass}}" style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
 <div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="sensors" hint-size="88px,900px"></dc-import></div>
 <main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<dc-import name="SimBanner"></dc-import>
 <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
 <div>
-<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">5 seismic stations · 3 seismoscopes</div>
+<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">{{subtitle}}</div>
 <h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Sensor network health</h1>
 </div>
 <div role="tablist" aria-label="Filter" style="display: flex; flex-wrap: wrap; gap: 6px">
@@ -72,23 +80,44 @@ return Component; })());</script>
 </div>
 </header>
 
-<div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #FBE4E1; color: #7A1D13">
-<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3271B" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2 20h20zM12 10v5M12 18v.5"></path></svg><span><strong>FKO-SC02 offline for 2 h 04 min</strong> · coverage gap on the north-west flank. Event confidence is capped until it is back.</span></div>
-<button style="min-height: 40px; border: 0; border-radius: 10px; background: #A3271B; color: #FFFFFF; padding: 0 14px; font-size: 13px; font-weight: 700">Send field team</button>
+<div style="display: contents"><sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if></div>
+
+<div style="display: contents"><sc-if value="{{hasGap}}">
+<div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #FBE4E1; color: #7A1D13">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3271B" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2 20h20zM12 10v5M12 18v.5"></path></svg><span style="font-size: 14px"><strong>Coverage gap: {{gapText}}</strong> not online. Events near these stations are provisional and their confidence is capped until they are back.</span>
 </div>
+</sc-if></div>
+
+<section aria-label="Wokwi seismoscope" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; box-shadow: 0 4px 14px rgba(42,29,23,0.05)">
+<div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-size: 16px; font-weight: 800">{{w.code}} · live strip</span><span style="{{w.statusStyle}}">{{w.statusLabel}}</span><span style="{{simTag}}">SIM DEVICE</span></div>
+<div style="font-size: 12px; color: #5E524B; line-height: 1.5">ESP32 seismoscope simulated in Wokwi (MPU6050). Heartbeat {{w.seen}} · RSSI {{w.rssi}} · queue {{w.queue}} · uptime {{w.uptime}}</div>
+<div style="font-size: 12px; color: #5E524B">Last command: {{w.command}}</div>
+</div>
+<div style="flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<svg viewBox="0 0 320 60" style="width: 100%; height: 60px; background: #FBF6F1; border-radius: 10px" role="img" aria-label="{{w.sparkLabel}}"><path d="{{w.spark}}" fill="none" stroke="#14857A" stroke-width="2.2" stroke-linejoin="round"></path></svg>
+<div style="font-size: 11px; color: #6B5A50">{{w.sparkLabel}}</div>
+</div>
+<div style="flex: 0 1 180px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 12px">
+<div><div style="color: #6B5A50; font-weight: 600">Last peak</div><div style="font-size: 16px; font-weight: 800">{{w.peak}}</div></div>
+<div><div style="color: #6B5A50; font-weight: 600">Direction</div><div style="font-size: 16px; font-weight: 800">{{w.dir}}</div></div>
+<div><div style="color: #6B5A50; font-weight: 600">Source</div><div style="font-weight: 700">{{w.prov}}</div></div>
+<div><div style="color: #6B5A50; font-weight: 600">Readings 24 h</div><div style="font-weight: 700">{{w.count}}</div></div>
+</div>
+</section>
 
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
 <div style="flex: 3 1 640px; min-width: 0; display: flex; flex-wrap: wrap; gap: 14px">
 <sc-for list="{{cards}}" as="c" hint-placeholder-count="8">
 <article style="flex: 1 1 250px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 4px 14px rgba(42,29,23,0.05)">
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-size: 15px; font-weight: 800">{{c.id}}</span><span style="{{c.statusStyle}}">{{c.status}}</span></div>
-<div style="font-size: 12px; color: #5E524B">{{c.type}} · {{c.place}}</div>
-<svg viewBox="0 0 220 40" style="width: 100%; height: 40px" aria-hidden="true"><path d="{{c.spark}}" fill="none" stroke="{{c.sparkColor}}" stroke-width="2"></path></svg>
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: #5E524B"><span>{{c.type}} · {{c.place}}</span><span style="{{c.provStyle}}">{{c.provLabel}}</span></div>
+<svg viewBox="0 0 220 40" style="width: 100%; height: 40px" role="img" aria-label="{{c.sparkLabel}}"><path d="{{c.spark}}" fill="none" stroke="{{c.sparkColor}}" stroke-width="2"></path></svg>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 12px">
 <div><div style="color: #6B5A50; font-weight: 600">Battery</div><div style="font-weight: 700">{{c.battery}}</div></div>
 <div><div style="color: #6B5A50; font-weight: 600">Signal</div><div style="font-weight: 700">{{c.signal}}</div></div>
 <div><div style="color: #6B5A50; font-weight: 600">Last seen</div><div style="font-weight: 700">{{c.seen}}</div></div>
-<div><div style="color: #6B5A50; font-weight: 600">Power</div><div style="font-weight: 700">{{c.power}}</div></div>
+<div><div style="color: #6B5A50; font-weight: 600">Power · clock</div><div style="font-weight: 700">{{c.power}}</div></div>
 </div>
 <div style="{{c.queueStyle}}">{{c.queue}}</div>
 </article>
@@ -97,23 +126,12 @@ return Component; })());</script>
 
 <aside aria-label="Coverage map" style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 800">Coverage</h2>
-<svg viewBox="0 0 600 440" style="width: 100%; height: auto; border-radius: 12px" role="img" aria-label="Sensor positions on Mount Cameroon">
-<rect width="600" height="440" fill="#EAF0E6"></rect>
-<path d="M0 250 C 60 280 120 320 170 360 C 210 392 240 410 270 418 C 300 426 330 432 360 440 L0 440 Z" fill="#CFE3EE"></path>
-<ellipse cx="228" cy="176" rx="210" ry="150" fill="#E4E2CF"></ellipse>
-<ellipse cx="228" cy="172" rx="160" ry="112" fill="#DCD3BC"></ellipse>
-<ellipse cx="226" cy="170" rx="110" ry="76" fill="#D2C2A6"></ellipse>
-<ellipse cx="226" cy="170" rx="62" ry="42" fill="#C6AE8E"></ellipse>
-<path d="M40 40 C 100 30 170 60 200 120 L120 170 C 90 140 60 100 40 40 Z" fill="#A3271B" fill-opacity="0.12" stroke="#A3271B" stroke-dasharray="6 5" stroke-width="2"></path>
-<text x="50" y="30" font-size="16" font-weight="700" fill="#7A1D13" font-family="Inter, sans-serif">Gap · NW flank</text>
-<g fill="#2F8A4C" stroke="#FFFFFF" stroke-width="2"><path d="M190 112 l11 18 h-22 z"></path><path d="M330 162 l11 18 h-22 z"></path><path d="M250 252 l11 18 h-22 z"></path><path d="M150 202 l11 18 h-22 z"></path></g>
-<path d="M420 242 l11 18 h-22 z" fill="#E0A100" stroke="#FFFFFF" stroke-width="2"></path>
-<circle cx="360" cy="222" r="10" fill="#14857A" stroke="#FFFFFF" stroke-width="2"></circle><circle cx="300" cy="302" r="10" fill="#14857A" stroke="#FFFFFF" stroke-width="2"></circle>
-<circle cx="140" cy="108" r="10" fill="#9C918A" stroke="#FFFFFF" stroke-width="2"></circle>
-</svg>
+<sc-if value="{{lowOff}}"><div style="border-radius: 12px; overflow: hidden"><fako-map data="{{mapJson}}"></fako-map></div></sc-if>
+<sc-if value="{{lowOn}}"><div style="font-size: 12px; color: #8A3A10">Low-bandwidth mode: map hidden.</div></sc-if>
 <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5E524B">
-<span>Green: online · Amber: degraded · Grey: offline</span>
+<span>Green: online · Grey: stale or offline · Blue: archived XB station (2005–2007)</span>
 <span>Triangle: seismic station · Circle: seismoscope</span>
+<span>The FKO network is simulated for the demo; the XB stations are real archived instruments.</span>
 </div>
 <a href="index.html" style="font-size: 13px; font-weight: 700">Back to the live map</a>
 </aside>
@@ -122,37 +140,110 @@ return Component; })());</script>
 </div>
 </script>
 <script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+const A = FakoApi, L = FakoLive;
+const CHIP = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; ';
+const ST = { online: 'background: #E7F4EA; color: #1E6B34', stale: 'background: #FFF1D6; color: #7A4A00', offline: 'background: #EEE9E4; color: #4F453F', archived: 'background: #E8EEF6; color: #1F3F66' };
+
+/** Sparkline path for values (newest last) in a w × h box. */
+function spark(values, w, h) {
+  if (!values.length) return 'M0 ' + h / 2 + ' L' + w + ' ' + h / 2;
+  const max = Math.max(...values), min = Math.min(0, ...values);
+  const n = values.length;
+  return values.map((v, i) => (i ? 'L' : 'M') + (n === 1 ? w / 2 : (i / (n - 1) * w)).toFixed(1) + ' ' + (h - 4 - (max > min ? (v - min) / (max - min) : 0.5) * (h - 8)).toFixed(1)).join(' ');
+}
+
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { f: 'all' }; }
+  constructor(props) {
+    super(props);
+    this.state = { f: 'all', sensors: [], gap: [], series: {}, wokwi: null, hb: null, cmd: null, loadError: '', loaded: false };
+    this.loading = null; this.again = false;
+    FakoSim.start(this);
+    this.load();
+    A.live(['sensors', 'seismic_readings', 'seismoscope_readings', 'device_commands'], () => this.load(), 400);
+    setInterval(() => this.forceUpdate(), 5000);
+  }
+  load() {
+    if (this.loading) { this.again = true; return this.loading; }
+    const c = FakoAuth.client();
+    const since = new Date(Date.now() - 86400000).toISOString();
+    this.loading = (async () => {
+      try {
+        const net = await A.rpc('get_sensors');
+        const sc01 = (net.sensors || []).find((x) => x.code === L.WOKWI);
+        const [picks, scopes, hb, cmd, dev] = await Promise.all([
+          c.from('seismic_readings').select('sensor_id, p_arrival, pgv_cm_s').gte('received_at', since).order('p_arrival', { ascending: false }).limit(400),
+          c.from('seismoscope_readings').select('sensor_id, measured_at, peak_displacement_mm, direction, provenance').gte('received_at', since).order('measured_at', { ascending: false }).limit(400),
+          sc01 ? c.from('sensor_heartbeats').select('received_at, raw').eq('sensor_id', sc01.id).order('received_at', { ascending: false }).limit(1) : { data: [] },
+          c.from('device_commands').select('id, command, status, fire_at, acked_at, done_at, result, created_at').eq('device_code', L.WOKWI).order('created_at', { ascending: false }).limit(1),
+          c.from('sensors').select('code, firmware').eq('code', L.WOKWI).maybeSingle()
+        ]);
+        const series = {};
+        (picks.data || []).forEach((r) => { (series[r.sensor_id] = series[r.sensor_id] || []).push({ t: r.p_arrival, v: r.pgv_cm_s || 0 }); });
+        (scopes.data || []).forEach((r) => { (series[r.sensor_id] = series[r.sensor_id] || []).push({ t: r.measured_at, v: r.peak_displacement_mm, dir: r.direction, prov: r.provenance }); });
+        Object.keys(series).forEach((k) => series[k].sort((a, b) => Date.parse(a.t) - Date.parse(b.t)));
+        this.setState({ sensors: net.sensors || [], gap: net.coverageGap || [], series, wokwi: sc01 ? Object.assign({}, sc01, { firmware: dev.data && dev.data.firmware }) : null,
+          hb: hb.data && hb.data[0], cmd: cmd.data && cmd.data[0], loadError: '', loaded: true });
+      } catch (e) { this.setState({ loadError: 'Could not load sensors: ' + e.message }); }
+      finally { this.loading = null; if (this.again) { this.again = false; this.load(); } }
+    })();
+    return this.loading;
+  }
   renderVals() {
-    const S1 = 'M0 20 L20 19 L30 22 L40 18 L50 21 L60 20 L70 8 L75 33 L80 12 L86 28 L92 17 L100 20 L120 19 L140 21 L160 20 L180 19 L200 21 L220 20';
-    const S2 = 'M0 20 L30 21 L60 19 L90 20 L120 18 L150 22 L180 20 L220 20';
-    const S3 = 'M0 20 L10 14 L20 26 L30 12 L40 27 L50 15 L60 24 L70 13 L80 28 L90 16 L100 24 L110 12 L120 27 L130 15 L140 25 L150 13 L160 26 L170 15 L180 24 L190 14 L200 26 L220 18';
-    const D = [
-      ['FKO-ST01', 'station', 'Seismic station', 'Upper Farm · 1 900 m', 'Online', '88%', '4/5 bars', '2 s ago', 'Solar · charging', 'Queue empty', S1],
-      ['FKO-ST02', 'station', 'Seismic station', 'Bokwango ridge · 1 200 m', 'Online', '91%', '5/5 bars', '1 s ago', 'Solar · charging', 'Queue empty', S1],
-      ['FKO-ST03', 'station', 'Seismic station', 'Mann’s Spring · 2 300 m', 'Online', '73%', '3/5 bars', '3 s ago', 'Solar · battery', 'Queue empty', S1],
-      ['FKO-ST04', 'station', 'Seismic station', 'Hut 2 · 2 800 m', 'Online', '66%', '2/5 bars', '6 s ago', 'Solar · battery', 'Queue empty', S1],
-      ['FKO-ST05', 'station', 'Seismic station', 'Ekona · 450 m', 'Degraded', '94%', '4/5 bars', '2 s ago', 'Grid', 'High noise (wind, 18 Hz) · filtered', S3],
-      ['FKO-SC01', 'scope', 'Seismoscope (ESP32)', 'Molyko · 600 m', 'Online', '76%', 'GSM 4/5', '4 s ago', 'Solar · charging', 'Queue empty', S1],
-      ['FKO-SC02', 'scope', 'Seismoscope (ESP32)', 'Idenau road · NW flank', 'Offline', '12%', 'No signal', '2 h 04 min ago', 'Battery low', 'Readings stored on device, waiting for network', S2],
-      ['FKO-SC03', 'scope', 'Seismoscope (ESP32)', 'Mutengene road · 250 m', 'Online', '81%', 'GSM 2/5', '9 s ago', 'Solar · charging', '128 readings queued during outage · syncing', S1]
-    ];
-    const chip = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; ';
-    const st = { Online: 'background: #E7F4EA; color: #1E6B34', Degraded: 'background: #FFF1D6; color: #7A4A00', Offline: 'background: #EEE9E4; color: #4F453F' };
-    const f = this.state.f;
-    const cards = D.filter((d) => f === 'all' || (f === 'issues' ? d[4] !== 'Online' : d[1] === f)).map((d) => {
-      const busy = d[9] !== 'Queue empty';
-      return { id: d[0], type: d[2], place: d[3], status: d[4], battery: d[5], signal: d[6], seen: d[7], power: d[8], queue: d[9], spark: d[10],
-        statusStyle: chip + st[d[4]], sparkColor: d[4] === 'Offline' ? '#9C918A' : (d[1] === 'scope' ? '#14857A' : '#2A1D17'),
-        queueStyle: 'font-size: 12px; font-weight: 600; padding: 8px 10px; border-radius: 10px; ' + (busy ? 'background: #FFF6EE; color: #8A3A10' : 'background: #F4F8F4; color: #1F3B27') };
+    const s = this.state, lb = A.lowBandwidth();
+    const archived = (x) => x.provenance === 'real_xb_2005_2007';
+    const issue = (x) => !archived(x) && x.status !== 'online';
+    const f = s.f;
+    const cards = s.sensors.filter((x) => f === 'all' || (f === 'issues' ? issue(x) : f === 'archived' ? archived(x) : x.type === f && !archived(x))).map((x) => {
+      const st = archived(x) ? 'archived' : x.status;
+      const vals = (s.series[x.id] || []).slice(-30);
+      const p = L.prov(x.provenance === 'simulator' ? 'simulator' : x.provenance === 'real_xb_2005_2007' ? 'replay' : 'device');
+      const fw = x.code === L.WOKWI && s.wokwi && s.wokwi.firmware ? ' · ' + (s.wokwi.firmware === 'wokwi' ? 'Wokwi' : s.wokwi.firmware) : '';
+      const queued = x.bufferedCount || 0;
+      return {
+        id: x.code, type: x.type === 'station' ? 'Seismic station' + (x.deviceKind ? ' (' + x.deviceKind.replace('_', ' ') + ')' : '') : 'Seismoscope' + (x.deviceKind ? ' (' + x.deviceKind.replace(/_/g, ' ') + ')' : ''),
+        place: x.name || (x.latitude.toFixed(3) + '°N ' + x.longitude.toFixed(3) + '°E'),
+        status: L.cap(st) + (st === 'online' ? fw : ''), statusStyle: CHIP + ST[st],
+        provLabel: archived(x) ? 'Real XB archive' : x.provenance === 'simulator' ? 'Simulated network' : 'Live device', provStyle: p.style,
+        battery: x.battery != null ? Math.round(x.battery) + '%' : '—', signal: x.signal != null ? x.signal + ' dBm' : '—',
+        seen: archived(x) ? 'archive' : x.lastSeen ? A.ago(x.lastSeen) : 'never', power: [x.powerSource, x.clockSource].filter(Boolean).join(' · ') || '—',
+        spark: spark(vals.map((v) => v.v), 220, 40), sparkColor: st === 'offline' ? '#9C918A' : x.type === 'seismoscope' ? '#14857A' : '#2A1D17',
+        sparkLabel: vals.length + ' readings in 24 h' + (vals.length ? ', last ' + A.time(vals[vals.length - 1].t, true) : ''),
+        queue: archived(x) ? x.readings24h + ' replayed readings in 24 h' : queued ? queued + ' readings queued on the device' : 'Queue empty · ' + x.readings24h + ' readings in 24 h',
+        queueStyle: 'font-size: 12px; font-weight: 600; padding: 8px 10px; border-radius: 10px; ' + (queued ? 'background: #FFF6EE; color: #8A3A10' : 'background: #F4F8F4; color: #1F3B27')
+      };
     });
-    const defs = [['all', 'All · 8'], ['station', 'Stations · 5'], ['scope', 'Seismoscopes · 3'], ['issues', 'Issues · 2']];
+    const count = (fn) => s.sensors.filter(fn).length;
+    const defs = [['all', 'All · ' + s.sensors.length], ['station', 'Stations · ' + count((x) => x.type === 'station' && !archived(x))],
+      ['seismoscope', 'Seismoscopes · ' + count((x) => x.type === 'seismoscope')], ['issues', 'Issues · ' + count(issue)], ['archived', 'Archived XB · ' + count(archived)]];
     const filters = defs.map(([id, label]) => {
       const on = f === id;
       return { label, pick: () => this.setState({ f: id }), style: 'border: 1px solid ' + (on ? '#2A1D17' : '#E3D6CB') + '; background: ' + (on ? '#2A1D17' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#2A1D17') + '; border-radius: 999px; padding: 8px 12px; font-size: 12px; font-weight: 700' };
     });
-    return { cards, filters };
+    // Wokwi live strip
+    const w = s.wokwi;
+    const dev = L.deviceStatus(w ? { last_seen: w.lastSeen, firmware: w.firmware } : null);
+    const wv = w ? (s.series[w.id] || []).slice(-40) : [];
+    const lastR = wv[wv.length - 1];
+    const raw = (s.hb && s.hb.raw) || {};
+    const cmd = s.cmd;
+    const up = raw.uptimeS != null ? (raw.uptimeS >= 3600 ? Math.floor(raw.uptimeS / 3600) + ' h ' : '') + Math.floor(raw.uptimeS % 3600 / 60) + ' min' : '—';
+    const stationsN = count((x) => x.type === 'station' && !archived(x)), scopesN = count((x) => x.type === 'seismoscope');
+    return {
+      rootClass: lb ? 'fako-low' : '', simTag: L.SIM_TAG_STYLE, loadError: s.loadError,
+      subtitle: !s.loaded ? 'Loading the sensor network…' : stationsN + ' seismic stations · ' + scopesN + ' seismoscopes · ' + count(archived) + ' archived XB stations',
+      cards, filters, hasGap: s.gap.length > 0, gapText: s.gap.join(', '),
+      w: {
+        code: L.WOKWI, statusLabel: dev.label, statusStyle: dev.style, seen: w && w.lastSeen ? A.ago(w.lastSeen) : 'never',
+        rssi: raw.rssi != null ? raw.rssi + ' dBm' : (w && w.signal != null ? w.signal + ' dBm' : '—'),
+        queue: raw.queueSize != null ? raw.queueSize : (w && w.bufferedCount != null ? w.bufferedCount : '—'), uptime: up,
+        command: cmd ? cmd.command + ' · ' + cmd.status + (cmd.fire_at ? ' · due ' + A.time(cmd.fire_at, true) : '') + (cmd.result && cmd.result.peakG ? ' · peak ' + Number(cmd.result.peakG).toFixed(3) + ' g' : '') + ' (' + A.ago(cmd.created_at) + ')' : 'none yet',
+        spark: spark(wv.map((v) => v.v), 320, 60),
+        sparkLabel: wv.length ? 'Peak displacement of the last ' + wv.length + ' readings (mm), last at ' + A.time(lastR.t, true) : 'No reading in the last 24 h: press SHAKE in Wokwi or run a simulation',
+        peak: lastR ? Number(lastR.v).toFixed(2) + ' mm' : '—', dir: lastR ? lastR.dir || '—' : '—', prov: lastR ? L.prov(lastR.prov).label : '—', count: wv.length
+      },
+      lowOn: lb, lowOff: !lb,
+      mapJson: JSON.stringify({ sensors: s.sensors.map((x) => ({ code: x.code, type: x.type, lat: x.latitude, lon: x.longitude, status: x.status, provenance: x.provenance, firmware: x.code === L.WOKWI && w ? w.firmware : null })), zones: [], reports: [], event: null, planned: null, pulses: {}, clickable: false, low: lb })
+    };
   }
 }
 

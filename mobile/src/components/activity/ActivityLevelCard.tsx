@@ -1,3 +1,4 @@
+import { CloudOff } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/ui/Card';
@@ -9,13 +10,15 @@ import { SeismicIcon } from './SeismicIcon';
 
 interface ActivityLevelCardProps {
   status: ActivityStatus;
+  /** Offline or last refresh failed: say the level shown is the last known one. */
+  stale?: boolean;
 }
 
 /**
  * Summary card below the hero carousel: Activity Level (1–5) with its classification on the left,
  * Confidence (%) in a circular indicator on the right. The two values are never mixed.
  */
-export function ActivityLevelCard({ status }: ActivityLevelCardProps) {
+export function ActivityLevelCard({ status, stale }: ActivityLevelCardProps) {
   return (
     <View>
       <Card style={styles.card}>
@@ -33,11 +36,18 @@ export function ActivityLevelCard({ status }: ActivityLevelCardProps) {
               </View>
             </View>
           </View>
-          <ConfidenceIndicator value={status.confidence} size={92} />
+          {/* No confirmed event (calm): the backend gives no confidence, so none is shown. */}
+          {typeof status.confidence === 'number' ? <ConfidenceIndicator value={status.confidence} size={92} /> : null}
         </View>
       </Card>
       <Text style={styles.summary}>{status.summary}</Text>
       <Text style={styles.updated}>Last update: {formatDateTimeShort(status.updatedAt)}</Text>
+      {stale ? (
+        <View style={styles.staleRow} accessibilityLiveRegion="polite">
+          <CloudOff size={14} color={colors.textSecondary} />
+          <Text style={styles.stale}>Not up to date: showing the last saved activity.</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -54,4 +64,6 @@ const styles = StyleSheet.create({
   classification: { fontSize: 14, fontWeight: '700', color: colors.primary, marginTop: 2 },
   summary: { ...typography.body, marginTop: spacing.md, color: colors.text },
   updated: { ...typography.caption, marginTop: spacing.xs },
+  staleRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs },
+  stale: { ...typography.caption, fontWeight: '700', color: colors.textSecondary, marginLeft: 6 },
 });

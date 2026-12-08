@@ -2,7 +2,9 @@
 import { db, rpc } from './db.ts';
 import { FusionInput, runFusion } from './fusion.ts';
 import { AlertRule, alertMessage, decideAlerts, DEFAULT_RULE } from './alerts.ts';
-import { explainEvent } from './ai.ts';
+import { runTask } from './ai/index.ts';
+import { loadEventContext } from './ai/context-loader.ts';
+import type { ExplainEventOut } from './ai/schemas.ts';
 import { hashString } from './geo.ts';
 
 export async function runFusionWindow(fromIso: string, toIso: string, reason: string) {
@@ -97,15 +99,25 @@ export async function evaluateAlertsFor(eventId: string) {
   return done;
 }
 
-/** explain-event, only when the numbers the explanation depends on have changed. */
-export async function explainIfNeeded(eventId: string, force = false) {
+/**
+ * explain-event (EXPLAIN_EVENT), only when the numbers the explanation depends on have changed.
+ * Context from the database (ai/context-loader.ts); the answer is checked against the engine's numbers and
+ * replaced by a template when it differs. ai_flags keeps plain strings for older clients; ai_analysis holds all.
+ */
+export async function explainIfNeeded(eventId: string, force = false, language: 'en' | 'fr' = 'en') {
   const ev = await rpc<Record<string, any>>('event_json', { p_id: eventId, p_full: true });
   if (!ev || ev.status === 'noise') return 'skipped';
   const inputHash = hashString(JSON.stringify([ev.level, ev.confidence, ev.status, ev.classification, ev.stationCount, ev.seismoscopeCount,
-    ev.linkedReportCount, ev.provisional, ev.visibleSigns, ev.confidenceBreakdown, ev.uncertaintyRadiusKm])).toString(36);
+    ev.linkedReportCount, ev.provisional, ev.visibleSigns, ev.confidenceBreakdown, ev.uncertaintyRadiusKm, language])).toString(36);
   const { data: row } = await db().from('events').select('ai_input_hash').eq('id', eventId).maybeSingle();
   if (!force && row?.ai_input_hash === inputHash) return 'unchanged';
-  const r = await explainEvent(ev);
-  await db().from('events').update({ ai_summary: r.summary, ai_flags: r.flags, ai_source: r.source, ai_input_hash: inputHash, ai_updated_at: new Date().toISOString() }).eq('id', eventId);
+  const ctx = await loadEventContext(eventId);
+  if (!ctx) return 'skipped';
+  // Runs in the background after fusion: the event context is large, so it gets a longer budget per attempt.
+  const r = await runTask<ExplainEventOut>('EXPLAIN_EVENT', { context: ctx, language, audience: 'analyst', timeoutMs: 10000 });
+  await db().from('events').update({
+    ai_summary: r.output.summary, ai_flags: r.output.flags.map((f) => f.text), ai_source: r.source, ai_input_hash: inputHash, ai_updated_at: new Date().toISOString(),
+    ai_analysis: { ...r.output, source: r.source, rejected: r.rejected, adjusted: r.adjusted, language },
+  }).eq('id', eventId);
   return r.source;
 }

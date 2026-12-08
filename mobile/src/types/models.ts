@@ -155,7 +155,8 @@ export interface Alert {
   id: string;
   eventId?: string;
   activityLevel: ActivityLevel;
-  confidence: number;
+  /** Null when the backend gives no confidence. */
+  confidence: number | null;
   zoneIds: ZoneId[];
   issuedAt: string;
   status: AlertStatus;
@@ -163,9 +164,11 @@ export interface Alert {
   whatToDo: string[];
   messageEn: string;
   messageFr: string;
+  /** Simulation or drill ("[EXERCISE]"): never shown as real. */
+  exercise?: boolean;
 }
 
-export type NotificationKind = 'activity' | 'weekly' | 'all_clear';
+export type NotificationKind = 'activity' | 'alert' | 'weekly' | 'all_clear';
 
 export interface AppNotification {
   id: string;
@@ -180,6 +183,10 @@ export interface AppNotification {
   read: boolean;
   alertId?: string;
   weeklyReportId?: string;
+  /** Message text in the user's language (live feed). */
+  body?: string;
+  /** Simulation or drill ("[EXERCISE]"): shown with an EXERCISE label, never as real. */
+  exercise?: boolean;
 }
 
 export interface WeeklyReport {
@@ -187,18 +194,21 @@ export interface WeeklyReport {
   weekStart: string;
   weekEnd: string;
   activityLevel: ActivityLevel;
-  confidence: number;
-  tremorCount: number;
-  feltInTown: boolean;
+  confidence: number | null;
+  /** Null when the source does not give it (live feed). */
+  tremorCount: number | null;
+  feltInTown: boolean | null;
   whatToDo: string[];
   summaryEn: string;
   summaryFr: string;
+  exercise?: boolean;
 }
 
 export interface ActivityStatus {
   level: ActivityLevel;
   classification: ActivityClassification;
-  confidence: number;
+  /** Null when there is no confirmed event (calm): show the level without a percentage. */
+  confidence: number | null;
   summary: string;
   updatedAt: string;
   zoneIds: ZoneId[];

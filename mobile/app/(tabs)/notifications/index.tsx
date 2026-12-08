@@ -12,6 +12,7 @@ import { Screen } from '@/components/ui/Screen';
 import { useContent } from '@/store/ContentProvider';
 import { colors, spacing, typography } from '@/theme';
 import { NotificationKind } from '@/types/models';
+import { formatDateTimeShort } from '@/utils/date';
 
 type Filter = 'all' | 'activity' | 'weekly';
 
@@ -23,13 +24,13 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 function matches(filter: Filter, kind: NotificationKind): boolean {
   if (filter === 'all') return true;
-  if (filter === 'activity') return kind === 'activity' || kind === 'all_clear';
+  if (filter === 'activity') return kind === 'activity' || kind === 'alert' || kind === 'all_clear';
   return kind === 'weekly';
 }
 
 export default function NotificationsScreen() {
   const router = useRouter();
-  const { notifications, notificationsLoading, unreadCount, refresh, markAllRead } = useContent();
+  const { notifications, notificationsLoading, unreadCount, refresh, markAllRead, stale, lastFetchedAt } = useContent();
   const [filter, setFilter] = useState<Filter>('all');
 
   const visible = useMemo(() => notifications.filter((n) => matches(filter, n.kind)), [notifications, filter]);
@@ -50,6 +51,9 @@ export default function NotificationsScreen() {
       />
       <Screen withTabBar refreshControl={<RefreshControl refreshing={notificationsLoading && notifications.length > 0} onRefresh={() => void refresh()} tintColor={colors.primary} />}>
         <OfflineIndicator style={styles.offline} />
+        {stale && notifications.length > 0 ? (
+          <Text style={styles.stale}>Saved messages{lastFetchedAt ? ` from ${formatDateTimeShort(lastFetchedAt)}` : ''}: they may not be up to date.</Text>
+        ) : null}
         <View style={styles.filters}>
           {FILTERS.map((f) => (
             <Chip key={f.id} label={f.label} size="sm" selected={filter === f.id} onPress={() => setFilter(f.id)} style={styles.filterChip} />
@@ -80,6 +84,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.md },
   markAll: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   offline: { marginBottom: spacing.md },
+  stale: { ...typography.caption, fontWeight: '600', marginBottom: spacing.md },
   filters: { flexDirection: 'row', marginBottom: spacing.lg },
   filterChip: { marginRight: spacing.sm },
   footnote: { ...typography.caption, textAlign: 'center', marginTop: spacing.lg, paddingHorizontal: spacing.lg },

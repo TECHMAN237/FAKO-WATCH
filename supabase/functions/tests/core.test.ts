@@ -88,19 +88,19 @@ function fuse(p: PickIn[], x: ScopeIn[], r: ReportIn[], extra: Partial<FusionInp
 }
 
 describe('compute_confidence (INN-01)', () => {
-  test('3 stations + 1 seismoscope + trusted observer + 2 felt zones → 100 (50/20/30/0)', () => {
+  test('3 stations + 1 seismoscope + trusted observer + 2 felt zones → 100 (40/30/30/0)', () => {
     const rs = [...reports('buea', 6, 'moderate'), ...reports('molyko', 6, 'moderate'), ...reports('bokwango', 1, 'moderate', { trustedObserver: true })];
     const out = fuse(picksFor(3), scope(1), rs);
     expect(out.events).toHaveLength(1);
     const e = out.events[0];
-    expect(e.scoreBreakdown).toMatchObject({ stations: 50, seismoscopes: 20, eyewitness: 30, penalty: 0 });
+    expect(e.scoreBreakdown).toMatchObject({ stations: 40, seismoscopes: 30, eyewitness: 30, penalty: 0 });
     expect(e.confidence).toBe(100);
     expect(e.status).toBe('confirmed');
     expect(e.classification).toBe('felt');
   });
-  test('2 stations + 1 trusted observer → 65 (criterion 3)', () => {
+  test('2 stations + 1 trusted observer → 55 (40 + 15)', () => {
     const out = fuse(picksFor(2), [], reports('bokwango', 1, 'strong', { trustedObserver: true }));
-    expect(out.events[0].confidence).toBe(65);
+    expect(out.events[0].confidence).toBe(55);
     expect(out.events[0].locationMethod).toBe('centroid_fallback');
     expect(out.events[0].radiusKm).toBeGreaterThanOrEqual(10);
   });

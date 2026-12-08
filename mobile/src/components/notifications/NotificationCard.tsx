@@ -2,6 +2,7 @@ import { CalendarDays, CheckCircle2, ChevronRight } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SeismicIcon } from '@/components/activity/SeismicIcon';
+import { Badge } from '@/components/ui/Badge';
 import { colors, radius, shadows, spacing, typography } from '@/theme';
 import { zoneNames } from '@/data/zones';
 import { AppNotification } from '@/types/models';
@@ -34,22 +35,26 @@ function iconFor(n: AppNotification) {
 
 export function NotificationCard({ notification, onPress }: NotificationCardProps) {
   const unread = !notification.read;
-  const isActivity = notification.kind === 'activity';
+  const isActivity = notification.kind === 'activity' || notification.kind === 'alert';
+  const zones = notification.zoneIds.length
+    ? `${zoneNames(notification.zoneIds.slice(0, 2))}${notification.zoneIds.length > 2 ? ' +' + (notification.zoneIds.length - 2) : ''} · `
+    : '';
   const subtitle =
     notification.kind === 'weekly'
-      ? `${notification.periodLabel ?? ''} · Level ${notification.activityLevel} of 5`
-      : `${zoneNames(notification.zoneIds.slice(0, 2))}${notification.zoneIds.length > 2 ? ' +' + (notification.zoneIds.length - 2) : ''} · ${formatDateTimeShort(notification.sentAt)}`;
+      ? `${notification.periodLabel ?? formatDateTimeShort(notification.sentAt)} · Level ${notification.activityLevel} of 5`
+      : `${zones}${formatDateTimeShort(notification.sentAt)}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${notification.title}, ${notification.headline}${unread ? ', unread' : ''}`}
+      accessibilityLabel={`${notification.exercise ? 'Exercise, not a real alert. ' : ''}${notification.title}, ${notification.headline}${unread ? ', unread' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, shadows.card, isActivity && unread && styles.cardHighlight, pressed && styles.pressed]}
     >
       {iconFor(notification)}
       <View style={styles.texts}>
         <View style={styles.titleRow}>
+          {notification.exercise ? <Badge label="EXERCISE" tone="neutral" style={styles.exercise} /> : null}
           <Text style={styles.title}>{notification.title}</Text>
           {unread ? <View style={styles.unreadDot} /> : null}
         </View>
@@ -83,6 +88,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center' },
   title: { ...typography.label, color: colors.text },
   unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, marginLeft: 6 },
+  exercise: { marginRight: 6, paddingVertical: 2, paddingHorizontal: 6, borderWidth: 1, borderColor: colors.text },
   headline: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 1 },
   headlineOrange: { color: colors.primaryDeep },
   meta: { ...typography.caption, marginTop: 2 },
