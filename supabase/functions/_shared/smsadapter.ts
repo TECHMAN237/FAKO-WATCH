@@ -41,7 +41,8 @@ async function providerSend(provider: string, to: string, body: string): Promise
   return { ok: false, response: { error: `unknown provider ${provider}` } };
 }
 
-export async function sendSms(to: string, body: string, meta: { reason: string; alertId?: string | null; language?: string; provenance?: string }): Promise<SmsResult> {
+/** meta.logBody: text written to the outbox instead of the real body (e.g. OTP codes are never logged). */
+export async function sendSms(to: string, body: string, meta: { reason: string; alertId?: string | null; language?: string; provenance?: string; logBody?: string }): Promise<SmsResult> {
   const cfg = config();
   let result: SmsResult;
   if (!cfg.live && !cfg.tests.has(to)) result = { status: 'blocked_not_test', provider: cfg.provider };
@@ -55,7 +56,7 @@ export async function sendSms(to: string, body: string, meta: { reason: string; 
     }
   }
   await db().from('outbox').insert({
-    channel: 'sms', to_masked: maskPhone(to), body, language: meta.language ?? null, provider: result.provider, status: result.status,
+    channel: 'sms', to_masked: maskPhone(to), body: meta.logBody ?? body, language: meta.language ?? null, provider: result.provider, status: result.status,
     provider_response: result.response ?? null, alert_id: meta.alertId ?? null, reason: meta.reason, provenance: meta.provenance ?? 'device',
   });
   return result;

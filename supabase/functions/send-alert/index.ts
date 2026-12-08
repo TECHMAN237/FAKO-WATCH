@@ -40,7 +40,7 @@ serve(async (req) => {
       if (s.status === 'sent' || s.status === 'mocked') delivered++; else if (s.status === 'blocked_not_test') blocked++; else failed++;
     }
   }
-  if ((a.channels as string[]).includes('app')) await appFanOut({ id: a.id, kind, level: a.level, confidence: a.confidence, zones: a.zones, provenance: a.provenance }, messages, zoneNames);
+  if ((a.channels as string[]).includes('app')) await appFanOut({ id: a.id, kind, level: a.level, confidence: a.confidence, zones: a.zones, provenance: a.provenance, eventId: a.event_id }, messages, zoneNames);
 
   await db().from('alerts').update({ recipients: recipients.length, delivered, messages, message: messages.en, status: failed && !delivered ? 'failed' : 'sent' }).eq('id', a.id);
   if (kind === 'alert' && a.event_id) await db().from('events').update({ alert_sent: true, alert_sent_at: new Date().toISOString() }).eq('id', a.event_id);
