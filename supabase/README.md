@@ -1,0 +1,107 @@
+# Fako Watch backend (Supabase)
+
+Postgres (schema, RLS, RPCs, triggers, pg_cron, pg_net), 13 Edge Functions (Deno/TypeScript) and a
+deterministic fusion engine in pure TypeScript. Project: `zxcqrrzeygbhdfaqflrj`.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `migrations/` | Schema, reference data, RLS + database API, triggers + cron, phone identity, grants |
+| `functions/_shared/` | Fusion engine (`fusion.ts`, `locate.ts`, `intensity.ts`), report validation (`reports.ts`), SMS parser, USSD menu, alert rules and templates, Gemini (`ai.ts`), SMS adapter, ingestion pipeline |
+| `functions/<name>/index.ts` | One Edge Function each (list below) |
+| `functions/tests/core.test.ts` | Unit tests (Bun) |
+| `../scripts/*.ts` | Device provisioning, simulators, end-to-end demo, RLS checks |
+
+## Edge Functions
+
+All are deployed with `verify_jwt = false` and check their caller themselves: a per-device key (SHA-256 stored), the webhook secret (`?key=`), the internal secret kept in Vault (pg_net and pg_cron calls), or a staff session (`auth.getUser` + `app_metadata.role`). Errors: `{ "error": { "code", "message" }, "details"? }`.
+
+| Function | Caller | Does |
+|---|---|---|
+| `ingest-station` | stations, replay | PRD §14.2 readings, single or ≤ 500, idempotent on `readingId`, UTC + original offset |
+| `ingest-seismoscope` | ESP32 / observers | batches (offline queue replay), idempotent on (sensor, time) |
+| `sensor-heartbeat` | all devices | battery, signal, power, clock, noise → status online |
+| `submit-report` | app, web | the app's 5 questions; idempotent on `reportId`; signed evidence upload URLs |
+| `sms-webhook` | SMS provider / simulator | `FAKO <0-4\|word> <ZONE> [RUMBLE\|BOOM] [GAS\|ASH\|ROCK\|LAVA] [T1814]`, EN/FR, reply by SMS |
+| `ussd-webhook` | USSD aggregator / simulator | zone → level → sound → signs → send; abandoned sessions store nothing |
+| `fusion-run` | triggers, pg_cron, analysts | correlation of a time window; lock; then alerts and AI for changed events |
+| `evaluate-alerts` | fusion, analysts | applies the active alert rule |
+| `send-alert` | alerts trigger | SMS by zone and language + app inbox; delivery logged |
+| `explain-event` | fusion, analysts | Gemini `{summary, flags[]}`, 5 s timeout, template fallback; `diagnose` lists usable models |
+| `ask-ai` | analysts | answer from DB context, cites event codes, stored in `ai_messages` |
+| `extract-report-tags` | analysts | duration, sound, signs from free text (Gemini JSON schema, regex fallback) |
+| `get-config` | staff browsers | Maps browser key + non-secret runtime settings |
+
+## Fusion engine (deterministic, never the LLM)
+
+All numbers are settings (`regions.fusion`, `alert_rules`). Defaults follow PRD v1.1.
+
+- **Candidates:** ≥ 2 instrument detections (stations, or a station + a seismoscope) within 60 s. A single-station trigger is noise. ≥ 5 different reporters in one zone within 10 min make a crowd-only candidate.
+- **Location:** grid search over 4.0–4.4°N, 9.0–9.45°E (0.005° step after a 0.025° pass), depth 0–20 km. It minimises the RMS of the P and S residuals (Vp 6.0 km/s, Vs 3.47 km/s). Depth is fixed at 5 km with exactly 3 stations. Radius = 90th percentile of 50 re-locations with ±0.2 s pick noise, at least 1 km. With fewer than 3 stations, or RMS > 2 s: centroid fallback, radius ≥ 10 km.
+- **Linking:** seismoscopes within 30 km when |t − (origin + R/Vs)| ≤ uncertainty + 120 s. Reports within 40 km and felt between −2 and +10 min. Each source goes to the event with the smallest time difference.
+- **Expected intensity:** `MMI(R) = MMI_ref − log2(R / R_ref) + site_correction`. The reference is the nearest station's instrumental MMI (Worden et al. 2012 from PGV/PGA), else the nearest seismoscope. R is the hypocentral distance including elevation. A report at least 2 MMI above the expected value → `implausible_intensity`, weight × 0.3, status `review`.
+- **Felt validation:** ≥ 5 different reporters in a zone after removing duplicates and implausible reports, and a weighted felt share ≥ 60%. Uses the weighted median MMI.
+- **Confidence:** `min(100, S + K + min(30, E) − P)`.
+  - S = 50 with ≥ 2 stations; K = 20 with ≥ 1 seismoscope; E = 15 for a trusted observer + 15 per felt-validated zone; P = 10 when half the reports are implausible.
+  - No instrument → capped at 40.
+  - A stale/offline station within 30 km → `provisional`, capped at 85.
+  - Duplicates are never linked.
+- **Level:**
+  - 5 = instrumental or predicted MMI ≥ VIII;
+  - 4 = ≥ 3 felt-validated zones or a zone median ≥ VI;
+  - 3 = zone median IV–V;
+  - otherwise 2. Levels 3–5 require both instrumental and ground support.
+- **Status:** `confirmed` = instrumental support with triangulation from ≥ 3 stations, or instrumental + ground. Otherwise `unverified`. `rejected`/`noise` by an analyst, or a crowd-only cluster > 30 min old with most reports flagged.
+- **Alerts:** never for reports alone or instruments alone.
+  - Level 3 with instrumental + ground support → automatic.
+  - Level 4–5 ≥ 70% → analyst approval, plus a responder "pending" SMS.
+  - Below 70% → Level 3 actions, plus an analyst page.
+
+## Commands
+
+```bash
+# Unit tests (fusion, location, confidence, dedup, trust, SMS parser, USSD, alert rules)
+bun test supabase/functions/tests
+
+# Migrations
+# Normal network: CLI (access token in SUPABASE_ACCESS_TOKEN or `npx supabase login`)
+npx supabase@3.5.0 db push --remote=zxcqrrzeygbhdfaqflrj --dry-run
+npx supabase@3.5.0 db push --remote=zxcqrrzeygbhdfaqflrj --yes
+# If port 5432 is blocked (it was during development): POST each file to the Management API
+#   https://api.supabase.com/v1/projects/<ref>/database/migrations  {query, name}
+#   then rename the file to the version the API recorded (GET .../database/migrations).
+
+# Edge Functions (no Docker needed)
+npx supabase@3.5.0 functions deploy <name ...> --use-api --remote=zxcqrrzeygbhdfaqflrj --yes
+
+# Non-secret function settings (secrets such as GEMINI_API_KEY are set in the dashboard)
+npx supabase@3.5.0 secrets set SMS_PROVIDER=mock ALERTS_LIVE=false --remote=zxcqrrzeygbhdfaqflrj --yes
+
+# Demo data (needs .env.local: FAKO_ADMIN_EMAIL, FAKO_ADMIN_PASSWORD, SMS_WEBHOOK_SECRET, SMS_TEST_NUMBERS)
+bun scripts/provision_devices.ts          # device keys → scripts/.device_keys.json (git-ignored), hashes in DB
+bun scripts/demo.ts --check               # full scenario + end-to-end checks
+bun scripts/simulate_heartbeats.ts --loop # keep the synthetic network online during a live demo
+bun scripts/check_rls.ts                  # RLS and privacy checks
+python scripts/replay_seismic.py --endpoint https://zxcqrrzeygbhdfaqflrj.supabase.co/functions/v1/ingest-station \
+  --keys-file scripts/.device_keys.json --batch --speed 60 --shift-to-now   # real XB archive (provenance replay)
+```
+
+## Mocks and how to switch them to real services
+
+| Area | Now | To go live |
+|---|---|---|
+| SMS out | `SMS_PROVIDER=mock`; only `SMS_TEST_NUMBERS` while `ALERTS_LIVE=false` | Set `SMS_PROVIDER` = `android_gateway` \| `africastalking` \| `twilio` and that provider's secrets (names in `.env.example`). `ALERTS_LIVE=true` only after review. |
+| SMS in | `sms-webhook?key=<SMS_WEBHOOK_SECRET>` (simulator) | Point the provider's inbound webhook at that URL |
+| USSD | Simulated (same format as aggregators) | Register `ussd-webhook?key=…` as the callback of a USSD service code |
+| Push | Alerts go to the app inbox (`app_messages`) | The mobile backend adds device registration and Expo push |
+| Reporter identity | `REPORTER_VERIFICATION=mock` (app sends its phone) | Phone sign-in with SMS code (mobile backend), then `REPORTER_VERIFICATION=otp` |
+| AI | Gemini `gemini-flash-lite-latest` (`gemini-2.5-flash` is no longer available to new keys) | — (templates are used when Gemini fails) |
+| Maps | `GOOGLE_MAPS_BROWSER_KEY` secret, served by `get-config` | Restrict the key to the Vercel domain in Google Cloud |
+
+## Data rules
+
+- UTC in the database; Africa/Douala (UTC+1) on screen.
+- `provenance` on every record: `simulator`, `replay` (real archived XB data), `device`. Synthetic data is never labelled real.
+- Phone numbers: reporters keep an HMAC hash (pepper in Vault) and a masked form. SMS subscribers are encrypted with pgcrypto (key in Vault) and server-only. The dashboard only sees masked numbers.
+- RLS on every table; this project needs explicit grants for new tables (migration `grants`).
