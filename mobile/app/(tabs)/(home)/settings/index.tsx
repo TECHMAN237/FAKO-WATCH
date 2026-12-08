@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
-import { BellRing, Bell, ChevronRight, Globe, LogOut, MapPin, RotateCcw, Siren, WifiOff } from 'lucide-react-native';
-import React from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { scheduleDemoCriticalNotificationAsync } from '@/services/alerts/notifications';
+import { BellRing, Bell, ChevronRight, Globe, LogOut, MapPin, RotateCcw, Settings2, ShieldAlert, Siren, WifiOff } from 'lucide-react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { alertPermissionGrantedAsync, requestAlertPermissionsAsync, scheduleDemoCriticalNotificationAsync } from '@/services/alerts/notifications';
 import { AppHeader } from '@/components/navigation/AppHeader';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
@@ -19,8 +19,40 @@ export default function SettingsScreen() {
   const { user, updateProfile, signOut, resetOnboarding } = useAuth();
   const { simulateOffline, setSimulateOffline, isOnline } = useNetwork();
   const { queuedCount } = useReports();
+  const [alarmAllowed, setAlarmAllowed] = useState<boolean | null>(null);
+
+  // Danger alerts ring only if notifications are allowed; re-checked when the user comes back from phone settings.
+  const refreshPermission = useCallback(() => {
+    void alertPermissionGrantedAsync().then(setAlarmAllowed);
+  }, []);
+  useEffect(() => {
+    refreshPermission();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') refreshPermission();
+    });
+    return () => sub.remove();
+  }, [refreshPermission]);
 
   if (!user) return null;
+
+  const allowAlarm = async () => {
+    try {
+      const result = await requestAlertPermissionsAsync();
+      setAlarmAllowed(result.granted);
+      if (!result.granted) {
+        Alert.alert(
+          'Notifications are off',
+          'Without notifications, Fako Watch cannot sound the danger alarm when the app is closed. Open the phone settings to allow them.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open settings', onPress: () => void Linking.openSettings() },
+          ],
+        );
+      }
+    } catch (error) {
+      Alert.alert('Could not ask for permission', error instanceof Error ? error.message : 'Please try again.');
+    }
+  };
 
   // Saved on the server (upsert-profile); the change is undone and explained if it fails.
   const save = (patch: Parameters<typeof updateProfile>[0]) =>
@@ -89,6 +121,48 @@ export default function SettingsScreen() {
             <Chip key={z.id} label={z.name} size="sm" selected={user.alertSubscriptions.includes(z.id)} onPress={() => toggleZone(z.id)} icon={<Bell size={12} color={user.alertSubscriptions.includes(z.id) ? colors.white : colors.textSecondary} />} style={styles.zoneChip} />
           ))}
         </View>
+
+        {Platform.OS !== 'web' ? (
+          <>
+            <Text style={styles.sectionLabel}>Danger alerts</Text>
+            <Text style={styles.sectionHint}>
+              When Civil Protection sends a danger alert for your area, Fako Watch rings a loud alarm and shows a red screen, even when the app is closed. Allow notifications so the alarm can sound.
+            </Text>
+            <View style={styles.group}>
+              <View style={[styles.row, Platform.OS === 'android' && styles.rowBorder]}>
+                <ShieldAlert size={20} color={alarmAllowed ? colors.success : colors.danger} />
+                <View style={styles.rowTexts}>
+                  <Text style={styles.rowLabelPlain}>Alarm notifications</Text>
+                  <Text style={styles.rowSub}>
+                    {alarmAllowed === null ? 'Checking…' : alarmAllowed ? 'Allowed. Danger alerts can ring.' : 'Not allowed. Danger alerts cannot ring when the app is closed.'}
+                  </Text>
+                </View>
+                {alarmAllowed === false ? (
+                  <Pressable accessibilityRole="button" onPress={() => void allowAlarm()} style={({ pressed }) => [styles.allowButton, pressed && styles.pressed]}>
+                    <Text style={styles.allowText}>Allow</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {Platform.OS === 'android' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Opens the phone settings for Fako Watch."
+                  onPress={() => void Linking.openSettings()}
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                >
+                  <Settings2 size={20} color={colors.text} />
+                  <View style={styles.rowTexts}>
+                    <Text style={styles.rowLabelPlain}>Alarm settings</Text>
+                    <Text style={styles.rowSub}>
+                      In Notifications → Danger alerts, allow sound, pop-up, lock screen and “Override Do Not Disturb”. On Android 14+, also allow full-screen notifications if the phone offers it.
+                    </Text>
+                  </View>
+                  <ChevronRight size={20} color={colors.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
+          </>
+        ) : null}
 
         <Text style={styles.sectionLabel}>Emergency alarm</Text>
         <View style={styles.group}>
@@ -167,4 +241,6 @@ const styles = StyleSheet.create({
   zoneWrap: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
   zoneChip: { margin: 4 },
   version: { ...typography.caption, textAlign: 'center', marginTop: spacing.xxxl },
+  allowButton: { backgroundColor: colors.danger, borderRadius: radius.md, paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center', marginLeft: spacing.sm },
+  allowText: { color: colors.white, fontWeight: '700' },
 });

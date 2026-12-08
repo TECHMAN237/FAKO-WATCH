@@ -3,9 +3,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useDangerAlertFallback } from '@/services/alerts/dangerAlertRuntime';
 import { initNotificationsAsync, useCriticalAlertObserver } from '@/services/alerts/notifications';
 import { AppProviders } from '@/store/AppProviders';
 import { AuthStatus, useAuth } from '@/store/AuthProvider';
+import { useNetwork } from '@/store/NetworkProvider';
 import { colors } from '@/theme';
 
 // Keep the native splash visible until persisted auth/onboarding state is restored.
@@ -20,8 +22,11 @@ const HOME_FOR_STATUS: Record<Exclude<AuthStatus, 'loading'>, string> = {
 
 function RootNavigator() {
   const { status } = useAuth();
-  // Critical alerts (foreground, tap, cold start) open the full-screen alert once the navigator exists.
+  const { reconnectCount } = useNetwork();
+  // Critical and danger alerts (foreground, tap, cold start) open the full-screen alert once the navigator exists.
   useCriticalAlertObserver(status !== 'loading');
+  // Danger alerts: poll while the app is open (fallback for a late or lost push) and retry queued acknowledgements.
+  useDangerAlertFallback(status !== 'loading', status === 'signed_in', reconnectCount);
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
@@ -47,6 +52,8 @@ function RootNavigator() {
       </Stack.Protected>
       {/* Not guarded: an emergency alert must show in every auth state. */}
       <Stack.Screen name="alert/critical" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#B00000' } }} />
+      <Stack.Screen name="alert/danger" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#B00000' } }} />
+      <Stack.Screen name="alert/all-clear" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#1E7A3E' } }} />
     </Stack>
   );
 }

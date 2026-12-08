@@ -96,3 +96,13 @@ assets/images/              photography (credits in CREDITS.md)
 - Push-token registration (`register-device`) runs after every sign-in and `unregister-device` before sign-out. It is
   skipped, with the reason in the log, in Expo Go on Android and while `app.json` has no EAS `projectId`
   (run `npx eas-cli init` once, then make a development build).
+
+## Danger alert (Alerts page → "Send alert")
+
+- `app/alert/danger.tsx`: red full-screen alarm (looping siren ≤ 60 s + vibration, EXERCISE banner for drills) with
+  **Stop alarm**, **I'm safe** and **View details**; `app/alert/all-clear.tsx` for "all clear". Push type
+  `danger_alert` on the Android channel `danger_alerts`; acknowledgements go to `alert-ack` (offline queue); a fallback
+  poll (`rpc/get_active_danger_alerts`, every 20 s while the app is open) covers a late or lost push.
+- Logic without React Native: `src/services/alerts/dangerAlert.ts`, checked by `bun mobile/scripts/check-danger-alert.ts`.
+- Permissions, channels, iOS and Android 14 limits, builds (`eas.json` → `preview` APK) and how to test the three app
+  states: **[docs/mobile-alerts.md](../docs/mobile-alerts.md)**.

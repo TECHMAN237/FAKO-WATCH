@@ -20,6 +20,14 @@ export const STORAGE_KEYS = {
   /** Expo push token sent to `register-device`, so sign-out can unregister it. */
   pushToken: 'fako.push.token',
   settings: 'fako.settings',
+  /** Danger alert ids already handled on this phone (dedupe across push, tap and the fallback poll). */
+  dangerSeen: 'fako.danger.seen',
+  /** Danger alert payloads received, by alert id, so the screen works offline and after a restart. */
+  dangerAlerts: 'fako.danger.alerts',
+  /** Danger alert ids cancelled ("all clear"). */
+  dangerCancelled: 'fako.danger.cancelled',
+  /** Acknowledgements waiting to reach `alert-ack` (offline queue). */
+  dangerAckQueue: 'fako.danger.ackQueue',
 } as const;
 
 export const SECURE_KEYS = {
