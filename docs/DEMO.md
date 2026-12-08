@@ -53,8 +53,8 @@ Wokwi on, 20 reports with 15 % fakes, virtual fallback on → **Start simulation
 - **Admin won't load**: start the same run from a terminal: `bun scripts/run_simulation.ts` (prints every step).
 - **A run seems stuck**: the Trigger button stays disabled while a run is active. A run with no progress for 3 minutes is
   marked failed when the next one starts.
-- **Map shows "Schematic map · Google Maps refused the key"**: that's fine, the schematic map is complete. To get Google Maps
-  back, enable the Maps JavaScript API for that key in Google Cloud.
+- **Map badge says "OpenStreetMap · deck.gl · Google Maps refused the key"**: that's fine, the OpenStreetMap map shows the
+  same layers. To get Google Maps back, enable the Maps JavaScript API for that key in Google Cloud.
 
 ## Reset between rehearsals
 

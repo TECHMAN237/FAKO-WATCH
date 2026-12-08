@@ -116,10 +116,26 @@
     });
   }
 
+  /** deck.gl alone (used by the OpenStreetMap fallback map). */
+  var deckP = null;
+  function loadDeck() {
+    deckP = deckP || (window.deck ? Promise.resolve() : loadScript(DECK.src, DECK.integrity)).then(function () { return window.deck; });
+    return deckP;
+  }
+
+  // Google calls window.gm_authFailure when it refuses the key (API not activated, referrer not allowed, billing…).
+  // The map then shows Google's grey error box: <fako-map> listens for this event and switches to OpenStreetMap.
+  var mapsFailed = false;
+  window.gm_authFailure = function () {
+    mapsFailed = true;
+    window.dispatchEvent(new Event('fako:maps-auth-failure'));
+  };
+
   /** Google Maps JavaScript API + deck.gl (HeatmapLayer via GoogleMapsOverlay). Rejects in low-bandwidth mode or without a key. */
   var mapsP = null;
   function loadMaps() {
     if (lowBandwidth()) return Promise.reject(new Error('low-bandwidth mode'));
+    if (mapsFailed) return Promise.reject(new Error('Google Maps refused the key'));
     mapsP = mapsP || config().then(function (c) {
       if (!c.googleMapsKey) throw new Error('no Google Maps key');
       return Promise.all([
@@ -127,7 +143,7 @@
           window.__fakoMapsReady = resolve;
           loadScript('https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(c.googleMapsKey) + '&v=weekly&loading=async&callback=__fakoMapsReady').catch(reject);
         }),
-        window.deck ? Promise.resolve() : loadScript(DECK.src, DECK.integrity)
+        loadDeck()
       ]).then(function () { return { google: window.google, deck: window.deck }; });
     });
     return mapsP;
@@ -154,6 +170,7 @@
     rpc: rpc, fn: fn, live: live, connection: connection,
     lowBandwidth: lowBandwidth, setLowBandwidth: setLowBandwidth,
     time: time, dateTime: dateTime, ago: ago, levelName: levelName, levelColor: levelColor, mmi: mmi,
-    zones: zones, config: config, loadMaps: loadMaps, evidenceUrl: evidenceUrl, toast: toast
+    zones: zones, config: config, loadMaps: loadMaps, loadDeck: loadDeck, mapsFailed: function () { return mapsFailed; },
+    evidenceUrl: evidenceUrl, toast: toast
   };
 })();

@@ -128,45 +128,31 @@
     return el;
   }
   function setAttrs(el, attrs) { Object.keys(attrs).forEach(function (k) { if (el.getAttribute(k) !== String(attrs[k])) el.setAttribute(k, attrs[k]); }); }
-  // Google calls gm_authFailure when it refuses the key (API not enabled, referrer not allowed, invalid key…):
-  // every map then goes back to the schematic SVG instead of showing Google's "Oops! Something went wrong" box.
-  var mapsRefused = false;
-  window.gm_authFailure = function () { mapsRefused = true; emit('mapsRefused'); };
   if (window.customElements && !customElements.get('fako-map')) {
     customElements.define('fako-map', class extends HTMLElement {
       static get observedAttributes() { return ['data']; }
-      connectedCallback() {
-        this.build(); this.draw(); this.tryGoogle();
-        if (!this.refusedHook) { var self = this; this.refusedHook = true; on('mapsRefused', function () { self.fallbackToSvg(); }); }
-      }
+      connectedCallback() { this.build(); this.draw(); this.tryGoogle(); }
       attributeChangedCallback() { if (this.root) this.draw(); }
-      // Google Maps + deck.gl when a key is configured and not in low-bandwidth mode; the SVG stays as the fallback.
+      // Real map: Google Maps + deck.gl when the key works; OpenStreetMap tiles + deck.gl (no key needed) when there is
+      // no key or Google refuses it. The schematic SVG stays only in low-bandwidth mode or if deck.gl cannot load.
       tryGoogle() {
         if (this.gTried || !window.FakoApi) return;
         this.gTried = true;
         if (FakoApi.lowBandwidth()) { this.setBadge('Schematic map · low-bandwidth mode'); return; }
         var self = this;
         FakoApi.loadMaps().then(function (m) { self.initGoogle(m.google, m.deck); })
-          .catch(function (e) { self.setBadge('Schematic map · ' + (/key/i.test(e.message) ? 'no Google Maps key' : 'Google Maps unavailable')); });
+          .catch(function (e) { self.initTiles(/key/i.test(e.message) && !/refused/i.test(e.message) ? 'no Google Maps key' : 'Google Maps refused the key'); });
       }
       setBadge(t) { if (this.badge) this.badge.textContent = t; }
-      fallbackToSvg() {
-        if (this.mode !== 'google') return;
-        this.mode = 'svg';
-        try { this.overlay.setMap(null); } catch (e) { /* the overlay may never have attached */ }
-        if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
-        if (this.gHost) this.gHost.remove();
-        this.gmap = null; this.overlay = null; this.gHost = null;
-        this.svg.style.display = '';
-        this.setBadge('Schematic map · Google Maps refused the key');
-        this.draw();
+      mapHost() {
+        var host = document.createElement('div');
+        host.style.cssText = 'position:relative;width:100%;aspect-ratio:600/440;min-height:300px;border-radius:inherit;overflow:hidden';
+        this.appendChild(host); // light DOM, shown through the shadow <slot>
+        return host;
       }
       initGoogle(google, deck) {
-        if (mapsRefused) { this.setBadge('Schematic map · Google Maps refused the key'); return; }
-        var host = document.createElement('div');
-        this.gHost = host;
-        host.style.cssText = 'width:100%;aspect-ratio:600/440;min-height:300px;border-radius:inherit';
-        this.appendChild(host); // light DOM, shown through the shadow <slot>
+        if (FakoApi.mapsFailed()) { this.initTiles('Google Maps refused the key'); return; }
+        var host = this.mapHost();
         this.gmap = new google.maps.Map(host, {
           center: { lat: 4.17, lng: 9.20 }, zoom: 10.5, mapTypeId: 'terrain', streetViewControl: false, fullscreenControl: true,
           mapTypeControl: true, clickableIcons: false, gestureHandling: 'cooperative'
@@ -175,16 +161,49 @@
         this.overlay.setMap(this.gmap);
         var self = this;
         this.gmap.addListener('click', function (e) { if (self.data && self.data.clickable) emit('pickEpicenter', { lat: e.latLng.lat(), lon: e.latLng.lng() }); });
-        this.deckNs = deck; this.mode = 'google'; this.rings = [];
+        this.gHost = host; this.deckNs = deck; this.mode = 'google'; this.rings = this.rings || [];
         this.svg.style.display = 'none';
         this.setBadge('Google Maps · deck.gl');
-        this.drawGoogle();
-        // Backup for refusals that do not call gm_authFailure: Google then draws its own error box in the map.
-        [1500, 4000, 8000].forEach(function (ms) {
-          setTimeout(function () { if (self.gHost && self.gHost.querySelector('.gm-err-container, .gm-err-message')) self.fallbackToSvg(); }, ms);
-        });
+        // Google refuses the key after the map is created (gm_authFailure): replace its grey error box.
+        this.onAuthFailure = function () { self.dropGoogle(); self.initTiles('Google Maps refused the key'); };
+        window.addEventListener('fako:maps-auth-failure', this.onAuthFailure, { once: true });
+        this.drawMap();
       }
-      drawGoogle() {
+      dropGoogle() {
+        if (this.mode !== 'google') return;
+        try { this.overlay.setMap(null); this.overlay.finalize(); } catch (e) { /* already gone */ }
+        if (this.gHost) this.gHost.remove();
+        this.gmap = null; this.overlay = null; this.gHost = null; this.mode = null;
+      }
+      initTiles(reason) {
+        if (this.mode === 'tiles') return;
+        var self = this;
+        FakoApi.loadDeck().then(function (D) {
+          var host = self.mapHost();
+          var credit = document.createElement('div');
+          credit.style.cssText = 'position:absolute;right:0;bottom:0;z-index:1;padding:2px 6px;background:rgba(255,255,255,.85);font:11px Inter,system-ui,sans-serif;color:#5E524B';
+          credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap</a> contributors';
+          host.appendChild(credit);
+          self.baseLayer = new D.TileLayer({
+            id: 'osm', data: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', minZoom: 0, maxZoom: 19, tileSize: 256,
+            renderSubLayers: function (props) {
+              var b = props.tile.boundingBox;
+              return new D.BitmapLayer(props, { data: null, image: props.data, bounds: [b[0][0], b[0][1], b[1][0], b[1][1]] });
+            }
+          });
+          self.deckgl = new D.Deck({
+            parent: host, initialViewState: { longitude: 9.20, latitude: 4.17, zoom: 10.5 },
+            controller: { dragRotate: false, touchRotate: false },
+            getCursor: function (s) { return self.data && self.data.clickable ? 'crosshair' : s.isDragging ? 'grabbing' : 'grab'; },
+            onClick: function (info) { if (self.data && self.data.clickable && info.coordinate) emit('pickEpicenter', { lat: info.coordinate[1], lon: info.coordinate[0] }); }
+          });
+          self.tHost = host; self.deckNs = D; self.mode = 'tiles'; self.rings = self.rings || [];
+          self.svg.style.display = 'none';
+          self.setBadge('OpenStreetMap · deck.gl · ' + reason);
+          self.drawMap();
+        }).catch(function () { self.svg.style.display = ''; self.mode = null; self.draw(); self.setBadge('Schematic map · ' + reason); });
+      }
+      drawMap() {
         var d = this.data || {}, D = this.deckNs, self = this, now = Date.now();
         var color = function (se) {
           if (se.provenance === 'real_xb_2005_2007') return [91, 125, 177];
@@ -231,11 +250,15 @@
           new D.TextLayer({ id: 'plannedlabel', data: d.planned ? [d.planned] : [], getPosition: function (p) { return [p.lon, p.lat]; }, getText: function () { return '✛ Planned epicentre'; },
             characterSet: 'auto', getSize: 11, getColor: [42, 29, 23], getPixelOffset: [14, -12], getTextAnchor: 'start', fontWeight: 700, background: true, getBackgroundColor: [255, 255, 255, 220] })
         ];
-        this.overlay.setProps({ layers: layers });
-        this.gmap.setOptions({ draggableCursor: d.clickable ? 'crosshair' : null });
+        if (this.mode === 'google') {
+          this.overlay.setProps({ layers: layers });
+          this.gmap.setOptions({ draggableCursor: d.clickable ? 'crosshair' : null });
+        } else if (this.mode === 'tiles') {
+          this.deckgl.setProps({ layers: [this.baseLayer].concat(layers) });
+        } else return;
         // Keep the pulse rings moving while any is alive.
         if (this.rings.length && !this.raf) {
-          this.raf = requestAnimationFrame(function () { self.raf = null; self.drawGoogle(); });
+          this.raf = requestAnimationFrame(function () { self.raf = null; self.drawMap(); });
         }
       }
       build() {
@@ -289,7 +312,7 @@
       draw() {
         var d; try { d = JSON.parse(this.getAttribute('data') || '{}'); } catch (e) { return; }
         this.data = d; this.pass = (this.pass || 0) + 1;
-        if (this.mode === 'google') { this.drawGoogle(); return; }
+        if (this.mode === 'google' || this.mode === 'tiles') { this.drawMap(); return; }
         this.svg.setAttribute('class', d.clickable ? 'click' : '');
         var self = this;
         (d.zones || []).forEach(function (z) {
