@@ -7,7 +7,7 @@ the backend and the dashboard can tell simulated data apart from real hardware.
 
 It samples the accelerometer at 100 Hz, detects horizontal shaking, and sends one reading per
 event to `ingest-seismoscope`. It also sends a heartbeat every 15 s and polls for remote
-`shake` commands every 2 s (the admin "Run simulation" button).
+`shake` commands every 2 s (the admin "Trigger simulation" button).
 
 ## Wiring (`diagram.json`)
 
@@ -17,7 +17,7 @@ event to `ingest-seismoscope`. It also sends a heartbeat every 15 s and polls fo
 | MPU6050 | VCC / GND | 3V3 / GND |
 | SHAKE button (red) | one leg / other leg | GPIO12 / GND (`INPUT_PULLUP`) |
 | NETWORK button (blue) | one leg / other leg | GPIO14 / GND (`INPUT_PULLUP`) |
-| Orange LED | anode, then cathode to a 220 Ω resistor | GPIO2, then GND |
+| Orange LED | anode, then cathode to a 220 Î© resistor | GPIO2, then GND |
 | Serial monitor | RX / TX | TX / RX (115200 baud) |
 
 Axes: **X = East, Y = North**. GPIO12 is an ESP32 strapping pin. That doesn't matter in Wokwi, but use
@@ -29,7 +29,7 @@ Keyboard shortcuts in the simulator (click the diagram first): `s` = SHAKE, `n` 
 
 1. Install PlatformIO (VS Code extension, or `pip install platformio`) and the **Wokwi for VS Code**
    extension. The Wokwi license for VS Code must be active. Community licenses expire every
-   30 days: renew with F1 → "Wokwi: Request a New License".
+   30 days: renew with F1 â†’ "Wokwi: Request a New License".
 2. Secrets: copy `secrets.example.ini` to `secrets.ini` (git-ignored) and fill it in:
    ```ini
    [secrets]
@@ -49,9 +49,9 @@ Keyboard shortcuts in the simulator (click the diagram first): `s` = SHAKE, `n` 
 4. Build: in the junction folder, run `pio run` (or use the PlatformIO Build button). The first build downloads the ESP32 toolchain
    and Arduino core (about 370 MB). The platform is pinned to `espressif32@6.13.0` (Arduino-ESP32 2.0.17).
    The build produces `.pio/build/esp32dev/firmware.bin` / `.elf`, which `wokwi.toml` points to.
-5. Start the simulator: open `diagram.json`, then F1 → **"Wokwi: Start Simulator"**. If Wokwi says
+5. Start the simulator: open `diagram.json`, then F1 â†’ **"Wokwi: Start Simulator"**. If Wokwi says
    `wokwi.toml` was not found, open the `firmware/seismoscope` folder itself as the VS Code workspace
-   (File → Open Folder). Build first so that `firmware.bin` exists. Rebuild after every change to
+   (File â†’ Open Folder). Build first so that `firmware.bin` exists. Rebuild after every change to
    `main.cpp` or `secrets.ini`. The secrets are compiled into the firmware.
 
 ## DRY RUN vs LIVE
@@ -65,7 +65,7 @@ values the banner says `mode: LIVE` and requests go to the Edge Functions with t
 ## Buttons and LED
 
 - **SHAKE**: adds a damped synthetic wave on top of the sensor signal: 4 Hz, 0.12 g peak, 3 s,
-  exponential decay, along azimuth 45° (NE).
+  exponential decay, along azimuth 45Â° (NE).
 - **NETWORK**: toggles a *simulated* offline mode. Wi-Fi stays connected, but the device behaves
   offline. Readings go to a RAM queue (max 50; when full, the oldest is dropped and a log line says so).
   The device stops polling and sending heartbeats. Press NETWORK again and all queued readings go out
@@ -77,13 +77,13 @@ values the banner says `mode: LIVE` and requests go to the Edge Functions with t
 ## Detection and the displacement estimate
 
 - At boot, 200 samples (2 s) give the X/Y baseline. Keep the board still while it calibrates.
-- Horizontal magnitude `sqrt(x² + y²)` (baseline removed, plus any synthetic wave) above
+- Horizontal magnitude `sqrt(xÂ² + yÂ²)` (baseline removed, plus any synthetic wave) above
   **0.03 g** opens a **3 s** event window. A longer injected wave stretches the window, up to 15 s.
   The window tracks the peak g and its X/Y components.
 - Direction is the 8-way compass label of the peak vector (N, NE, E, SE, S, SW, W, NW).
   `majorAxisAzimuthDeg` is that azimuth folded into [0, 180).
 - **`peakDisplacementMm` is an ESTIMATE, not a measurement.** It assumes a **4 Hz dominant
-  frequency**: `disp_mm = a_peak[m/s²] / (2π·4 Hz)² × 1000`. For example, 0.12 g gives 1.86 mm.
+  frequency**: `disp_mm = a_peak[m/sÂ²] / (2Ï€Â·4 Hz)Â² Ã— 1000`. For example, 0.12 g gives 1.86 mm.
   Real ground motion at another frequency gives a different displacement.
 
 ## Serial log legend
@@ -119,15 +119,17 @@ can take several seconds.
 
 ## Demo checklist
 
-1. Boot: banner shows `mode: LIVE`, then `[NET] Wi-Fi connected`, `[SYNC] NTP time acquired`,
+1. Boot: banner shows `mode: LIVE`, then `[NET] WiFi... OK`, `[SYNC] NTP time acquired`,
    `[EVENT] calibration done`, `[HTTP] 200 GET device-commands`, `[HTTP] 200 POST sensor-heartbeat`.
 2. Press **SHAKE**: `[EVENT] button: injecting ...`, `[EVENT] triggered`, the LED lights for about 3 s, then
-   `[EVENT] closed: peak ~0.12 g, NE, ... 1.86 mm`, then `[HTTP] 201 POST ingest-seismoscope`.
+   `[EVENT] 1.86 mm est. displacement ..., peak 0.120 g, NE ...`, then `[HTTP] 201 POST ingest-seismoscope`.
 3. Press **NETWORK** (LED blinks), press **SHAKE** 3 times (wait for each window to close).
    You should see three `[QUEUE] offline: stored ... (n/50)` lines.
 4. Press **NETWORK** again: `[QUEUE] sending 3 queued reading(s) as one batch` and **one**
    `[HTTP] 201 POST ingest-seismoscope`, then `accepted 3`.
-5. In the admin web, click **Run simulation**. You should see `[HTTP] 200 GET device-commands (... 1 command(s))`,
-   `[CMD] shake ... fire_at ... (in N ms)`, then `[CMD] firing shake ... (late 0 ms)`, `[EVENT] triggered (command)`,
-   `[EVENT] closed`, `[HTTP] 201 POST ingest-seismoscope`, `[HTTP] 200 POST device-commands/ack`
+5. In the admin web, click **Trigger simulation** â†’ **Start simulation**. You should see
+   `[HTTP] 200 GET device-commands (... 1 command(s))`, `[CMD] shake received (fire in 8.6s)`,
+   `[SYNC] fire_at ..., device clock ... (UTC, +40 ms vs server)`, then `[CMD] shake executed on time (late 3 ms)`,
+   `[EVENT] triggered (command)` (orange LED on), `[EVENT] 1.2 mm est. displacement ..., peak 0.078 g, NE ...`,
+   `[HTTP] 201 POST ingest-seismoscope` (reading stored), `[HTTP] 200 POST device-commands/ack`
    and `[CMD] acked ...: done, reading sent`.
