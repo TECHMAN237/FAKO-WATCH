@@ -27,15 +27,18 @@ All are deployed with `verify_jwt = false` and check their caller themselves: a 
 | `sms-webhook` | SMS provider / simulator | `FAKO <0-4\|word> <ZONE> [RUMBLE\|BOOM] [GAS\|ASH\|ROCK\|LAVA] [T1814]`, EN/FR, reply by SMS |
 | `ussd-webhook` | USSD aggregator / simulator | zone → level → sound → signs → send; abandoned sessions store nothing |
 | `fusion-run` | triggers, pg_cron, analysts | correlation of a time window; lock; then alerts and AI for changed events |
-| `evaluate-alerts` | fusion, analysts | applies the active alert rule |
-| `send-alert` | alerts trigger | SMS by zone and language + app inbox; delivery logged |
-| `explain-event` | fusion, analysts | EXPLAIN_EVENT: verdict, summary, evidence with refs, flags, actions, public summary → `events.ai_analysis`; `diagnose` lists usable models |
+| `evaluate-alerts` | fusion, analysts | applies the active alert rule; in `ai_recommended` mode (default) only analyst/responder notices go out, alerts wait for a recommendation |
+| `send-alert` | alerts trigger; admin/analyst with `recommendationId` | SMS by zone and language + app inbox; delivery logged. With `recommendationId`: sends a recommended **danger alert** (needs an analyst-confirmed event; a real alert also needs `ALERTS_LIVE=true` and `confirm: "SEND"`), push fan-out via `danger_alert_fanout`, `alert_deliveries` rows, expires after 2 h |
+| `explain-event` | fusion, analysts | EXPLAIN_EVENT: verdict, summary, evidence with refs, flags, actions, public summary → `events.ai_analysis`; each run also stores a row in `ai_analyses` (at most one every 5 s per event) and re-evaluates the recommendation; `diagnose` lists usable models |
+| `evaluate-recommendation` | internal, staff | runs `recommendation_criteria` (≥ `min_analyses` analyses, engine confidence ≥ `recommend_min_confidence`, agreement ≥ `min_agreement`, level ≥ `min_level`, engine status confirmed) and creates or refreshes the event's pending `alert_recommendations` row with an EN/FR draft; automatic mode sends it |
+| `alert-ack` | the mobile app | `{alertId, status: delivered\|opened\|stopped\|acknowledged}` → `alert_deliveries` (statuses only move forward) |
+| `alert-cancel` | admin, analyst | "Send all clear": cancels an active danger alert and pushes `danger_alert_cancel` to every phone that got it |
 | `ask-ai` | analysts | ASK_AI: answer from the event (or 24 h overview) context, sources, confidence note, follow-ups; stored in `ai_messages` |
 | `extract-report-tags` | report trigger, analysts | EXTRACT_REPORT_TAGS on report free text → `reports.ai_tags`; injection → `suspicious_content`; volcanic sign → urgent notification |
 | `draft-public-alert` | analysts | DRAFT_PUBLIC_ALERT: EN/FR title, body, SMS (≤ 160, ASCII) and tips for the alert composer; `[EXERCISE]` on simulations; a human still approves |
 | `weekly-summary` | pg_cron (Monday 07:01 UTC), analysts | WEEKLY_SUMMARY of confirmed real events into the weekly app message |
 | `get-config` | staff browsers | Maps browser key + non-secret runtime settings |
-| `simulation-start` / `simulation-stop` / `simulation-reset` | admin, analyst (reset: admin) | drill through the real backend (`SIMULATION_ENABLED=true`); stop ends the active run at its next step and cancels its Wokwi command and unsent [EXERCISE] alerts; reset deletes simulated rows only (see `admin-web/README.md`, `docs/DEMO.md`) |
+| `simulation-start` / `simulation-stop` / `simulation-reset` | admin, analyst (reset: admin) | drill through the real backend (`SIMULATION_ENABLED=true`); stop sets the run to `stopping` (the loop checks it before every step), expires pending Wokwi commands, cancels unsent automatic [EXERCISE] alerts, runs one final fusion and one final AI analysis, then `stopped` with `stopped_by` / `stopped_at`; reset deletes simulated rows only (see `admin-web/README.md`, `docs/DEMO.md`) |
 
 ## Fusion engine (deterministic, never the LLM)
 
@@ -62,6 +65,11 @@ All numbers are settings (`regions.fusion`, `alert_rules`). Defaults follow PRD 
   - Level 3 with instrumental + ground support → automatic.
   - Level 4–5 ≥ 70% → analyst approval, plus a responder "pending" SMS.
   - Below 70% → Level 3 actions, plus an analyst page.
+  - These automatic sends apply only in `alert_rules.mode = 'automatic'`. In the default `ai_recommended` mode the rules
+    send nothing by themselves: an **alert recommendation** appears on the Alerts page once the deterministic criteria
+    hold (4 analyses, engine confidence ≥ 90 %, ≥ 80 % of the last 4 analyses with the same verdict and level, level ≥
+    `min_level`, engine status confirmed), and a person sends it after an analyst confirms the event. Every send,
+    dismissal, all clear and mode change goes to `audit_log`.
 
 ## AI analyst (explains, never decides)
 
