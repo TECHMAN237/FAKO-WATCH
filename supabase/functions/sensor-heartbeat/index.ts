@@ -1,5 +1,6 @@
 // POST /sensor-heartbeat — battery, signal, power, buffered count, clock and noise level (PRD RES-04, §14.6).
 // A sensor coming back online triggers a re-correlation so the "provisional" flag of nearby events is updated.
+// Extra fields (firmware, queueSize, uptimeS, lastCommandId…) are kept in sensor_heartbeats.raw.
 import { serve, json, readJson, HttpError } from '../_shared/http.ts';
 import { authenticateDevice, db, rpc } from '../_shared/db.ts';
 import { fieldErrors, Heartbeat, z } from '../_shared/schemas.ts';
@@ -24,6 +25,8 @@ serve(async (req) => {
       last_seen: now, status: 'online', battery: hb.battery ?? null, signal: hb.signal ?? null, power_source: hb.powerSource ?? null,
       buffered_count: hb.bufferedCount ?? null, clock_source: hb.clockSource ?? null,
       ...(hb.noiseLevel !== undefined ? { noise_level: hb.noiseLevel } : {}),
+      // Firmware name sent by the device (e.g. "wokwi" for the simulated ESP32): the dashboard shows it next to the status.
+      ...(typeof (hb as Record<string, unknown>).firmware === 'string' ? { firmware: String((hb as Record<string, unknown>).firmware).slice(0, 32) } : {}),
     }).eq('id', se.id);
   }
   if (recovered) await rpc('request_fusion', { p_from: new Date(Date.now() - 3600_000).toISOString(), p_to: new Date(Date.now() + 300_000).toISOString(), p_reason: 'heartbeat' });

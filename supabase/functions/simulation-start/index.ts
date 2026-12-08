@@ -1,0 +1,238 @@
+// POST /simulation-start — runs one scenario through the REAL backend (admin or analyst; SIMULATION_ENABLED=true).
+//   1. creates the run (one at a time) and returns 202 { runId, code } at once; the rest runs in the background;
+//   2. sends a "shake" command to the Wokwi seismoscope FKO-SC01, timed to the expected S arrival;
+//   3. replays station readings in real time through the ingest-station code (stations.ts), tagged with run_id;
+//   4. if the Wokwi device has not picked the command up 5 s after it should fire (or sent nothing 20 s after), and
+//      the fallback is allowed, stores a "virtual" seismoscope reading, clearly labelled;
+//   5. sends eyewitness reports through the submit-report logic (validation, dedup, trust), fakes included;
+//   6. calls fusion-run and explain-event; alert evaluation runs as usual, and the database marks every alert on a
+//      simulated event as an exercise (test recipients only, see _shared/exercise.ts).
+// Every step is appended to simulation_runs.steps, which the dashboard follows with Realtime.
+// GET /simulation-start → presets, XB events and defaults for the dashboard panel.
+import { serve, json, readJson, HttpError, env } from '../_shared/http.ts';
+import { db, requireUser, rpc } from '../_shared/db.ts';
+import { buildPlan, DEFAULT_PARAMS, normalizeParams, PRESETS, SimParams, SimPlan, WOKWI_DEVICE, xbEvents } from '../_shared/simplan.ts';
+import { ingestStationReadings, sensorByCode } from '../_shared/stations.ts';
+import { ingestSeismoscopeReadings } from '../_shared/scopes.ts';
+import { ingestReport } from '../_shared/ingest.ts';
+import { normalizePhone } from '../_shared/phone.ts';
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+const STALE_RUN_MS = 3 * 60_000;
+const ACK_GRACE_MS = 5_000;       // Wokwi must have picked the command up 5 s after fire_at
+const READING_GRACE_MS = 20_000;  // …and sent its reading 20 s after fire_at
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+const hhmmss = (ms: number) => new Date(ms + 3600_000).toISOString().slice(11, 19); // Africa/Douala
+
+async function step(runId: string, key: string, label: string, detail: Record<string, unknown> = {}, state: 'ok' | 'wait' | 'warn' | 'fail' = 'ok') {
+  await rpc('sim_step', { p_run: runId, p_key: key, p_label: label, p_detail: detail, p_state: state }).catch((e) => console.error('sim_step', e));
+}
+
+/** Calls another Edge Function as the database does (internal secret from Vault). */
+async function callFunction(name: string, body: unknown): Promise<any> {
+  const secret = await rpc<string>('internal_secret');
+  const res = await fetch(`${env('SUPABASE_URL')}/functions/v1/${name}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-fako-internal': secret }, body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let parsed: unknown = null;
+  try { parsed = JSON.parse(text); } catch { /* not JSON */ }
+  if (!res.ok) throw new Error(`${name} → ${res.status}: ${text.slice(0, 200)}`);
+  return parsed;
+}
+
+serve(async (req) => {
+  if (req.method === 'GET') {
+    await requireUser(req, ['admin', 'analyst']);
+    return json({ enabled: env('SIMULATION_ENABLED') === 'true', defaults: DEFAULT_PARAMS, presets: PRESETS, xbEvents: xbEvents(), wokwiDevice: WOKWI_DEVICE });
+  }
+  if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
+  const user = await requireUser(req, ['admin', 'analyst']);
+  if (env('SIMULATION_ENABLED') !== 'true') throw new HttpError(403, 'simulation_disabled', undefined, 'Simulations are turned off on this server (SIMULATION_ENABLED is not true).');
+
+  let params: SimParams;
+  try { params = normalizeParams((await readJson(req) ?? {}) as Record<string, unknown>); } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(400, 'validation_failed', [{ field: '(root)', message: e instanceof Error ? e.message : String(e) }]);
+  }
+
+  // A run that died (function killed, deploy…) must not block the next one forever.
+  await db().from('simulation_runs').update({ status: 'failed', error: 'Timed out (no progress for 3 minutes).', finished_at: new Date().toISOString() })
+    .in('status', ['starting', 'running', 'fusing']).lt('created_at', new Date(Date.now() - STALE_RUN_MS).toISOString());
+
+  const id = crypto.randomUUID();
+  const code = 'SIM-' + id.slice(0, 4).toUpperCase();
+  const plan = buildPlan(params, Date.now(), id);
+  const { error } = await db().from('simulation_runs').insert({
+    id, code, scenario: params.scenario, origin_time: new Date(plan.originMs).toISOString(), status: 'starting', started_by: user.id,
+    params: { ...params, epicenter: plan.epicenter, level: plan.level, pgvAt10Km: plan.pgvAt10Km, xb: plan.xb,
+      counts: { stations: plan.picks.length, reports: plan.reports.length, fakes: plan.reports.filter((r) => r.kind !== 'genuine').length } },
+  });
+  if (error) {
+    if (error.code === '23505') throw new HttpError(409, 'simulation_running', undefined, 'A simulation is already running. Wait for it to finish.');
+    throw new Error(error.message);
+  }
+  await step(id, 'started', `${code} started by ${user.email ?? user.role}`, { scenario: params.scenario, origin: new Date(plan.originMs).toISOString() });
+
+  const work = execute(id, code, plan, params, user.id).catch(async (e) => {
+    console.error('simulation', id, e);
+    await step(id, 'failed', `Run failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'fail');
+    await db().from('simulation_runs').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), finished_at: new Date().toISOString() }).eq('id', id);
+  });
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work); else await work;
+
+  return json({
+    runId: id, code, scenario: params.scenario, originTime: new Date(plan.originMs).toISOString(), epicenter: plan.epicenter, level: plan.level,
+    stations: plan.picks.length, reports: plan.reports.length, wokwi: plan.scope ? { device: plan.scope.deviceCode, fireAt: new Date(plan.scope.expectedAt).toISOString(), amplitudeG: plan.scope.amplitudeG } : null,
+  }, 202);
+});
+
+async function execute(runId: string, code: string, plan: SimPlan, p: SimParams, userId: string) {
+  await db().from('simulation_runs').update({ status: 'running' }).eq('id', runId);
+  const ep = plan.epicenter;
+  if (plan.scenario === 'replay_xb') {
+    await step(runId, 'scenario', `Replay of real XB event ${plan.xb!.eventRef} (original origin ${plan.xb!.originalOrigin.slice(0, 19)}Z), re-timed to ${hhmmss(plan.originMs)}`,
+      { ...plan.xb, epicentre: ep, note: 'Real archived picks and amplitudes, only the time is shifted. Micro-earthquake: not felt.' });
+  } else {
+    await step(runId, 'scenario', `Synthetic Level ${plan.level} event at ${ep.lat.toFixed(3)}, ${ep.lon.toFixed(3)}, depth ${ep.depthKm} km, origin ${hhmmss(plan.originMs)}`,
+      { epicentre: ep, level: plan.level, pgvAt10Km: plan.pgvAt10Km, model: 'Vp 6.0 km/s, Vs 3.5 km/s, ±0.2 s pick noise, PGV ∝ 1/R' });
+  }
+
+  // ── Wokwi command ──
+  let commandId: string | null = null;
+  const scope = plan.scope;
+  if (scope) {
+    const fireAt = new Date(scope.expectedAt).toISOString();
+    const params = { amplitude_g: scope.amplitudeG, duration_s: 3, freq_hz: 4, fire_at: fireAt, azimuth_deg: scope.azimuthDeg };
+    const { data, error } = await db().from('device_commands').insert({ device_code: scope.deviceCode, run_id: runId, command: 'shake', params, fire_at: fireAt, created_by: userId }).select('id').single();
+    if (error) throw new Error(error.message);
+    commandId = data.id;
+    await step(runId, 'command_sent', `Shake command sent to ${scope.deviceCode} (Wokwi): ${scope.amplitudeG} g at ${hhmmss(scope.expectedAt)}, ${scope.distanceKm} km from the source`,
+      { commandId, ...params, physicalG: scope.physicalG, floorApplied: scope.floorApplied,
+        note: scope.floorApplied ? `Amplitude raised to the ${scope.amplitudeG} g detection floor: the computed ground motion (${scope.physicalG} g) is too weak for the seismoscope.` : undefined }, 'wait');
+  }
+
+  // ── Timeline ──
+  type Task = { at: number; run: () => Promise<void> };
+  const tasks: Task[] = [];
+  const total = plan.reports.length;
+  let sentReports = 0;
+
+  for (const pick of plan.picks) {
+    tasks.push({ at: pick.due, run: async () => {
+      await ingestStationReadings([pick.reading], (c) => sensorByCode(c, 'station'), { runId, provenance: pick.provenance });
+      const r = pick.reading as { pArrival: string; sArrival?: string | null };
+      await step(runId, 'station_pick', `Station ${pick.stationId}: ${pick.provenance === 'real_xb_2005_2007' ? 'real XB pick (replayed)' : 'synthetic pick'} P ${hhmmss(Date.parse(r.pArrival))}${r.sArrival ? `, S ${hhmmss(Date.parse(r.sArrival))}` : ''}`,
+        { station: pick.stationId, provenance: pick.provenance, pArrival: r.pArrival, sArrival: r.sArrival ?? null });
+    } });
+  }
+
+  if (scope && commandId) {
+    const virtual = async (why: string) => {
+      if (!p.allowVirtual) { await step(runId, 'wokwi_missing', `${why}; virtual fallback is off, no seismoscope reading for this run`, {}, 'warn'); return; }
+      await db().from('device_commands').update({ status: 'expired' }).eq('id', commandId!).eq('status', 'pending');
+      await step(runId, 'virtual_fallback', `${why}: storing a VIRTUAL stand-in reading for ${scope.deviceCode}`, { commandId }, 'warn');
+      await ingestSeismoscopeReadings([{
+        schemaVersion: '1.0', readingId: `virt-${runId.replace(/-/g, '').slice(0, 12)}`, regionId: 'fako', deviceId: scope.deviceCode, deviceType: 'low_cost_digital',
+        recordedAt: new Date(scope.expectedAt).toISOString(), timeUncertaintyS: 1, peakDisplacementMm: scope.displacementMm,
+        direction: { majorAxisAzimuthDeg: scope.azimuthDeg % 180, label: scope.direction }, source: 'simulator', buffered: false,
+        firmware: 'virtual', peakAccelerationG: scope.amplitudeG, commandId, note: 'Backend stand-in: the Wokwi device did not answer in time.',
+      }], (c) => sensorByCode(c, 'seismoscope'), { runId, provenance: 'virtual' });
+    };
+    tasks.push({ at: scope.expectedAt + ACK_GRACE_MS, run: async () => {
+      const { data } = await db().from('device_commands').select('status').eq('id', commandId!).single();
+      if (data?.status === 'pending') await virtual('Wokwi did not pick up the command 5 s after it was due (is the simulator running?)');
+    } });
+    tasks.push({ at: scope.expectedAt + READING_GRACE_MS, run: async () => {
+      const { data: cmd } = await db().from('device_commands').select('status').eq('id', commandId!).single();
+      if (cmd?.status === 'expired') return; // fallback already done
+      const { count } = await db().from('seismoscope_readings').select('id', { count: 'exact', head: true }).eq('run_id', runId);
+      if (!count) await virtual(`Wokwi took the command but sent no reading within ${READING_GRACE_MS / 1000} s`);
+    } });
+  }
+
+  for (const r of plan.reports) {
+    tasks.push({ at: r.due, run: async () => {
+      const res = await ingestReport({
+        channel: r.channel, e164: normalizePhone(r.phone)!, verification: r.channel === 'app' ? 'mock' : 'network', provenance: 'simulator',
+        clientReportId: `${runId.replace(/-/g, '').slice(0, 12)}-${r.label}`.slice(0, 64), zoneId: r.zoneId, lat: null, lon: null,
+        feltAtMs: r.feltAt, offsetMinutes: 60, sentAtMs: Date.now(), clientQueued: false, shaking: r.shaking, sounds: [], signs: [],
+        freeText: null, rawText: r.channel === 'sms' ? `FAKO ${['none', 'light', 'moderate', 'strong', 'severe'].indexOf(r.shaking)} ${r.zoneId.toUpperCase()}` : null,
+        durationS: null, language: 'en',
+      });
+      await db().from('reports').update({ run_id: runId, provenance: 'simulated_report' }).eq('id', res.id);
+      sentReports++;
+      await step(runId, 'report', `Reports ${sentReports}/${total}: ${res.zoneName ?? r.zoneId}, "${r.shaking}" by ${r.channel}${r.kind !== 'genuine' ? ` (planted fake: ${r.kind.replace(/_/g, ' ')})` : ''} → ${res.status}`,
+        { reportId: res.id, kind: r.kind, zoneId: r.zoneId, shaking: r.shaking, channel: r.channel, status: res.status, expect: r.expect, sent: sentReports, total });
+    } });
+  }
+
+  tasks.sort((a, b) => a.at - b.at);
+  for (const t of tasks) {
+    await sleep(t.at - Date.now());
+    try { await t.run(); } catch (e) { await step(runId, 'warning', `A step failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn'); }
+  }
+
+  // ── Fusion, AI, alerts ──
+  await db().from('simulation_runs').update({ status: 'fusing' }).eq('id', runId);
+  const from = new Date(plan.originMs - 15 * 60_000).toISOString(), to = new Date(plan.originMs + 15 * 60_000).toISOString();
+  let fusion: any = null;
+  for (let i = 0; i < 12; i++) {
+    fusion = await callFunction('fusion-run', { from, to, reason: `simulation:${code}` });
+    if (!fusion?.skipped) break;
+    await sleep(1500);
+  }
+  const { data: evs } = await db().from('events').select('id, code, status, level, confidence, classification, station_count, seismoscope_count, linked_report_count, score_breakdown, radius_km, provisional')
+    .eq('run_id', runId);
+  const events = (evs ?? []).sort((a, b) => (b.station_count + b.seismoscope_count + b.linked_report_count) - (a.station_count + a.seismoscope_count + a.linked_report_count));
+  await step(runId, 'fusion_done', `Fusion engine: ${events.length} event(s) from this run${fusion?.skipped ? ' (engine busy, results from the last pass)' : ''}`, { fusion: fusion ? { events: fusion.events, changed: fusion.changed, ms: fusion.ms } : null });
+  const main = events[0];
+  if (!main) {
+    await step(runId, 'no_event', 'No event was created from this run', {}, 'warn');
+  } else {
+    await db().from('simulation_runs').update({ event_id: main.id }).eq('id', runId);
+    await step(runId, `event_${main.status}`, `Event ${main.code} ${main.status}: Level ${main.level}, confidence ${main.confidence}% (${main.classification?.replace('_', ' ')}${main.provisional ? ', provisional' : ''})`,
+      { eventId: main.id, ...main }, main.status === 'confirmed' ? 'ok' : 'warn');
+    try {
+      const ai = await callFunction('explain-event', { eventId: main.id, force: false });
+      await step(runId, 'ai_summary', `AI summary ready (${ai?.source ?? 'n/a'})`, { summary: ai?.summary ?? null, source: ai?.source ?? null });
+    } catch (e) {
+      await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
+    }
+    // Alerts were evaluated by fusion; exercise alerts are delivered by send-alert (pg_net). Report what happened.
+    let alerts: any[] = [];
+    for (let i = 0; i < 6; i++) {
+      const { data } = await db().from('alerts').select('id, kind, level, status, exercise, recipients, delivered').eq('event_id', main.id);
+      alerts = data ?? [];
+      if (alerts.every((a) => a.status !== 'queued')) break;
+      await sleep(1500);
+    }
+    if (!alerts.length) {
+      const why = main.classification === 'instrumental_only' ? 'instrument-only event (nobody felt it): never an automatic alert'
+        : main.level < 3 ? `Level ${main.level} is below the alert threshold` : 'the alert rule did not ask for one';
+      await step(runId, 'alert_none', `No alert: ${why}`, {}, 'ok');
+    }
+    for (const a of alerts) {
+      if (a.status === 'pending_approval') {
+        await step(runId, 'alert_exercise_pending', `[EXERCISE] Level ${a.level} alert waiting for analyst approval (Alerts page)`, { alertId: a.id, kind: a.kind }, 'wait');
+      } else if (a.kind === 'alert' || a.kind === 'responder_pending') {
+        await step(runId, 'alert_exercise_queued', `[EXERCISE] ${a.kind.replace('_', ' ')} Level ${a.level}: ${a.status}, ${a.delivered}/${a.recipients} test recipient(s)`,
+          { alertId: a.id, kind: a.kind, status: a.status, exercise: a.exercise }, a.status === 'failed' ? 'fail' : 'ok');
+      }
+    }
+  }
+
+  const [{ count: picks }, { count: scopes }, { count: reports }] = await Promise.all([
+    db().from('seismic_readings').select('id', { count: 'exact', head: true }).eq('run_id', runId),
+    db().from('seismoscope_readings').select('id', { count: 'exact', head: true }).eq('run_id', runId),
+    db().from('reports').select('id', { count: 'exact', head: true }).eq('run_id', runId),
+  ]);
+  const { data: scopeRow } = await db().from('seismoscope_readings').select('provenance').eq('run_id', runId).limit(1).maybeSingle();
+  await db().from('simulation_runs').update({
+    status: 'done', finished_at: new Date().toISOString(),
+    summary: { stationReadings: picks ?? 0, seismoscopeReadings: scopes ?? 0, seismoscopeSource: scopeRow?.provenance ?? null, reports: reports ?? 0,
+      events: events.length, eventId: main?.id ?? null, eventCode: main?.code ?? null, status: main?.status ?? null, level: main?.level ?? null, confidence: main?.confidence ?? null },
+  }).eq('id', runId);
+  await step(runId, 'done', `${code} finished in ${Math.round((Date.now() - plan.originMs + p.leadS * 1000) / 1000)} s`);
+}
