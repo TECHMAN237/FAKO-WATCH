@@ -1,5 +1,6 @@
 // One path for every eyewitness report (app, web, SMS, USSD): identity → tags → validate_report → insert.
 import { db, rpc } from './db.ts';
+import { HttpError } from './http.ts';
 import { DEFAULT_RULES, validateReport, ValidationRules, ZoneRef } from './reports.ts';
 import { extractTags } from './ai.ts';
 import { Shaking } from './intensity.ts';
@@ -17,6 +18,8 @@ export interface IngestInput {
   freeText: string | null; rawText: string | null; durationS: number | null;
   language: 'en' | 'fr' | null;
   evidencePaths?: string[];
+  /** Signed-in app user (mobile backend). Null for SMS, USSD and the demo/web form. */
+  userId?: string | null;
 }
 
 export interface IngestResult {
@@ -47,7 +50,7 @@ async function rules(): Promise<ValidationRules> {
   };
 }
 
-const COLUMNS = 'id, status, flags, checks, received_at, reporter_id, neighbourhood';
+const COLUMNS = 'id, status, flags, checks, received_at, reporter_id, neighbourhood, user_id';
 
 export async function ingestReport(inp: IngestInput): Promise<IngestResult> {
   const zones = await loadZones();
@@ -57,6 +60,10 @@ export async function ingestReport(inp: IngestInput): Promise<IngestResult> {
   if (inp.clientReportId) {
     const { data } = await db().from('reports').select(COLUMNS).eq('client_report_id', inp.clientReportId).maybeSingle();
     if (data) {
+      // A client id belongs to the app user who first sent it: never return someone else's report.
+      if ((data.user_id ?? null) !== (inp.userId ?? null)) {
+        throw new HttpError(409, 'client_id_conflict', undefined, 'This report id is already used. Generate a new one.');
+      }
       const { data: rep } = await db().from('reporters').select('language').eq('id', data.reporter_id).maybeSingle();
       return { id: data.id, status: data.status, flags: data.flags, checks: data.checks, receivedAt: data.received_at, repeated: true,
         reporterId: data.reporter_id, reporterLanguage: rep?.language ?? 'en', zoneId: data.neighbourhood, zoneName: zoneName(data.neighbourhood) };
@@ -109,7 +116,7 @@ export async function ingestReport(inp: IngestInput): Promise<IngestResult> {
     sound: soundList.includes('boom') ? 'boom' : soundList[0] ?? null, sounds: soundList, visible_signs: [...signs],
     evidence_paths: inp.evidencePaths ?? [], tags_source: tagsSource,
     status: v.status, flags: v.flags, base_weight: v.weight, weight: v.weight, validation_checks: v.checks, checks: v.checks,
-    provenance: inp.provenance,
+    provenance: inp.provenance, user_id: inp.userId ?? null,
   }).select(COLUMNS).single();
   if (error) {
     // A concurrent retry of the same queued report: return the stored one.
