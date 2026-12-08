@@ -78,13 +78,19 @@ export interface SimParams {
   allowVirtual: boolean;
   leadS: number;
   reportWindowS: number;
+  /** Genuine reports sent after the first wave, one every LATE_GAP_S, in towns the crowd already validated. */
+  lateReports: number;
 }
 
 export const DEFAULT_PARAMS: SimParams = {
   scenario: 'synthetic', preset: 'east_flank', epicenter: null, depthKm: null, level: 3, xbEventRef: null,
-  // Reports arrive 15–30 s after the origin, so a default run (10 s lead) ends in about a minute with fusion, AI and alert.
-  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 30,
+  // Reports arrive 15–30 s after the origin, then 5 late ones every 6 s (36–60 s): a default run (10 s lead) ends in
+  // about 85 s with fusion and the AI analyses.
+  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 30, lateReports: 5,
 };
+/** Late reports start this long after the report window and are this far apart (≥ the 5 s gap between AI analyses). */
+export const LATE_START_S = 6;
+export const LATE_GAP_S = 6;
 
 export interface PlannedPick {
   due: number; stationId: string; provenance: 'real_xb_2005_2007' | 'synthetic_physics_based';
@@ -282,6 +288,21 @@ function planReports(p: SimParams, originMs: number, ep: SimPlan['epicenter'], r
     out.push({ label: `${place.z.id}-far-above-expected`, kind: 'far_above', channel: 'app', phone: phone(), zoneId: place.z.id, shaking: 'severe',
       expectedMmi: place.mmi === null ? null : round(place.mmi, 1), expect: implausible ? 'review' : 'linked', feltAt: t, due: t });
   }
+
+  // Late reports: people who report after the first wave, only in towns the crowd already validated (≥ 5 genuine
+  // reporters), with the shaking expected there. The evidence keeps growing while the level and the confidence stay the
+  // same, so the AI re-reads a settled event several times: the recommendation needs 4 analyses that agree. Synthetic
+  // runs only (the replayed XB micro-earthquakes were not felt).
+  const perTown = new Map<string, number>();
+  for (const g of order) perTown.set(g.zoneId, (perTown.get(g.zoneId) ?? 0) + 1);
+  const validated = places.filter((pl) => (perTown.get(pl.z.id) ?? 0) >= 5 && idxOf(pl.mmi) > 0);
+  const nLate = p.scenario === 'synthetic' && validated.length ? Math.max(0, Math.min(10, Math.round(p.lateReports))) : 0;
+  for (let i = 0; i < nLate; i++) {
+    const place = validated[i % validated.length];
+    const t = Math.round(originMs + (win + LATE_START_S + i * LATE_GAP_S) * 1000 + rng() * 800);
+    out.push({ label: `${place.z.id}-late-${i + 1}`, kind: 'genuine', channel: i % 3 === 2 ? 'sms' : 'app', phone: phone(), zoneId: place.z.id,
+      shaking: SHAKING_BY_INDEX[idxOf(place.mmi)], expectedMmi: place.mmi === null ? null : round(place.mmi, 1), expect: 'linked', feltAt: t, due: t });
+  }
   return out.sort((a, b) => a.due - b.due);
 }
 
@@ -313,6 +334,7 @@ export function normalizeParams(input: Record<string, unknown>, replay: ReplaySe
     allowVirtual: bool(b.allowVirtual, true),
     leadS: Math.min(30, Math.max(5, num(b.leadS, DEFAULT_PARAMS.leadS))),
     reportWindowS: Math.min(90, Math.max(20, num(b.reportWindowS, DEFAULT_PARAMS.reportWindowS))),
+    lateReports: Math.min(10, Math.max(0, Math.round(num(b.lateReports, DEFAULT_PARAMS.lateReports)))),
   };
 }
 
