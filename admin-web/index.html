@@ -237,35 +237,11 @@ return Component; })());</script>
 </section>
 
 <div class="map-column" style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
-<section aria-label="Map" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
-<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 800">Event map</h2>
-<span style="font-size: 12px; color: #6B5A50">{{mapCaption}}</span>
-</div>
-<div style="position: relative; border-radius: 16px; overflow: hidden; background: #E9F0EA">
-<fako-map data="{{mapJson}}"></fako-map>
-</div>
-<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #5E524B; font-weight: 500">
-<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#2F8A4C"></path></svg>Station online</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #14857A"></span>Seismoscope</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#5B7DB1"></path></svg>Archived XB station</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #9C918A"></span>Offline or stale</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #F7B267, #E5361B)"></span>Report density</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px dashed #C9480E"></span>Epicentre ± uncertainty</span>
-</div>
-</section>
-
 <section aria-label="AI analysis" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"></path><path d="M19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"></path></svg>AI analysis</h2>
 <sc-if value="{{hasEvent}}"><a href="{{eventHref}}" style="font-size: 12px; font-weight: 700">{{ev.code}}</a></sc-if>
 </div>
-<div role="tablist" aria-label="AI panel" style="display: flex; background: #F4ECE5; border-radius: 12px; padding: 3px">
-<button role="tab" onClick="{{showAnalysis}}" style="{{analysisTabStyle}}">Analysis</button>
-<button role="tab" onClick="{{showAsk}}" style="{{askTabStyle}}">Ask the AI</button>
-</div>
-
-<sc-if value="{{isAnalysis}}">
 <sc-if value="{{eventLoading}}"><div style="padding: 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; color: #5E524B; display: flex; align-items: center; gap: 8px"><span class="fako-spin"></span>Loading the latest event…</div></sc-if>
 <sc-if value="{{noEvent}}"><div style="padding: 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; line-height: 1.5; color: #5E524B">No event in the last 24 hours. Events appear here as soon as the fusion engine creates them.</div></sc-if>
 <sc-if value="{{hasEvent}}">
@@ -285,6 +261,10 @@ return Component; })());</script>
 <sc-for list="{{bars}}" as="b"><div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>{{b.label}}</span><span>{{b.value}}</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div class="fako-bar" style="{{b.style}}"></div></div></div></sc-for>
 <sc-if value="{{capText}}"><div style="font-size: 12px; color: #7A4A00">{{capText}}</div></sc-if>
 </div>
+<button onClick="{{toggleMore}}" aria-expanded="{{moreExpanded}}" aria-controls="ai-more" style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-size: 13px; font-weight: 700">{{moreLabel}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{moreChevron}}"><path d="M6 9l6 6 6-6"></path></svg></button>
+<div id="ai-more" style="display: contents">
+<sc-if value="{{aiMore}}">
+<div style="display: flex; flex-direction: column; gap: 14px">
 <sc-if value="{{hasFlags}}">
 <div style="display: flex; flex-direction: column; gap: 8px">
 <div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Flags for the analyst</div>
@@ -303,9 +283,34 @@ return Component; })());</script>
 </div>
 </div>
 </sc-if>
+</div>
+</div>
 </sc-if>
+</section>
 
-<sc-if value="{{isAsk}}">
+<section aria-label="Map" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Event map</h2>
+<span style="font-size: 12px; color: #6B5A50">{{mapCaption}}</span>
+</div>
+<div style="position: relative; border-radius: 16px; overflow: hidden; background: #E9F0EA">
+<fako-map data="{{mapJson}}"></fako-map>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #5E524B; font-weight: 500">
+<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#2F8A4C"></path></svg>Station online</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #14857A"></span>Seismoscope</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#5B7DB1"></path></svg>Archived XB station</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #9C918A"></span>Offline or stale</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #F7B267, #E5361B)"></span>Report density</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px dashed #C9480E"></span>Epicentre ± uncertainty</span>
+</div>
+</section>
+
+<section aria-label="Ask the AI" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10h8M8 13h5"></path></svg>Ask the AI</h2>
+<sc-if value="{{hasEvent}}"><span style="font-size: 12px; font-weight: 600; color: #6B5A50">{{ev.code}}</span></sc-if>
+</div>
 <div style="display: flex; flex-direction: column; gap: 12px">
 <div style="font-size: 12px; color: #5E524B; line-height: 1.45">{{askIntro}}</div>
 <div style="display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto">
@@ -335,7 +340,6 @@ return Component; })());</script>
 <button onClick="{{send}}" disabled="{{asking}}" style="min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; padding: 0 16px; font-size: 13px; font-weight: 700">Send</button>
 </div>
 </div>
-</sc-if>
 </section>
 </div>
 </div>
@@ -431,7 +435,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { tab: 'all', mode: 'recent', histFrom: ymd(Date.now() - 7 * 86400000), histTo: ymd(Date.now()),
-      inbox: [], summary: null, sensors: [], map: null, event: null, eventMeta: null, sel: null, aiTab: 'ask', draft: '',
+      inbox: [], summary: null, sensors: [], map: null, event: null, eventMeta: null, sel: null, aiMore: false, draft: '',
       msgs: [], asking: false, threadId: null, simOpen: /[?&]sim=1/.test(location.search), loadError: '', lastSync: '', pulses: {}, busy: false, role: '',
       loaded: { inbox: false, summary: false, event: false } };
     this.fresh = L.freshTracker(6000);
@@ -499,7 +503,7 @@ class Component extends DCLogic {
 
   ask(q) {
     const ev = this.state.event;
-    this.setState({ aiTab: 'ask', draft: '', asking: true, msgs: this.state.msgs.concat([{ who: 'me', text: q }]) });
+    this.setState({ draft: '', asking: true, msgs: this.state.msgs.concat([{ who: 'me', text: q }]) });
     A.fn('ask-ai', { question: q, eventId: ev ? ev.id : null, threadId: this.state.threadId }).then((r) => {
       this.setState({ threadId: r.threadId || this.state.threadId, msgs: this.state.msgs.concat([{ who: 'ai', text: r.answer, id: r.messageId }]) });
     }).catch((e) => {
@@ -642,9 +646,10 @@ class Component extends DCLogic {
       exportJson: () => { const b = new Blob([extract], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (ev ? ev.code : 'event') + '.json'; a.click(); },
       busy: s.busy, confirmEvent: act('confirm_event', 'Event confirmed'), markNoise: act('mark_noise', 'Event marked as noise'),
       alertLinkText: evSim ? 'Prepare exercise alert' : 'Prepare public alert',
-      isAnalysis: s.aiTab === 'analysis', isAsk: s.aiTab === 'ask',
-      showAnalysis: () => this.setState({ aiTab: 'analysis' }), showAsk: () => this.setState({ aiTab: 'ask' }),
-      analysisTabStyle: SEG(s.aiTab === 'analysis'), askTabStyle: SEG(s.aiTab === 'ask'),
+      // AI analysis shows the gauge, summary and the three source bars; "See all" unfolds flags, JSON and the actions.
+      aiMore: s.aiMore, toggleMore: () => this.setState({ aiMore: !s.aiMore }),
+      moreLabel: s.aiMore ? 'Show less' : 'See all', moreExpanded: s.aiMore ? 'true' : 'false',
+      moreChevron: 'transition: transform .2s ease; transform: rotate(' + (s.aiMore ? '180' : '0') + 'deg)',
       askIntro: ev ? 'Ask about ' + ev.code + ' or any data in the inbox. Answers come from the fusion engine results and cite their sources.' : 'Ask about recent events. Answers come from the database.',
       msgs, suggestions, asking: s.asking, draft: s.draft,
       onDraft: (e) => { this.state.draft = e.target.value; },

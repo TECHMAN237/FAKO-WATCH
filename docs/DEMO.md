@@ -37,9 +37,9 @@ Wokwi on, 20 reports with 15 % fakes, virtual fallback on → **Start simulation
 | ~15 | **Seismoscope reading received** tagged **Wokwi** | |
 | 14–24 | Event appears (**40 %**, unverified), the zone tightens, then **Event confirmed · 70 %** | "Two stations make a candidate; five locate it; the seismoscope confirms it." |
 | 26–41 | **Reports (x/20)**, heatmap grows; a duplicate shows **Duplicate** | "Citizens report by app and SMS. Some are planted fakes." |
-| ~41 | **Event confirmed · 100 %**, Level 3; the gauge and the three bars fill | "Instruments plus validated felt reports: full confidence." |
+| ~41 | **Event confirmed · 100 %**, Level 3; in the AI analysis block above the map, the gauge and the three source bars fill (**See all** unfolds flags, JSON and Confirm / Mark as noise) | "Instruments plus validated felt reports: full confidence." |
 | ~42 | **Exercise alert queued**, then *sent to 2 test recipients; no app or push* | "Level 3 sends an alert automatically, but this is a drill: [EXERCISE], test numbers only, never the public." |
-| 25–46 | **AI summary** in the AI panel | "The AI explains the event and cites its sources. It never decides the level: the fusion engine does." |
+| 25–46 | **AI summary** in the AI analysis block (above the map); questions go to **Ask the AI** below the map | "The AI explains the event and cites its sources. It never decides the level: the fusion engine does." |
 | ~46 | **Reports after fusion: 17 linked · 2 under review · 1 duplicate**, **Run finished** | "The two exaggerated reports were held for review automatically." |
 
 ## If something goes wrong
