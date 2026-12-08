@@ -1,7 +1,8 @@
 // POST /simulation-start — runs one scenario through the REAL backend (admin or analyst; SIMULATION_ENABLED=true).
 //   1. creates the run (one at a time) and returns 202 { runId, code } at once; the rest runs in the background;
 //   2. sends a "shake" command to the Wokwi seismoscope FKO-SC01, timed to the expected S arrival;
-//   3. replays station readings in real time through the ingest-station code (stations.ts), tagged with run_id;
+//   3. replays station readings in real time through the ingest-station code (stations.ts), tagged with run_id
+//      (replay_xb: the real archived events are read from the seismic_replay_events table, no local file);
 //   4. if the Wokwi device has not picked the command up 5 s after it should fire (or sent nothing 20 s after), and
 //      the fallback is allowed, stores a "virtual" seismoscope reading, clearly labelled;
 //   5. sends eyewitness reports through the submit-report logic (validation, dedup, trust), fakes included;
@@ -11,7 +12,8 @@
 // GET /simulation-start → presets, XB events and defaults for the dashboard panel.
 import { serve, json, readJson, HttpError, env } from '../_shared/http.ts';
 import { db, requireUser, rpc } from '../_shared/db.ts';
-import { buildPlan, DEFAULT_PARAMS, normalizeParams, PRESETS, SimParams, SimPlan, WOKWI_DEVICE, xbEvents } from '../_shared/simplan.ts';
+import { buildPlan, DEFAULT_PARAMS, normalizeParams, PRESETS, ReplaySeed, SimParams, SimPlan, WOKWI_DEVICE, xbEvents } from '../_shared/simplan.ts';
+import { loadReplaySeed, REPLAY_SOURCE } from '../_shared/replay.ts';
 import { ingestStationReadings, sensorByCode } from '../_shared/stations.ts';
 import { ingestSeismoscopeReadings } from '../_shared/scopes.ts';
 import { ingestReport } from '../_shared/ingest.ts';
@@ -45,14 +47,23 @@ async function callFunction(name: string, body: unknown): Promise<any> {
 serve(async (req) => {
   if (req.method === 'GET') {
     await requireUser(req, ['admin', 'analyst']);
-    return json({ enabled: env('SIMULATION_ENABLED') === 'true', defaults: DEFAULT_PARAMS, presets: PRESETS, xbEvents: xbEvents(), wokwiDevice: WOKWI_DEVICE });
+    let replay: ReplaySeed | null = null, replayError: string | null = null;
+    try { replay = await loadReplaySeed(); } catch (e) { replayError = e instanceof Error ? e.message : String(e); }
+    return json({ enabled: env('SIMULATION_ENABLED') === 'true', defaults: DEFAULT_PARAMS, presets: PRESETS, xbEvents: xbEvents(replay),
+      replay: { source: REPLAY_SOURCE, events: replay?.events.length ?? 0, stations: replay?.stations.length ?? 0, error: replayError }, wokwiDevice: WOKWI_DEVICE });
   }
   if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
   const user = await requireUser(req, ['admin', 'analyst']);
   if (env('SIMULATION_ENABLED') !== 'true') throw new HttpError(403, 'simulation_disabled', undefined, 'Simulations are turned off on this server (SIMULATION_ENABLED is not true).');
 
+  const body = (await readJson(req) ?? {}) as Record<string, unknown>;
+  // The real events for a replay come from the database (seismic_replay_events), never from a bundled file.
+  const replay = body.scenario === 'replay_xb' ? await loadReplaySeed() : null;
+  if (body.scenario === 'replay_xb' && !replay?.events.length) {
+    throw new HttpError(409, 'replay_data_missing', undefined, `No real replay events in ${REPLAY_SOURCE}. Seed them with: bun scripts/seed_replay_events.ts`);
+  }
   let params: SimParams;
-  try { params = normalizeParams((await readJson(req) ?? {}) as Record<string, unknown>); } catch (e) {
+  try { params = normalizeParams(body, replay); } catch (e) {
     if (e instanceof HttpError) throw e;
     throw new HttpError(400, 'validation_failed', [{ field: '(root)', message: e instanceof Error ? e.message : String(e) }]);
   }
@@ -63,7 +74,7 @@ serve(async (req) => {
 
   const id = crypto.randomUUID();
   const code = 'SIM-' + id.slice(0, 4).toUpperCase();
-  const plan = buildPlan(params, Date.now(), id);
+  const plan = buildPlan(params, Date.now(), id, undefined, undefined, replay);
   const { error } = await db().from('simulation_runs').insert({
     id, code, scenario: params.scenario, origin_time: new Date(plan.originMs).toISOString(), status: 'starting', started_by: user.id,
     params: { ...params, epicenter: plan.epicenter, level: plan.level, pgvAt10Km: plan.pgvAt10Km, xb: plan.xb,
@@ -92,7 +103,7 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
   await db().from('simulation_runs').update({ status: 'running' }).eq('id', runId);
   const ep = plan.epicenter;
   if (plan.scenario === 'replay_xb') {
-    await step(runId, 'scenario', `Replay of real XB event ${plan.xb!.eventRef} (original origin ${plan.xb!.originalOrigin.slice(0, 19)}Z), re-timed to ${hhmmss(plan.originMs)}`,
+    await step(runId, 'scenario', `Replay of real XB event ${plan.xb!.eventRef} from ${plan.xb!.source} (original origin ${plan.xb!.originalOrigin.slice(0, 19)}Z), re-timed to ${hhmmss(plan.originMs)}`,
       { ...plan.xb, epicentre: ep, note: 'Real archived picks and amplitudes, only the time is shifted. Micro-earthquake: not felt.' });
   } else {
     await step(runId, 'scenario', `Synthetic Level ${plan.level} event at ${ep.lat.toFixed(3)}, ${ep.lon.toFixed(3)}, depth ${ep.depthKm} km, origin ${hhmmss(plan.originMs)}`,
