@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, CloudOff, FileText, RefreshCw } from 'lucide-react-native';
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback } from 'react';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '@/components/navigation/AppHeader';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -28,24 +28,34 @@ function statusBadge(r: EyewitnessReport) {
     default:
       switch (r.outcome) {
         case 'counts_toward_event':
-          return <Badge label="Counted in an event" tone="green" />;
+          return <Badge label={r.statusLabel ?? 'Counted in an event'} tone="green" />;
         case 'needs_review':
-          return <Badge label="Under review" tone="orange" />;
+          return <Badge label={r.statusLabel ?? 'Under review'} tone="orange" />;
         case 'logged_only':
+          return <Badge label={r.statusLabel ?? 'Received'} tone="neutral" />;
         default:
-          return <Badge label="Received" tone="neutral" />;
+          return <Badge label={r.statusLabel ?? 'Received'} tone="neutral" />;
       }
   }
 }
 
+const CHANNEL_LABEL: Record<string, string> = { sms: 'SMS', ussd: 'USSD', web: 'Web' };
+
 export default function MyReportsScreen() {
   const router = useRouter();
-  const { reports } = useReports();
+  const { reports, isRefreshing, refreshFromServer } = useReports();
+
+  // Statuses change on the server (linked to an event, reviewed): read them each time the list opens.
+  useFocusEffect(
+    useCallback(() => {
+      void refreshFromServer();
+    }, [refreshFromServer]),
+  );
 
   return (
     <View style={styles.root}>
       <AppHeader title="My Reports" showBack backFallbackHref="/(tabs)/(home)/profile" style={styles.header} />
-      <Screen withTabBar>
+      <Screen withTabBar refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refreshFromServer()} tintColor={colors.primary} />}>
         <OfflineIndicator style={styles.offline} />
         {reports.length === 0 ? (
           <EmptyState
@@ -66,7 +76,10 @@ export default function MyReportsScreen() {
                 <Text style={styles.cardTitle}>
                   {SHAKING_LABEL[r.shaking]} · {zoneName(r.zoneId)}
                 </Text>
-                <Text style={styles.cardMeta}>Felt {formatDateTimeShort(r.feltAt)}</Text>
+                <Text style={styles.cardMeta}>
+                  Felt {formatDateTimeShort(r.feltAt)}
+                  {r.channel && CHANNEL_LABEL[r.channel] ? ` · sent by ${CHANNEL_LABEL[r.channel]}` : ''}
+                </Text>
                 <View style={styles.badgeRow}>{statusBadge(r)}</View>
               </View>
               <ChevronRight size={20} color={colors.textMuted} />

@@ -26,7 +26,7 @@ type FormValues = z.infer<typeof schema>;
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { sendCode } = useAuth();
+  const { sendCode, signInNotice } = useAuth();
   const [country, setCountry] = useState<Country>(DEFAULT_COUNTRY);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -99,8 +99,10 @@ export default function LoginScreen() {
           )}
         />
 
+        {signInNotice ? <Text style={styles.notice}>{signInNotice}</Text> : null}
         <PrimaryButton label="Continue" onPress={handleSubmit(onSubmit)} loading={submitting} icon={<ArrowRight size={18} color={colors.white} />} style={styles.button} />
         <Text style={styles.legal}>We will send you a one-time SMS code. Standard rates may apply.</Text>
+        <Text style={styles.legal}>Testing? Demo numbers 6 00 00 00 01 to 05 use the code 123456.</Text>
       </View>
 
       <View style={styles.photoWrap} pointerEvents="none">
@@ -154,6 +156,7 @@ const styles = StyleSheet.create({
   dial: { ...typography.body, fontWeight: '700', marginRight: 4 },
   button: { marginTop: spacing.xl },
   legal: { ...typography.caption, textAlign: 'center', marginTop: spacing.md },
+  notice: { ...typography.caption, textAlign: 'center', marginTop: spacing.md, color: colors.primaryDeep, fontWeight: '700' },
   photoWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '34%' },
   photoFade: { position: 'absolute', left: 0, right: 0, top: 0, height: 90 },
   backdrop: { flex: 1, backgroundColor: colors.overlay },

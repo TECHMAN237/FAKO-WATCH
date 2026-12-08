@@ -20,7 +20,10 @@ interface PendingVerification {
 
 export class MockAuthService implements AuthService {
   readonly providerName = 'mock';
-  readonly devHint = `Development mode: use code ${DEV_CODE}`;
+
+  devHintFor(): string {
+    return `Offline development mode: use code ${DEV_CODE}. Nothing is sent to the server's sign-in.`;
+  }
 
   private pending = new Map<string, PendingVerification>();
 
@@ -62,14 +65,14 @@ export class MockAuthService implements AuthService {
       phoneNumber: entry.phoneNumber,
       token: createId('tok'),
       issuedAt: new Date().toISOString(),
+      provider: 'mock',
     };
     const user: User = { ...MOCK_USER, phoneNumber: entry.phoneNumber, phoneVerified: true };
     return { session, user };
   }
 
-  async restoreSession(session: AuthSession): Promise<User | null> {
+  async restoreSession(_session: AuthSession, _cachedUser: User | null): Promise<User | null> {
     await wait(150);
-    if (!session?.token) return null;
     return null; // caller falls back to the locally cached profile
   }
 

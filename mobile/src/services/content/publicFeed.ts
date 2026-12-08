@@ -165,3 +165,59 @@ export function pickNewCritical(
   if (fresh.length === 0) return null;
   return fresh.reduce((a, b) => (b.sentAt > a.sentAt ? b : a));
 }
+
+/** One item of `notifications-list` (docs/mobile-api.md §3.7), already in the user's language. */
+export interface InboxItem {
+  id: string;
+  source?: string | null;
+  type: string;
+  title?: string | null;
+  headline?: string | null;
+  body?: string | null;
+  level?: number | null;
+  confidence?: number | null;
+  zones?: string[] | null;
+  eventId?: string | null;
+  reportId?: string | null;
+  alertId?: string | null;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export function isInboxItem(value: unknown): value is InboxItem {
+  const v = value as Partial<InboxItem> | null;
+  return Boolean(v && typeof v.id === 'string' && typeof v.type === 'string' && typeof v.createdAt === 'string');
+}
+
+/** Same shape as a public-feed message, so alert and weekly details work the same way. */
+export function inboxItemToFeedMessage(i: InboxItem): PublicFeedMessage {
+  return {
+    id: i.id,
+    kind: i.type,
+    level: i.level ?? null,
+    confidence: i.confidence ?? null,
+    zones: i.zones ?? null,
+    title: i.title ?? null,
+    headline: i.headline ?? null,
+    bodyEn: i.body ?? null,
+    bodyFr: i.body ?? null,
+    sentAt: i.createdAt,
+  };
+}
+
+export function inboxItemToAppMessage(i: InboxItem, language: Language): AppMessage {
+  const base = feedMessageToAppMessage(inboxItemToFeedMessage(i), language);
+  const reportUpdate = i.type === 'report_update';
+  return {
+    ...base,
+    kind: reportUpdate ? 'report_update' : base.kind,
+    title: reportUpdate ? i.title || 'Update on your report' : base.title,
+    headline: reportUpdate ? i.headline || (i.body ?? '').slice(0, 90) : base.headline,
+    alertId: reportUpdate ? undefined : base.alertId,
+    read: Boolean(i.readAt),
+    // A DEMO test from the dashboard is never a real emergency.
+    exercise: base.exercise || i.type === 'alert_test',
+    reportId: i.reportId ?? undefined,
+    eventId: i.eventId ?? undefined,
+  };
+}

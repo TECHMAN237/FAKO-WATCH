@@ -22,10 +22,16 @@ export default function SettingsScreen() {
 
   if (!user) return null;
 
+  // Saved on the server (upsert-profile); the change is undone and explained if it fails.
+  const save = (patch: Parameters<typeof updateProfile>[0]) =>
+    updateProfile(patch).catch((e: unknown) =>
+      Alert.alert('Setting not saved', e instanceof Error ? e.message : 'Check your connection and try again.'),
+    );
+
   const toggleZone = (zone: ZoneId) => {
     const current = user.alertSubscriptions;
     const next = current.includes(zone) ? current.filter((z) => z !== zone) : [...current, zone];
-    void updateProfile({ alertSubscriptions: next });
+    void save({ alertSubscriptions: next });
   };
 
   const confirmSignOut = () =>
@@ -64,8 +70,8 @@ export default function SettingsScreen() {
             <Globe size={20} color={colors.text} />
             <Text style={styles.rowLabel}>Language</Text>
             <View style={styles.inlineChips}>
-              <Chip label="English" size="sm" selected={user.language === 'en'} onPress={() => void updateProfile({ language: 'en' })} style={styles.chip} />
-              <Chip label="Français" size="sm" selected={user.language === 'fr'} onPress={() => void updateProfile({ language: 'fr' })} />
+              <Chip label="English" size="sm" selected={user.language === 'en'} onPress={() => void save({ language: 'en' })} style={styles.chip} />
+              <Chip label="Français" size="sm" selected={user.language === 'fr'} onPress={() => void save({ language: 'fr' })} />
             </View>
           </View>
           <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/(home)/profile/edit')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>

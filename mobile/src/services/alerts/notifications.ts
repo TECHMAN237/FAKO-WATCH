@@ -1,9 +1,14 @@
 /* eslint-disable import/namespace -- the Android* enums are re-exported with `export *` from
    expo-notifications/build/NotificationChannelManager.types (checked); the rule does not follow it. */
 import { isRunningInExpoGo } from 'expo';
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
+import { callFunction, getBackendSession } from '@/services/backend/session';
+import { localStore } from '@/services/storage/localStore';
+import { STORAGE_KEYS } from '@/services/storage/keys';
+import { Language, ZoneId } from '@/types/models';
 import { openCriticalAlert, parseCriticalAlert } from './criticalAlert';
 
 /** Android channel for emergency alerts: siren sound, max importance, vibration. */
@@ -70,10 +75,69 @@ export async function initNotificationsAsync(): Promise<void> {
     }
   }
 
-  // TODO(register-device): when the `register-device` Edge Function is deployed (docs/mobile-api.md §3.5),
-  // get the token here with Notifications.getExpoPushTokenAsync({ projectId }) — development build only, it
-  // throws in Expo Go on Android — and send it with the user's language and neighbourhood after sign-in.
-  // Call `unregister-device` before sign-out. Not implemented yet on purpose.
+  // Push tokens are registered after sign-in by registerPushDeviceAsync (AuthProvider).
+}
+
+export type PushRegistration = { status: 'registered'; token: string } | { status: 'skipped'; reason: string };
+
+function easProjectId(): string | undefined {
+  const extra = Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined;
+  return extra?.eas?.projectId ?? (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
+}
+
+/**
+ * Sends this phone's Expo push token to `register-device` (docs/mobile-api.md §3.5). Call after every
+ * sign-in. Skipped, with the reason, where remote push cannot work: Expo Go on Android (removed in
+ * SDK 53), no EAS projectId in app.json, or notifications not allowed. Never throws.
+ */
+export async function registerPushDeviceAsync(language: Language, neighbourhood?: ZoneId): Promise<PushRegistration> {
+  const skip = (reason: string): PushRegistration => {
+    console.log(`[push] device not registered: ${reason}`);
+    return { status: 'skipped', reason };
+  };
+  if (!supported) return skip('not a phone');
+  if (!getBackendSession()) return skip('not signed in');
+  if (Platform.OS === 'android' && isRunningInExpoGo()) return skip('Expo Go on Android cannot receive remote push; use a development build');
+  const projectId = easProjectId();
+  if (!projectId) return skip('no EAS projectId in app.json (run `npx eas-cli init` once)');
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    const permission = current.granted ? current : await Notifications.requestPermissionsAsync();
+    if (!permission.granted) return skip('notifications are not allowed on this phone');
+    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    await callFunction('register-device', {
+      method: 'POST',
+      requireAuth: true,
+      body: {
+        pushToken: token,
+        provider: 'expo',
+        platform: Platform.OS,
+        language,
+        ...(neighbourhood ? { neighbourhood } : {}),
+        appVersion: Constants.expoConfig?.version ?? '1.0.0',
+      },
+    });
+    await localStore.set(STORAGE_KEYS.pushToken, token);
+    console.log('[push] device registered');
+    return { status: 'registered', token };
+  } catch (error) {
+    return skip(error instanceof Error ? error.message : 'registration failed');
+  }
+}
+
+/** Calls `unregister-device` for the token registered at sign-in. Call BEFORE signing out. Never throws. */
+export async function unregisterPushDeviceAsync(): Promise<void> {
+  const token = await localStore.get<string>(STORAGE_KEYS.pushToken);
+  if (!token) return;
+  try {
+    if (getBackendSession()) {
+      await callFunction('unregister-device', { method: 'POST', body: { pushToken: token }, requireAuth: true, timeoutMs: 8_000 });
+    }
+  } catch (error) {
+    console.warn('[push] unregister failed', error);
+  } finally {
+    await localStore.remove(STORAGE_KEYS.pushToken);
+  }
 }
 
 const handled = new Set<string>();

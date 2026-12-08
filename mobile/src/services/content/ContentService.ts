@@ -1,16 +1,21 @@
 import { MOCK_ACTIVITY_STATUS, MOCK_ALERTS, MOCK_MESSAGES, MOCK_WEEKLY_REPORTS } from '@/data/mock';
 import { REST_URL, SUPABASE_PUBLISHABLE_KEY, fetchWithTimeout } from '@/services/backend/config';
+import { callFunction, getBackendSession } from '@/services/backend/session';
 import { criticalAlertTexts } from '@/services/alerts/criticalAlert';
 import { localStore } from '@/services/storage/localStore';
 import { STORAGE_KEYS } from '@/services/storage/keys';
 import { ActivityStatus, Alert, AppMessage, Language, WeeklyReport, ZoneId } from '@/types/models';
 import {
+  InboxItem,
   PublicFeed,
   PublicFeedMessage,
   feedMessageToAlert,
   feedMessageToWeeklyReport,
   feedToActivityStatus,
   feedToMessages,
+  inboxItemToAppMessage,
+  inboxItemToFeedMessage,
+  isInboxItem,
   isPublicFeed,
   toActivityLevel,
 } from './publicFeed';
@@ -24,6 +29,8 @@ export interface ContentQuery {
 export interface ContentSnapshot {
   activity: ActivityStatus;
   messages: AppMessage[];
+  /** True when the messages (and their read state) come from the signed-in inbox. */
+  serverInbox?: boolean;
 }
 
 /**
@@ -34,6 +41,8 @@ export interface ContentService {
   fetchSnapshot(query: ContentQuery): Promise<ContentSnapshot>;
   getAlert(id: string, language: Language): Promise<Alert | null>;
   getWeeklyReport(id: string, language: Language): Promise<WeeklyReport | null>;
+  /** Stores read state on the server when signed in. Never throws. */
+  markRead(ids: string[] | 'all'): Promise<void>;
 }
 
 class MockContentService implements ContentService {
@@ -49,11 +58,18 @@ class MockContentService implements ContentService {
     await wait(150);
     return MOCK_WEEKLY_REPORTS.find((w) => w.id === id) ?? null;
   }
+  async markRead(): Promise<void> {}
 }
 
-/** Live public feed (`rpc/get_public_feed`, publishable key, no sign-in). The last feed is cached for offline use. */
+/**
+ * Activity level: the public feed (`rpc/get_public_feed`, no sign-in).
+ * Messages: the signed-in inbox (`notifications-list`: public messages for the user's zones and
+ * personal updates on their reports, with read state on the server), or the public feed's
+ * messages when signed out. Both are cached for offline use.
+ */
 class SupabaseContentService implements ContentService {
   private lastFeed: PublicFeed | null = null;
+  private lastInbox: InboxItem[] | null = null;
 
   async fetchSnapshot(query: ContentQuery): Promise<ContentSnapshot> {
     const response = await fetchWithTimeout(`${REST_URL}/rpc/get_public_feed`, {
@@ -66,10 +82,31 @@ class SupabaseContentService implements ContentService {
     if (!isPublicFeed(feed)) throw new Error('public feed: unexpected answer');
     this.lastFeed = feed;
     void localStore.set(STORAGE_KEYS.publicFeed, feed);
-    return { activity: feedToActivityStatus(feed), messages: feedToMessages(feed, query.language) };
+    const activity = feedToActivityStatus(feed);
+
+    if (getBackendSession()) {
+      try {
+        const inbox = await callFunction<{ items?: unknown[] }>('notifications-list', {
+          method: 'GET',
+          query: { limit: 50, lang: query.language },
+          requireAuth: true,
+        });
+        const items = (inbox.items ?? []).filter(isInboxItem);
+        this.lastInbox = items;
+        void localStore.set(STORAGE_KEYS.inbox, items);
+        const messages = items.map((i) => inboxItemToAppMessage(i, query.language)).sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+        return { activity, messages, serverInbox: true };
+      } catch (error) {
+        console.warn('[content] signed-in inbox unavailable, showing the public messages', error);
+      }
+    }
+    return { activity, messages: feedToMessages(feed, query.language) };
   }
 
   private async findMessage(id: string): Promise<PublicFeedMessage | null> {
+    if (!this.lastInbox) this.lastInbox = await localStore.get<InboxItem[]>(STORAGE_KEYS.inbox);
+    const fromInbox = this.lastInbox?.find((i) => i.id === id);
+    if (fromInbox) return inboxItemToFeedMessage(fromInbox);
     if (!this.lastFeed) this.lastFeed = await localStore.get<PublicFeed>(STORAGE_KEYS.publicFeed);
     return this.lastFeed?.messages?.find((m) => m.id === id) ?? null;
   }
@@ -86,10 +123,19 @@ class SupabaseContentService implements ContentService {
     if (!m) return null;
     return feedMessageToWeeklyReport(m, [criticalAlertTexts(toActivityLevel(m.level), language, false).advice]);
   }
+
+  async markRead(ids: string[] | 'all'): Promise<void> {
+    if (!getBackendSession() || (ids !== 'all' && ids.length === 0)) return;
+    try {
+      await callFunction('notifications-mark-read', { method: 'POST', body: ids === 'all' ? { all: true } : { ids }, requireAuth: true });
+    } catch (error) {
+      console.warn('[content] read state not saved on the server', error);
+    }
+  }
 }
 
 /**
- * Content backend. Defaults to the live public feed; set EXPO_PUBLIC_CONTENT_BACKEND=mock
+ * Content backend. Defaults to the live backend; set EXPO_PUBLIC_CONTENT_BACKEND=mock
  * (in `.env`, then restart Expo) to use the mock content instead.
  */
 export type ContentBackend = 'mock' | 'supabase';

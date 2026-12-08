@@ -3,15 +3,20 @@ import { User } from '@/types/models';
 /**
  * Phone-number-only authentication contract.
  *
- * The UI only talks to this interface. A Firebase implementation
- * (firebase/auth `signInWithPhoneNumber` + `confirmationResult.confirm`) can be dropped in
- * by implementing this interface and selecting it in `services/auth/index.ts`.
+ * The UI only talks to this interface. `SupabaseAuthService` (default) signs in with Supabase
+ * Auth phone codes; `MockAuthService` is the offline development provider.
  */
 export interface AuthSession {
   userId: string;
   phoneNumber: string;
+  /** Access token (Supabase JWT, or a fake token for the mock provider). */
   token: string;
   issuedAt: string;
+  /** 'supabase' sessions carry a refresh token. Sessions without it came from the old mock sign-in. */
+  provider?: 'supabase' | 'mock';
+  refreshToken?: string;
+  /** Access token expiry, seconds since 1970. */
+  expiresAt?: number;
 }
 
 export interface VerificationHandle {
@@ -28,6 +33,7 @@ export type AuthErrorCode =
   | 'code_expired'
   | 'too_many_requests'
   | 'network'
+  | 'session_expired'
   | 'unknown';
 
 export class AuthError extends Error {
@@ -44,9 +50,13 @@ export interface AuthService {
   sendVerificationCode(phoneNumber: string): Promise<VerificationHandle>;
   /** Confirms the code and returns a session + user profile. */
   confirmVerificationCode(verificationId: string, code: string): Promise<{ session: AuthSession; user: User }>;
-  /** Restores a previously persisted session, if still valid. */
-  restoreSession(session: AuthSession): Promise<User | null>;
+  /**
+   * Restores a previously persisted session. Returns the fresh user, or null when the server cannot
+   * be reached (the caller keeps the cached user). Throws AuthError('session_expired') when the
+   * session is no longer valid and the user must sign in again.
+   */
+  restoreSession(session: AuthSession, cachedUser: User | null): Promise<User | null>;
   signOut(session: AuthSession | null): Promise<void>;
-  /** Optional dev helper: a hint the OTP screen may show when the provider is a mock. */
-  devHint?: string;
+  /** Optional hint the OTP screen shows for this phone number (demo numbers, test SMS gateway). */
+  devHintFor?(phoneNumber: string): string | undefined;
 }

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MOCK_REPORTS } from '@/data/mock';
+import { getBackendSession } from '@/services/backend/session';
 import { REPORT_BACKEND, ReportSubmitError, getReportService } from '@/services/reports';
 import { localStore } from '@/services/storage/localStore';
 import { STORAGE_KEYS } from '@/services/storage/keys';
@@ -19,12 +20,19 @@ export interface ReportDraft {
   media: ReportMedia[];
   /** ISO string of when the person felt the event. */
   feltAt: string;
+  /** True once the person changed the date or time themselves. Until then it follows "now". */
+  feltAtEdited?: boolean;
   updatedAt: string;
 }
 
-export function emptyDraft(): ReportDraft {
+function nowToTheMinute(): string {
   const now = new Date();
   now.setSeconds(0, 0);
+  return now.toISOString();
+}
+
+export function emptyDraft(): ReportDraft {
+  const now = nowToTheMinute();
   return {
     zoneId: null,
     gps: undefined,
@@ -33,9 +41,37 @@ export function emptyDraft(): ReportDraft {
     visibleSigns: [],
     description: '',
     media: [],
-    feltAt: now.toISOString(),
-    updatedAt: now.toISOString(),
+    feltAt: now,
+    feltAtEdited: false,
+    updatedAt: now,
   };
+}
+
+/** Local history + server view (`my-reports`): server status wins, local-only reports are kept. */
+function mergeServerReports(local: EyewitnessReport[], server: EyewitnessReport[]): EyewitnessReport[] {
+  const out = local.slice();
+  for (const s of server) {
+    const index = out.findIndex((r) => r.id === s.id || (s.serverId !== undefined && r.serverId === s.serverId));
+    if (index === -1) {
+      out.push(s);
+      continue;
+    }
+    const r = out[index];
+    if (r.syncStatus === 'syncing') continue;
+    out[index] = {
+      ...r,
+      syncStatus: 'synced',
+      syncError: undefined,
+      serverId: s.serverId ?? r.serverId,
+      serverStatus: s.serverStatus ?? r.serverStatus,
+      statusLabel: s.statusLabel ?? r.statusLabel,
+      outcome: s.outcome ?? r.outcome,
+      linkedEventId: s.linkedEventId ?? r.linkedEventId,
+      submittedAt: r.submittedAt ?? s.submittedAt,
+      channel: r.channel ?? s.channel,
+    };
+  }
+  return out.sort((a, b) => b.feltAt.localeCompare(a.feltAt));
 }
 
 /** sent: accepted by the server · queued: saved, sent later · failed: refused by the server (not retried). */
@@ -54,9 +90,15 @@ interface ReportsContextValue {
   draft: ReportDraft;
   updateDraft: (patch: Partial<ReportDraft>) => void;
   resetDraft: () => void;
+  /** Call when the report form opens: an untouched draft gets "now" as the time felt. */
+  startReport: () => void;
   reports: EyewitnessReport[];
   queuedCount: number;
   isSyncing: boolean;
+  /** True while the server statuses are being fetched (`my-reports`). */
+  isRefreshing: boolean;
+  /** Fetches the server status of the user's reports (signed in and online only). */
+  refreshFromServer: () => Promise<void>;
   lastSubmitted: EyewitnessReport | null;
   submitDraft: () => Promise<{ report: EyewitnessReport; mode: SubmitMode }>;
   syncQueue: () => Promise<void>;
@@ -75,8 +117,12 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
   const [draft, setDraft] = useState<ReportDraft>(emptyDraft);
   const [reports, setReports] = useState<EyewitnessReport[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSubmitted, setLastSubmitted] = useState<EyewitnessReport | null>(null);
   const syncingRef = useRef(false);
+  const refreshingRef = useRef(false);
+  /** Report ids being sent right now: never send the same report twice at once. */
+  const inFlightRef = useRef<Set<string>>(new Set());
   const retryDelayRef = useRef(RETRY_MIN_MS);
 
   // Hydrate draft + history from disk.
@@ -122,6 +168,33 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     void localStore.remove(STORAGE_KEYS.reportDraft);
   }, []);
 
+  // A draft created when the app opened kept that time: the report then looked an hour old on the
+  // server. Until the person sets the time or starts filling the form, the time felt follows "now".
+  const startReport = useCallback(() => {
+    setDraft((current) => {
+      if (current.feltAtEdited || current.zoneId || current.shaking) return current;
+      return { ...current, feltAt: nowToTheMinute() };
+    });
+  }, []);
+
+  // The local history belongs to one account: when another account signs in, keep only unsent reports.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!hydrated || !userId) return;
+    let cancelled = false;
+    (async () => {
+      const owner = await localStore.get<string>(STORAGE_KEYS.reportOwner);
+      if (cancelled) return;
+      if (owner && owner !== userId) {
+        setReports((current) => current.filter((r) => isPending(r)));
+      }
+      if (owner !== userId) void localStore.set(STORAGE_KEYS.reportOwner, userId);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, userId]);
+
   const upsertReport = useCallback((report: EyewitnessReport) => {
     setReports((current) => {
       const index = current.findIndex((r) => r.id === report.id);
@@ -134,6 +207,8 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
 
   const pushToServer = useCallback(
     async (report: EyewitnessReport): Promise<EyewitnessReport> => {
+      if (inFlightRef.current.has(report.id)) return report;
+      inFlightRef.current.add(report.id);
       // Reports saved before the phone was stored on them fall back to the signed-in user.
       const attempt: EyewitnessReport = { ...report, reporterPhone: report.reporterPhone ?? user?.phoneNumber, syncError: undefined };
       upsertReport({ ...attempt, syncStatus: 'syncing' });
@@ -165,14 +240,48 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
         };
         upsertReport(failed);
         return failed;
+      } finally {
+        inFlightRef.current.delete(report.id);
       }
     },
     [service, upsertReport, user?.phoneNumber],
   );
 
+  const userLanguage = user?.language;
+
+  /** Reads `my-reports` and merges the server statuses. No state is set before the request returns. */
+  const loadServerReports = useCallback(async () => {
+    if (!userId || isOnline !== true || !getBackendSession() || refreshingRef.current) return;
+    refreshingRef.current = true;
+    try {
+      const server = await service.listMine(userId, userLanguage);
+      setReports((current) => mergeServerReports(current, server));
+    } catch (error) {
+      console.warn('[reports] could not read the server status (my-reports)', error);
+    } finally {
+      refreshingRef.current = false;
+    }
+  }, [service, userId, userLanguage, isOnline]);
+
+  /** Pull-to-refresh: same as above, with the spinner. */
+  const refreshFromServer = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await loadServerReports();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [loadServerReports]);
+
+  // Server statuses after sign-in, at launch and when the connection returns.
+  useEffect(() => {
+    if (hydrated && userId && isOnline === true) void loadServerReports();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, userId, isOnline, reconnectCount]);
+
   const syncQueue = useCallback(async () => {
     if (syncingRef.current || isOnline !== true) return;
-    const pending = reports.filter(isPending);
+    const pending = reports.filter((r) => isPending(r) && !inFlightRef.current.has(r.id));
     if (pending.length === 0) return;
     syncingRef.current = true;
     setIsSyncing(true);
@@ -261,16 +370,35 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
       draft,
       updateDraft,
       resetDraft,
+      startReport,
       reports,
       queuedCount,
       isSyncing,
+      isRefreshing,
+      refreshFromServer,
       lastSubmitted,
       submitDraft,
       syncQueue,
       retryReport,
       getReport,
     }),
-    [hydrated, draft, updateDraft, resetDraft, reports, queuedCount, isSyncing, lastSubmitted, submitDraft, syncQueue, retryReport, getReport],
+    [
+      hydrated,
+      draft,
+      updateDraft,
+      resetDraft,
+      startReport,
+      reports,
+      queuedCount,
+      isSyncing,
+      isRefreshing,
+      refreshFromServer,
+      lastSubmitted,
+      submitDraft,
+      syncQueue,
+      retryReport,
+      getReport,
+    ],
   );
 
   return <ReportsContext.Provider value={value}>{children}</ReportsContext.Provider>;
