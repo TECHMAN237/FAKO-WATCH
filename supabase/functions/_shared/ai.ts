@@ -199,7 +199,6 @@ export async function askAi(question: string, context: { event: EventJson | null
     const used = (r.value.usedIds ?? []).filter((id) => allowed.has(id));
     return { answer: r.value.answer, usedIds: used, source: r.model };
   }
-  const ev = context.event;
   const answer = ev
     ? `AI unavailable (${r.ok ? 'answer rejected' : r.reason}). Facts for [${ev.code}]: ${templateExplanation(ev).summary}`
     : `AI unavailable (${r.ok ? 'answer rejected' : r.reason}). ${context.recent.length} event(s) in the last 7 days: ` +
