@@ -142,7 +142,7 @@ return Component; })());</script>
 <span style="font-size: 12px; font-weight: 700; color: #6B5A50">Zones (pre-selected: zones the event affects)</span>
 <div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{r.zoneChips}}" as="z"><button type="button" aria-pressed="{{z.on}}" onClick="{{z.toggle}}" style="{{z.style}}">{{z.name}}</button></sc-for></div>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center"><sc-for list="{{r.channels}}" as="c"><label title="{{c.hint}}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked="{{c.on}}" onChange="{{c.toggle}}" style="width: 18px; height: 18px; accent-color: #8E1B12">{{c.label}}</label></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center"><sc-for list="{{r.channels}}" as="c"><label title="{{c.hint}}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked="{{c.on}}" disabled="{{c.disabled}}" onChange="{{c.toggle}}" style="width: 18px; height: 18px; accent-color: #8E1B12">{{c.label}}<sc-if value="{{c.note}}"><span style="font-size: 11px; font-weight: 600; color: #6B5A50">({{c.note}})</span></sc-if></label></sc-for></div>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid #F1E7DE; padding-top: 12px">
 <div style="font-size: 13px; flex: 1 1 280px; min-width: 0"><strong>{{r.recipients}}</strong><div style="{{r.sendNoteStyle}}">{{r.sendNote}}</div></div>
@@ -192,7 +192,7 @@ return Component; })());</script>
 <section aria-label="Emergency alert test" style="background: #FFFFFF; border: 2px dashed #8E1B12; border-radius: 20px; padding: 16px 18px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
 <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 800"><span style="padding: 2px 8px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 11px; font-weight: 800">DEMO</span> Test Emergency Alert</h2>
-<div style="font-size: 13px; line-height: 1.5; color: #5E524B">Sends a <strong>DEMO</strong> Level 5 critical alert with a simulated approval to the <strong>test numbers</strong> (SMS) and the <strong>test phones</strong> (push with the emergency sound) only. It never reaches subscribers or the public feed. Zones: {{testZones}}.</div>
+<div style="font-size: 13px; line-height: 1.5; color: #5E524B">Sends a <strong>DEMO</strong> Level 5 critical alert with a simulated approval to the <strong>test phones</strong> only (push over the internet, emergency sound). No SMS unless SMS_ALERTS_ENABLED is on. It never reaches subscribers or the public feed. Zones: {{testZones}}.</div>
 <sc-if value="{{testResult}}"><div role="status" style="font-size: 13px; font-weight: 700; color: #1E6B34">{{testResult}}</div></sc-if>
 </div>
 <button type="button" onClick="{{runTest}}" disabled="{{busy}}" style="min-height: 46px; padding: 0 18px; border-radius: 12px; border: 0; background: #8E1B12; color: #FFFFFF; font-size: 14px; font-weight: 800">Test Emergency Alert</button>
@@ -257,12 +257,9 @@ return Component; })());</script>
 <span style="font-size: 12px; font-weight: 700; color: #6B5A50">Target zones (pre-selected: zones the event affects)</span>
 <div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{zones}}" as="z" hint-placeholder-count="6"><button type="button" aria-pressed="{{z.on}}" onClick="{{z.toggle}}" style="{{z.style}}">{{z.name}}</button></sc-for></div>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
-<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked="{{chApp}}" onChange="{{toggleApp}}" style="width: 18px; height: 18px; accent-color: #C9480E">App inbox and push</label>
-<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked="{{chSms}}" onChange="{{toggleSms}}" style="width: 18px; height: 18px; accent-color: #C9480E">SMS (works without data)</label>
-</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center"><sc-for list="{{composeChannels}}" as="c"><label title="{{c.hint}}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><input type="checkbox" checked="{{c.on}}" disabled="{{c.disabled}}" onChange="{{c.toggle}}" style="width: 18px; height: 18px; accent-color: #C9480E">{{c.label}}<sc-if value="{{c.note}}"><span style="font-size: 11px; font-weight: 600; color: #6B5A50">({{c.note}})</span></sc-if></label></sc-for></div>
 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #F1E7DE; padding-top: 16px">
-<div style="font-size: 14px"><strong>{{recipients}}</strong> SMS subscriber(s) in these zones · app inbox for everyone in them<sc-if value="{{composeCritical}}"><div style="margin-top: 4px; font-size: 12px; font-weight: 700; color: #8E1B12">{{composeCriticalNote}}</div></sc-if></div>
+<div style="font-size: 14px"><strong>{{composeTargets}}</strong><sc-if value="{{composeNote}}"><div style="margin-top: 4px; font-size: 12px; font-weight: 700; color: #A12A1B">{{composeNote}}</div></sc-if><sc-if value="{{composeCritical}}"><div style="margin-top: 4px; font-size: 12px; font-weight: 700; color: #8E1B12">{{composeCriticalNote}}</div></sc-if></div>
 <button type="button" onClick="{{send}}" disabled="{{cantSend}}" style="min-height: 48px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; padding: 0 22px; font-size: 15px; font-weight: 800">Send alert (EN + FR)</button>
 </div>
 </sc-if>
@@ -307,15 +304,48 @@ function template(lang, level, conf, zones, originIso) {
 }
 const GSM = /^[A-Za-z0-9 @£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\[~\]|€]*$/;
 function segments(text) { const g = GSM.test(text); const per = g ? (text.length <= 160 ? 160 : 153) : (text.length <= 70 ? 70 : 67); return { gsm: g, parts: Math.max(1, Math.ceil(text.length / per)) }; }
-// Danger alerts (AI-recommended): phone delivery funnel, reported by the app through alert-ack.
-function phoneStats(dl) { return 'Phones: ' + dl.sent + ' sent · ' + dl.delivered + ' delivered · ' + dl.opened + ' opened · ' + dl.stopped + ' alarm stopped · ' + dl.safe + ' safe'; }
-function dangerActive(a) { return !!a && (a.severity == null || a.severity === 'danger') && (a.status === 'sent' || a.status === 'queued') && !a.cancelledAt && !!a.expiresAt && Date.parse(a.expiresAt) > Date.now(); }
+// Online danger alerts: per-channel delivery, reported by the app through alert-ack (push / Realtime / HTTPS check).
+function channelStats(dl) {
+  const push = dl.pushTargets
+    ? 'Push ' + (dl.pushMocked ? dl.pushMocked + ' mocked' : dl.pushSent + ' sent') + (dl.pushFailed ? ', ' + dl.pushFailed + ' failed' : '') + (dl.pushPending ? ', ' + dl.pushPending + ' pending' : '') + ' of ' + dl.pushTargets
+    : 'Push: no registered phone';
+  return push + ' · received by push ' + dl.viaPush + ' · Realtime ' + dl.viaRealtime + ' · HTTPS check ' + dl.viaHttps
+    + ' · opened ' + dl.opened + ' · alarm stopped ' + dl.stopped + ' · I\'m safe ' + dl.safe + ' · SMS ' + (dl.sms || 0);
+}
+function dangerActive(a) { return !!a && (a.status === 'sent' || a.status === 'queued') && !a.cancelledAt && !!a.expiresAt && Date.parse(a.expiresAt) > Date.now(); }
 const VERDICT = { real_tremor: 'real tremor', likely_tremor: 'likely tremor', unverified: 'unverified', noise: 'noise' };
 const REC_ST = { pending: 'background: #FFF1D6; color: #7A4A00', approved: 'background: #E7F4EA; color: #1E6B34', sent: 'background: #E7F4EA; color: #1E6B34',
   dismissed: 'background: #EEE9E4; color: #4F453F', expired: 'background: #EEE9E4; color: #4F453F' };
-const CHANNELS = [['danger', 'Danger alert (siren, full screen)', 'Loud alarm on the app even on silent (Android channel "danger_alerts"); the person taps "I\'m safe" to stop it.'],
-  ['push', 'Push notification', 'A normal notification, without the alarm.'],
-  ['sms', 'SMS', 'Works without data. Exercise: test numbers only.']];
+// Alerts go online (HTTPS / TLS). In-app is always on; SMS only when SMS_ALERTS_ENABLED=true, never for exercises.
+const CHANNELS = [['inapp', 'In-app danger alert (internet)', 'The red full-screen alert with the siren in the app, through Supabase Realtime (within seconds while the app is open) and the HTTPS check (start, resume, every 30 s). Always on.'],
+  ['push', 'Push notification (internet)', 'Expo push over HTTPS, high priority, Android channel "danger_alerts": wakes the app in the background or closed.'],
+  ['sms', 'SMS (offline fallback)', 'Works without data. Real alerts only.']];
+function smsChannelNote(exercise, smsEnabled) {
+  return exercise ? 'Disabled – exercises are never sent by SMS' : !smsEnabled ? 'Disabled – enable SMS_ALERTS_ENABLED to use' : '';
+}
+/** One checkbox row per channel; in-app is required, SMS is off unless allowed. */
+function channelRows(sel, exercise, smsEnabled, busy, toggle) {
+  return CHANNELS.map(([k, label, hint]) => {
+    const smsOff = k === 'sms' && !!smsChannelNote(exercise, smsEnabled);
+    const required = k === 'inapp';
+    return { label, hint: k === 'sms' && smsOff ? smsChannelNote(exercise, smsEnabled) : hint, on: required || (sel.has(k) && !smsOff),
+      disabled: required || smsOff || busy, note: required ? 'required' : smsOff ? smsChannelNote(exercise, smsEnabled) : '',
+      toggle: () => { if (!required && !smsOff) toggle(k); } };
+  });
+}
+/** The channels actually sent: in-app always, push when ticked, SMS only when allowed and ticked. */
+function channelsToSend(sel, exercise, smsEnabled) {
+  return ['inapp'].concat(sel.has('push') ? ['push'] : [], sel.has('sms') && !smsChannelNote(exercise, smsEnabled) ? ['sms'] : []);
+}
+/** "This alert will be sent online (push + in-app) to N devices in <zones>." */
+async function onlineSummary(zones, zonesTxt, exercise, channels) {
+  let t = null;
+  try { t = await A.rpc('count_danger_targets', { p_zones: zones, p_exercise: exercise }); } catch (e) { /* count unavailable: say so */ }
+  const how = channels.includes('push') ? 'push + in-app' : 'in-app';
+  return 'This alert will be sent online (' + how + ') to ' + (t ? t.devices : '?') + ' device(s) in ' + zonesTxt + '.'
+    + (t ? '\nIn-app (Realtime + HTTPS check): ' + t.accounts + ' account(s)' + (exercise ? ' (test accounts only).' : '.') : '')
+    + (channels.includes('sms') ? '\nSMS: yes (SMS_ALERTS_ENABLED is on).' : '\nNo SMS.');
+}
 // Map thumbnail (no tiles): zones and the engine's epicentre on a 220×140 px box, same scale on both axes.
 function thumb(zones, r) {
   const W = 220, H = 140, PAD = 16;
@@ -345,8 +375,12 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { rule: null, draft: null, alerts: [], outbox: [], events: [], zones: [], subscribers: [], eventId: new URLSearchParams(location.search).get('event'),
-      lang: 'en', level: 3, sel: null, edits: {}, chApp: true, chSms: true, busy: false, error: null, role: '', testResult: '',
-      recs: [], recError: null, recEdits: {}, recLang: {} };
+      lang: 'en', level: 3, sel: null, edits: {}, cch: new Set(['inapp', 'push']), busy: false, error: null, role: '', testResult: '',
+      recs: [], recError: null, recEdits: {}, recLang: {}, cfg: {} };
+    // smsAlertsEnabled decides whether the SMS boxes can be ticked (the server checks it again).
+    A.config().then((cfg) => this.setState({ cfg: cfg || {} })).catch(() => {});
+    // Push statuses (push_queue) are not streamed: while an online alert is active, refresh its stats every 10 s.
+    setInterval(() => { if (!document.hidden && this.state.alerts.some(dangerActive)) this.load(); }, 10000);
     Promise.all([A.zones(), A.rpc('get_subscribers').catch(() => [])]).then(([zones, subscribers]) => this.setState({ zones: zones.filter((z) => z.id !== 'other'), subscribers })).catch(() => {});
     // The role decides who may approve a critical alert (the database checks it again).
     FakoAuth.client().auth.getUser().then((r) => this.setState({ role: (r.data.user && r.data.user.app_metadata && r.data.user.app_metadata.role) || '' })).catch(() => {});
@@ -382,7 +416,7 @@ class Component extends DCLogic {
     const pair = (o) => ({ en: (o && o.en) || '', fr: (o && o.fr) || '' });
     const tips = dr.safety_tips || {};
     return { title: pair(dr.title), body: pair(dr.body), sms: pair(dr.sms), tips: { en: (tips.en || []).join('\n'), fr: (tips.fr || []).join('\n') },
-      zones: (r.zones || []).slice(), channels: ['danger', 'sms'] };
+      zones: (r.zones || []).slice(), channels: ['inapp', 'push'] };
   }
   patchEdit(r, fn) {
     const cur = this.state.recEdits[r.id] || this.baseEdit(r);
@@ -430,14 +464,15 @@ class Component extends DCLogic {
       if (!zonesSel.size) problems.push('Pick at least one zone');
       if (!chSel.size) problems.push('Pick at least one channel');
       const smsLen = e.sms[lang].length, seg = segments(e.sms[lang]);
-      const subs = s.subscribers.filter((x) => x.active && x.role === 'resident' && (x.zones.includes('all') || x.zones.some((z) => zonesSel.has(z)))).length;
-      const chTxt = CHANNELS.filter(([k]) => chSel.has(k)).map(([, label]) => label).join(', ') || '—';
-      const recipients = exercise ? 'EXERCISE: test phones and test numbers only. Nobody else receives it.'
-        : 'Real alert: app users in ' + zonesTxt + (chSel.has('sms') ? ' · ' + subs + ' SMS subscriber(s)' : '');
+      const smsEnabled = !!(s.cfg && s.cfg.smsAlertsEnabled);
+      const sendChannels = channelsToSend(chSel, exercise, smsEnabled);
+      const chTxt = CHANNELS.filter(([k]) => sendChannels.includes(k)).map(([, label]) => label).join(', ');
+      const recipients = exercise ? 'EXERCISE, online only: test accounts (push to test phones + in-app). Nobody else receives it.'
+        : 'Real alert, online: app users in ' + zonesTxt + ' (in-app' + (sendChannels.includes('push') ? ' + push' : '') + ')' + (sendChannels.includes('sms') ? ' + SMS' : '');
       const sendNote = !r.analystConfirmed ? 'Send stays off until an analyst confirms the event (Analyst column).'
         : problems.length ? problems.join(' · ') + '.'
-        : exercise ? 'Expires 2 hours after sending. "[EXERCISE]" / "[EXERCICE]" is added to every message.'
-        : 'Needs ALERTS_LIVE=true on the server and typing SEND. Expires 2 hours after sending.';
+        : exercise ? 'Sent online, expires 2 hours after sending. "[EXERCISE]" / "[EXERCICE]" is added to every message. No SMS.'
+        : 'Needs ALERTS_LIVE=true on the server and typing SEND. Sent online, expires 2 hours after sending.';
       const messages = () => {
         const m = { title: { en: e.title.en.trim(), fr: e.title.fr.trim() }, body: { en: e.body.en.trim(), fr: e.body.fr.trim() }, sms: { en: e.sms.en.trim(), fr: e.sms.fr.trim() } };
         const te = tipsOf('en'), tf = tipsOf('fr');
@@ -494,14 +529,15 @@ class Component extends DCLogic {
             toggle: () => this.patchEdit(r, (cur) => ({ zones: on ? cur.zones.filter((x) => x !== z.id) : cur.zones.concat(z.id) })),
             style: 'min-height: 34px; border-radius: 999px; padding: 0 12px; font-size: 12px; font-weight: 700; border: 1px solid ' + (on ? '#8E1B12' : '#E3D6CB') + '; background: ' + (on ? '#FDECEA' : '#FFFFFF') + '; color: ' + (on ? '#8E1B12' : '#2A1D17') };
         }),
-        channels: CHANNELS.map(([k, label, hint]) => ({ label, hint, on: chSel.has(k),
-          toggle: () => this.patchEdit(r, (cur) => ({ channels: cur.channels.includes(k) ? cur.channels.filter((x) => x !== k) : cur.channels.concat(k) })) })),
+        channels: channelRows(chSel, exercise, smsEnabled, s.busy,
+          (k) => this.patchEdit(r, (cur) => ({ channels: cur.channels.includes(k) ? cur.channels.filter((x) => x !== k) : cur.channels.concat(k) }))),
         recipients, sendNote, sendNoteStyle: 'margin-top: 2px; font-size: 12px; color: ' + (!r.analystConfirmed || problems.length ? '#A12A1B' : '#5E524B'),
         sendDisabled: s.busy || !r.analystConfirmed || problems.length > 0,
         sendTitle: !r.analystConfirmed ? 'Confirm the event first (Analyst column)' : problems.join(' · '),
         sendLabel: exercise ? 'Send exercise alert' : 'Send alert',
-        send: () => {
-          const summary = 'Send a Level ' + r.level + ' DANGER alert' + (exercise ? ' (EXERCISE)' : '') + '?\n\nRecipients: ' + recipients + '\nChannels: ' + chTxt + '\nZones: ' + zonesTxt + '\nExpires: 2 hours after sending';
+        send: async () => {
+          const online = await onlineSummary([...zonesSel], zonesTxt, exercise, sendChannels);
+          const summary = 'Send a Level ' + r.level + ' DANGER alert' + (exercise ? ' (EXERCISE)' : '') + '?\n\n' + online + '\nChannels: ' + chTxt + '\nExpires: 2 hours after sending';
           let word;
           if (exercise) { if (!confirm(summary)) return; }
           else {
@@ -510,8 +546,8 @@ class Component extends DCLogic {
             if (t.trim() !== 'SEND') { A.toast('Not sent: type SEND exactly to confirm a real alert.', 'error'); return; }
             word = 'SEND';
           }
-          this.run((res) => (exercise ? 'Exercise alert sent: ' : 'Danger alert sent: ') + ((res && res.push && res.push.devices) || 0) + ' phone(s)' + (res && res.sms ? ' + SMS' : ''), async () => {
-            const res = await A.fn('send-alert', { recommendationId: r.id, messages: messages(), zones: [...zonesSel], channels: [...chSel], confirm: word });
+          this.run((res) => (exercise ? 'Exercise alert sent online: ' : 'Danger alert sent online: ') + ((res && res.push && res.push.devices) || 0) + ' phone(s) by push + in-app' + (res && res.sms ? ' + SMS' : ''), async () => {
+            const res = await A.fn('send-alert', { recommendationId: r.id, messages: messages(), zones: [...zonesSel], channels: sendChannels, confirm: word });
             this.dropEdit(r.id);
             return res;
           });
@@ -532,7 +568,7 @@ class Component extends DCLogic {
         title: (r.eventCode || 'Event') + ' · Level ' + r.level, exercise: !!r.isExercise,
         by: (r.status === 'sent' ? 'Sent' : r.status === 'dismissed' ? 'Dismissed' : r.status.charAt(0).toUpperCase() + r.status.slice(1))
           + ' by ' + (r.decidedBy || (r.status === 'sent' ? 'automatic mode' : 'staff')) + (r.decidedAt ? ' · ' + A.dateTime(r.decidedAt) : ''),
-        stats: dl ? phoneStats(dl) + (al.smsDelivered ? ' · SMS ' + al.smsDelivered : '') + (al.cancelledAt ? ' · all clear ' + A.time(al.cancelledAt) : '') : '',
+        stats: dl ? channelStats(dl) + (al.cancelledAt ? ' · all clear ' + A.time(al.cancelledAt) : '') : '',
         reason: r.status === 'dismissed' ? r.dismissReason || '' : '',
         canCancel: dangerActive(al),
         cancel: () => this.allClear(al.id, (r.eventCode || 'Danger alert') + ' · Level ' + r.level, !!r.isExercise)
@@ -578,6 +614,9 @@ class Component extends DCLogic {
     const perDay = s.events.length / 7;
     const recipients = s.subscribers.filter((x) => x.active && x.role === 'resident' && (x.zones.includes('all') || x.zones.some((z) => sel.has(z)))).length;
     const isExercise = (a) => a.exercise === true || /^\[EXERCISE\]/.test((a.messages && a.messages.en) || '');
+    const smsEnabled = !!(s.cfg && s.cfg.smsAlertsEnabled);
+    const composeExercise = !!ev && (ev.provenance === 'simulator' || !!ev.runId);
+    const composeConfirmed = !!ev && !!ev.analystOverride && ev.status === 'confirmed';
     return {
       error: s.error, busy: s.busy,
       modeLabel: A.lowBandwidth() ? 'Low bandwidth · updates every 60 s' : 'Live',
@@ -658,16 +697,30 @@ class Component extends DCLogic {
         return { name: z.name, on: String(on), toggle: () => { const n = new Set(sel); if (on) n.delete(z.id); else n.add(z.id); this.setState({ sel: n, edits: {} }); },
           style: 'min-height: 38px; border-radius: 999px; padding: 0 14px; font-size: 13px; font-weight: 700; border: 1px solid ' + (on ? '#C9480E' : '#E3D6CB') + '; background: ' + (on ? '#FFF3EA' : '#FFFFFF') + '; color: ' + (on ? '#9E3808' : '#2A1D17') };
       }),
-      chApp: s.chApp, chSms: s.chSms, toggleApp: () => this.setState({ chApp: !s.chApp }), toggleSms: () => this.setState({ chSms: !s.chSms }),
-      recipients,
+      composeChannels: channelRows(s.cch, composeExercise, smsEnabled, s.busy, (k) => { const n = new Set(s.cch); if (n.has(k)) n.delete(k); else n.add(k); this.setState({ cch: n }); }),
+      composeTargets: !ev ? '' : composeExercise
+        ? 'EXERCISE, online only: test accounts (push to test phones + in-app)'
+        : 'Online: app users in these zones (in-app' + (s.cch.has('push') ? ' + push' : '') + ')' + (channelsToSend(s.cch, false, smsEnabled).includes('sms') ? ' + ' + recipients + ' SMS subscriber(s)' : ''),
+      composeNote: ev && !composeConfirmed ? 'Confirm the event first (Events page): an alert needs an analyst-confirmed event.' : '',
       composeCritical: !!ev && s.level >= d.critLvl && ev.confidence >= d.critConf,
-      composeCriticalNote: isAdmin ? 'Critical alert: sending it records your approval.' : 'Critical alert: it will wait for an administrator’s approval.',
-      cantSend: s.busy || !ev || sel.size === 0 || (!s.chApp && !s.chSms) || seg.parts > 2,
-      send: () => {
+      composeCriticalNote: isAdmin ? 'Critical alert: sending it records your decision as administrator.' : 'Critical alert: only an administrator can send it.',
+      cantSend: s.busy || !ev || !composeConfirmed || sel.size === 0 || seg.parts > 2 || (!!ev && s.level >= d.critLvl && ev.confidence >= d.critConf && !isAdmin),
+      send: async () => {
         const zonesTxt = [...sel].map((z) => names[z] || z).join(', ');
-        const messages = { en: s.edits.en ?? template('en', s.level, ev.confidence, zonesTxt, ev.originTime), fr: s.edits.fr ?? template('fr', s.level, ev.confidence, zonesTxt, ev.originTime) };
-        if (!confirm('Send this Level ' + s.level + ' alert to ' + zonesTxt + ' in English and French?')) return;
-        this.run('Alert queued for sending', () => A.rpc('compose_alert', { p_event_id: ev.id, p_level: s.level, p_zones: [...sel], p_messages: messages, p_channels: [s.chSms ? 'sms' : null, s.chApp ? 'app' : null].filter(Boolean) }));
+        const text = { en: s.edits.en ?? template('en', s.level, ev.confidence, zonesTxt, ev.originTime), fr: s.edits.fr ?? template('fr', s.level, ev.confidence, zonesTxt, ev.originTime) };
+        const channels = channelsToSend(s.cch, composeExercise, smsEnabled);
+        const online = await onlineSummary([...sel], zonesTxt, composeExercise, channels);
+        const summary = 'Send this Level ' + s.level + ' alert' + (composeExercise ? ' (EXERCISE)' : '') + ' in English and French?\n\n' + online;
+        let word;
+        if (composeExercise) { if (!confirm(summary)) return; }
+        else {
+          const t = prompt(summary + '\n\nThis is a REAL public alert. Type SEND to confirm.');
+          if (t === null) return;
+          if (t.trim() !== 'SEND') { A.toast('Not sent: type SEND exactly to confirm a real alert.', 'error'); return; }
+          word = 'SEND';
+        }
+        this.run((res) => 'Alert sent online: ' + ((res && res.push && res.push.devices) || 0) + ' phone(s) by push + in-app' + (res && res.sms ? ' + SMS' : ''),
+          () => A.fn('send-alert', { compose: { eventId: ev.id, level: s.level, zones: [...sel], text, channels, confirm: word } }));
       },
       noHistory: s.alerts.length === 0, hasHistory: s.alerts.length > 0,
       history: s.alerts.map((a) => ({
@@ -677,7 +730,7 @@ class Component extends DCLogic {
         delivered: a.status === 'sent' ? a.delivered + ' / ' + a.recipients + (a.smsDelivered ? ' · ' + a.smsDelivered + ' SMS confirmed' : '') + (a.smsFailed ? ' · ' + a.smsFailed + ' failed' : '') : '—',
         by: byOf(a),
         danger: a.severity === 'danger',
-        phones: a.deliveries ? phoneStats(a.deliveries) : '',
+        phones: a.deliveries ? channelStats(a.deliveries) : '',
         canCancel: dangerActive(a),
         cancel: () => this.allClear(a.id, (a.eventCode || 'Danger alert') + ' · Level ' + a.level, isExercise(a))
       })),
