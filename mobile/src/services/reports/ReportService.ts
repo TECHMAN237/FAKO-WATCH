@@ -1,4 +1,4 @@
-import { EyewitnessReport, ReportOutcome, ReportServerStatus } from '@/types/models';
+import { EyewitnessReport, Language, ReportOutcome, ReportServerStatus } from '@/types/models';
 
 export interface SubmitReportResult {
   serverId: string;
@@ -35,5 +35,6 @@ export class ReportSubmitError extends Error {
  */
 export interface ReportService {
   submit(report: EyewitnessReport): Promise<SubmitReportResult>;
-  listMine(userId: string): Promise<EyewitnessReport[]>;
+  /** The user's reports as the server sees them (status, linked event). Empty when not signed in. */
+  listMine(userId: string, language?: Language): Promise<EyewitnessReport[]>;
 }

@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ArrowRight, LocateFixed, MapPin, Trash2 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ReportProgress } from '@/components/report/ReportProgress';
 import { ZoneSelector } from '@/components/report/ZoneSelector';
@@ -16,9 +16,16 @@ import { locationStepSchema } from '@/validation/report';
 /** Step 1 — Where did you feel it? */
 export default function ReportLocationScreen() {
   const router = useRouter();
-  const { draft, updateDraft, resetDraft } = useReports();
+  const { draft, updateDraft, resetDraft, startReport } = useReports();
   const [error, setError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+
+  // Opening the form on a fresh draft sets the time felt to now (not when the app was opened).
+  useFocusEffect(
+    useCallback(() => {
+      startReport();
+    }, [startReport]),
+  );
 
   const hasDraftContent = draft.zoneId || draft.shaking || draft.description || draft.media.length > 0;
 

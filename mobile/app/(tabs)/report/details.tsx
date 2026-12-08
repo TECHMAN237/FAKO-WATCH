@@ -136,7 +136,7 @@ export default function ReportDetailsScreen() {
           value={feltAt}
           onChange={(d) => {
             setErrors((e) => ({ ...e, feltAt: undefined }));
-            updateDraft({ feltAt: d.toISOString() });
+            updateDraft({ feltAt: d.toISOString(), feltAtEdited: true });
           }}
           error={errors.feltAt}
         />

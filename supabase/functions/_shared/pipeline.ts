@@ -6,6 +6,11 @@ import { runTask } from './ai/index.ts';
 import { loadEventContext } from './ai/context-loader.ts';
 import type { ExplainEventOut } from './ai/schemas.ts';
 import { hashString } from './geo.ts';
+import { evaluateRecommendation } from './recommend.ts';
+
+/** At most one AI analysis every 5 s per event (mission rule); a newer update waits for the gap instead of being lost. */
+export const ANALYSIS_MIN_GAP_MS = 5000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 export async function runFusionWindow(fromIso: string, toIso: string, reason: string) {
   const started = Date.now();
@@ -74,7 +79,12 @@ export async function evaluateAlertsFor(eventId: string) {
 
   const names = (ids: string[]) => ids.map((id) => zones?.find((z) => z.id === id)?.name ?? id);
   const done: string[] = [];
+  // 'ai_recommended' mode (default): the rules no longer send public or responder alerts on their own; the
+  // recommendation engine (recommend.ts) proposes a danger alert and a person sends it. Staff notifications stay.
+  const { data: modeRow } = await db().from('alert_rules').select('mode').eq('active', true).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+  const humanApproval = (modeRow?.mode ?? 'ai_recommended') === 'ai_recommended';
   for (const a of actions) {
+    if (humanApproval && a.type !== 'notify') { done.push(`${a.type}:held_for_recommendation`); continue; }
     if (a.type === 'notify') {
       await db().from('notifications').insert({
         kind: a.kind, severity: a.kind === 'approval_needed' || a.kind === 'instrument_only_page' ? 'critical' : 'warning',
@@ -104,20 +114,37 @@ export async function evaluateAlertsFor(eventId: string) {
  * Context from the database (ai/context-loader.ts); the answer is checked against the engine's numbers and
  * replaced by a template when it differs. ai_flags keeps plain strings for older clients; ai_analysis holds all.
  */
-export async function explainIfNeeded(eventId: string, force = false, language: 'en' | 'fr' = 'en') {
+export async function explainIfNeeded(eventId: string, force = false, language: 'en' | 'fr' = 'en', opts: { trigger?: string; final?: boolean } = {}) {
   const ev = await rpc<Record<string, any>>('event_json', { p_id: eventId, p_full: true });
   if (!ev || ev.status === 'noise') return 'skipped';
   const inputHash = hashString(JSON.stringify([ev.level, ev.confidence, ev.status, ev.classification, ev.stationCount, ev.seismoscopeCount,
     ev.linkedReportCount, ev.provisional, ev.visibleSigns, ev.confidenceBreakdown, ev.uncertaintyRadiusKm, language])).toString(36);
-  const { data: row } = await db().from('events').select('ai_input_hash').eq('id', eventId).maybeSingle();
+  const { data: row } = await db().from('events').select('ai_input_hash, run_id').eq('id', eventId).maybeSingle();
   if (!force && row?.ai_input_hash === inputHash) return 'unchanged';
+  if (!opts.final) {
+    const { data: last } = await db().from('ai_analyses').select('created_at').eq('event_id', eventId).order('seq', { ascending: false }).limit(1).maybeSingle();
+    if (last) await sleep(ANALYSIS_MIN_GAP_MS - (Date.now() - Date.parse(last.created_at)));
+    // After a Stop, the only analysis of the run is the final one (simulation-stop); the database refuses others too.
+    if (row?.run_id) {
+      const { data: run } = await db().from('simulation_runs').select('status').eq('id', row.run_id).maybeSingle();
+      if (run && (run.status === 'stopping' || run.status === 'stopped')) return 'run_stopped';
+    }
+  }
   const ctx = await loadEventContext(eventId);
   if (!ctx) return 'skipped';
   // Runs in the background after fusion: the event context is large, so it gets a longer budget per attempt.
+  const t0 = Date.now();
   const r = await runTask<ExplainEventOut>('EXPLAIN_EVENT', { context: ctx, language, audience: 'analyst', timeoutMs: 10000 });
   await db().from('events').update({
     ai_summary: r.output.summary, ai_flags: r.output.flags.map((f) => f.text), ai_source: r.source, ai_input_hash: inputHash, ai_updated_at: new Date().toISOString(),
     ai_analysis: { ...r.output, source: r.source, rejected: r.rejected, adjusted: r.adjusted, language },
   }).eq('id', eventId);
+  // One row per analysis: the engine's values are snapshotted by the database, never taken from the AI. A rejected
+  // or timed-out answer is stored as the template it was replaced with, flagged (source "template:…").
+  await rpc('record_ai_analysis', {
+    p_event: eventId, p_verdict: r.output.verdict, p_summary: r.output.summary, p_flags: r.output.flags, p_source: r.source,
+    p_rejected: r.rejected, p_latency_ms: Date.now() - t0, p_input_hash: inputHash, p_trigger: opts.trigger ?? (force ? 'manual' : 'fusion'),
+  }).catch((e) => console.error('record_ai_analysis', e));
+  await evaluateRecommendation(eventId, opts.final ? 'final_analysis' : 'analysis').catch((e) => console.error('evaluateRecommendation', e));
   return r.source;
 }

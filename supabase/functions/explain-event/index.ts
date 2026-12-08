@@ -11,7 +11,7 @@ import { modelChain, probeModels } from '../_shared/ai/gemini.ts';
 
 serve(async (req) => {
   await requireInternalOrUser(req, ['admin', 'analyst']);
-  const b = await readJson(req) as { eventId?: string; force?: boolean; language?: string; diagnose?: boolean; probe?: string[] };
+  const b = await readJson(req) as { eventId?: string; force?: boolean; language?: string; diagnose?: boolean; probe?: string[]; trigger?: string; final?: boolean };
   if (b.diagnose) {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': env('GEMINI_API_KEY') } });
     const body = res.ok ? await res.json() : null;
@@ -23,7 +23,9 @@ serve(async (req) => {
   }
   if (!b.eventId) throw new HttpError(400, 'validation_failed', [{ field: 'eventId', message: 'required' }]);
   const language = b.language === 'fr' ? 'fr' : 'en';
-  const result = await explainIfNeeded(b.eventId, b.force ?? true, language);
+  // Each analysis is also stored in ai_analyses (one row per analysis, engine values snapshotted by the database).
+  const trigger = typeof b.trigger === 'string' && /^[a-z_]{2,30}$/.test(b.trigger) ? b.trigger : undefined;
+  const result = await explainIfNeeded(b.eventId, b.force ?? true, language, { trigger, final: b.final === true });
   const { data } = await db().from('events').select('ai_summary, ai_flags, ai_source, ai_updated_at, ai_analysis').eq('id', b.eventId).maybeSingle();
   if (!data) throw new HttpError(404, 'not_found');
   return json({ eventId: b.eventId, result, summary: data.ai_summary, flags: data.ai_flags, analysis: data.ai_analysis, source: data.ai_source, updatedAt: data.ai_updated_at });

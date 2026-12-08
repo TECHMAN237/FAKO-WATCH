@@ -24,6 +24,12 @@
     "fusion-run": { "verify_jwt": false },
     "evaluate-alerts": { "verify_jwt": false },
     "send-alert": { "verify_jwt": false },
+    // AI-recommended danger alerts: alert-ack (citizen session or known push token), alerts-active (citizen session,
+    // the app's HTTPS check), alert-cancel (staff), evaluate-recommendation (internal or staff). Each checks its caller.
+    "alert-ack": { "verify_jwt": false },
+    "alerts-active": { "verify_jwt": false },
+    "alert-cancel": { "verify_jwt": false },
+    "evaluate-recommendation": { "verify_jwt": false },
     "explain-event": { "verify_jwt": false },
     "ask-ai": { "verify_jwt": false },
     "get-config": { "verify_jwt": false },

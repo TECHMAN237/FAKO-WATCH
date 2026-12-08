@@ -11,6 +11,9 @@ serve(async (req) => {
     alertLanguages: env('ALERT_LANGUAGES', 'en,fr').split(','),
     smsProvider: env('SMS_PROVIDER', 'mock'),
     alertsLive: env('ALERTS_LIVE', 'false') === 'true',
+    // Outgoing alerts by SMS (the Alerts page enables its SMS box only when true). Alerts go online otherwise.
+    smsAlertsEnabled: env('SMS_ALERTS_ENABLED', 'false') === 'true',
+    pushProvider: env('PUSH_PROVIDER', 'mock') === 'expo' ? 'expo' : 'mock',
     testNumbersConfigured: env('SMS_TEST_NUMBERS').split(',').filter((s) => s.trim()).length,
     smsKeyword: env('SMS_KEYWORD', 'FAKO'),
     aiModel: env('GEMINI_MODEL', 'gemini-flash-lite-latest'),

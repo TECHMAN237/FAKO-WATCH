@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, ChevronRight } from 'lucide-react-native';
+import { CalendarDays, CheckCircle2, ChevronRight, FileText } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SeismicIcon } from '@/components/activity/SeismicIcon';
@@ -25,6 +25,12 @@ function iconFor(n: AppMessage) {
       return (
         <View style={[styles.iconFrame, { backgroundColor: colors.successSoft }]}>
           <CheckCircle2 size={22} color={colors.success} />
+        </View>
+      );
+    case 'report_update':
+      return (
+        <View style={[styles.iconFrame, { backgroundColor: colors.primarySoft }]}>
+          <FileText size={22} color={colors.primaryDeep} />
         </View>
       );
     case 'activity':

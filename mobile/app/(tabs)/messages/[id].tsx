@@ -15,10 +15,14 @@ import { getContentService } from '@/services/content/ContentService';
 import { useAuth } from '@/store/AuthProvider';
 import { useContent } from '@/store/ContentProvider';
 import { colors, radius, spacing, typography } from '@/theme';
-import { ACTIVITY_CLASSIFICATION, Alert as AlertModel, Language, WeeklyReport } from '@/types/models';
+import { ACTIVITY_CLASSIFICATION, Alert as AlertModel, AppMessage, Language, WeeklyReport } from '@/types/models';
 import { formatDateTime, formatPeriod } from '@/utils/date';
 
-type Detail = { kind: 'alert'; alert: AlertModel } | { kind: 'weekly'; report: WeeklyReport } | { kind: 'missing' };
+type Detail =
+  | { kind: 'alert'; alert: AlertModel }
+  | { kind: 'weekly'; report: WeeklyReport }
+  | { kind: 'update'; message: AppMessage }
+  | { kind: 'missing' };
 
 /** Alert Details / Weekly Report details, opened from the Messages inbox or Home. */
 export default function MessageDetailScreen() {
@@ -39,7 +43,9 @@ export default function MessageDetailScreen() {
     const service = getContentService();
     const language = user?.language ?? 'en';
     (async () => {
-      if (Message.alertId) {
+      if (Message.kind === 'report_update') {
+        setDetail({ kind: 'update', message: Message });
+      } else if (Message.alertId) {
         const alert = await service.getAlert(Message.alertId, language);
         if (!cancelled) setDetail(alert ? { kind: 'alert', alert } : { kind: 'missing' });
       } else if (Message.weeklyReportId) {
@@ -56,7 +62,7 @@ export default function MessageDetailScreen() {
   }, [Message?.id]);
 
   const share = async () => {
-    if (!detail || detail.kind === 'missing') return;
+    if (!detail || detail.kind === 'missing' || detail.kind === 'update') return;
     const fr = user?.language === 'fr';
     const message = detail.kind === 'alert' ? (fr ? detail.alert.messageFr : detail.alert.messageEn) : fr ? detail.report.summaryFr : detail.report.summaryEn;
     try {
@@ -66,7 +72,7 @@ export default function MessageDetailScreen() {
     }
   };
 
-  const title = Message?.kind === 'weekly' ? 'Weekly Report' : 'Alert Details';
+  const title = Message?.kind === 'weekly' ? 'Weekly Report' : Message?.kind === 'report_update' ? 'Your Report' : 'Alert Details';
 
   return (
     <View style={styles.root}>
@@ -75,13 +81,22 @@ export default function MessageDetailScreen() {
         showBack
         backFallbackHref="/(tabs)/messages"
         style={styles.header}
-        right={detail && detail.kind !== 'missing' ? <IconButton accessibilityLabel="Share" onPress={() => void share()} icon={<Share2 size={22} color={colors.text} />} /> : null}
+        right={detail && (detail.kind === 'alert' || detail.kind === 'weekly') ? <IconButton accessibilityLabel="Share" onPress={() => void share()} icon={<Share2 size={22} color={colors.text} />} /> : null}
       />
       <Screen withTabBar>
         {!detail ? (
           <LoadingState message="Loading details…" />
         ) : detail.kind === 'missing' ? (
           <EmptyState title="Message not found" message="This update is no longer available." action={<PrimaryButton label="Back to Messages" onPress={() => router.navigate('/(tabs)/messages')} />} />
+        ) : detail.kind === 'update' ? (
+          <View>
+            <Card tone="soft" style={styles.identCard}>
+              <Text style={styles.identLabel}>{detail.message.title}</Text>
+              <Text style={styles.paragraph}>{detail.message.body || detail.message.headline}</Text>
+              <Text style={styles.updateTime}>{formatDateTime(detail.message.sentAt)}</Text>
+            </Card>
+            <PrimaryButton label="See my reports" onPress={() => router.navigate('/(tabs)/(home)/reports')} style={styles.updateButton} />
+          </View>
         ) : detail.kind === 'alert' ? (
           <AlertDetails alert={detail.alert} language={user?.language ?? 'en'} />
         ) : (
@@ -222,6 +237,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   header: { paddingHorizontal: spacing.md },
   identCard: { paddingVertical: spacing.lg },
+  updateTime: { ...typography.caption, marginTop: spacing.md },
+  updateButton: { marginTop: spacing.xl },
   exercise: { borderWidth: 2, borderColor: colors.text, borderStyle: 'dashed', borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md, backgroundColor: '#FFF6D6' },
   exerciseTitle: { fontSize: 15, fontWeight: '900', color: colors.text, letterSpacing: 0.5 },
   exerciseText: { ...typography.caption, color: colors.text, marginTop: 2 },

@@ -20,6 +20,7 @@ import { ingestStationReadings, sensorByCode } from '../_shared/stations.ts';
 import { ingestSeismoscopeReadings } from '../_shared/scopes.ts';
 import { ingestReport } from '../_shared/ingest.ts';
 import { normalizePhone } from '../_shared/phone.ts';
+import { callFunction } from '../_shared/internal.ts';
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
@@ -32,11 +33,12 @@ const hhmmss = (ms: number) => new Date(ms + 3600_000).toISOString().slice(11, 1
 
 /** Thrown when the run was stopped from the dashboard (simulation-stop): the background work ends quietly. */
 class Stopped extends Error { constructor() { super('stopped'); } }
-/** True when the run was stopped, or deleted by a reset. A failed read does not stop the run. */
+/** True when a stop was requested ('stopping': simulation-stop runs the final pass) or done, or the run was deleted
+ *  by a reset. A failed read does not stop the run. */
 async function isStopped(runId: string): Promise<boolean> {
   const { data, error } = await db().from('simulation_runs').select('status').eq('id', runId).maybeSingle();
   if (error) return false;
-  return !data || data.status === 'stopped';
+  return !data || data.status === 'stopping' || data.status === 'stopped';
 }
 async function checkStop(runId: string) { if (await isStopped(runId)) throw new Stopped(); }
 /** Sleeps until `at`, checking every second whether the run was stopped. */
@@ -53,18 +55,6 @@ async function step(runId: string, key: string, label: string, detail: Record<st
   await rpc('sim_step', { p_run: runId, p_key: key, p_label: label, p_detail: detail, p_state: state }).catch((e) => console.error('sim_step', e));
 }
 
-/** Calls another Edge Function as the database does (internal secret from Vault). */
-async function callFunction(name: string, body: unknown): Promise<any> {
-  const secret = await rpc<string>('internal_secret');
-  const res = await fetch(`${env('SUPABASE_URL')}/functions/v1/${name}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-fako-internal': secret }, body: JSON.stringify(body),
-  });
-  const text = await res.text();
-  let parsed: unknown = null;
-  try { parsed = JSON.parse(text); } catch { /* not JSON */ }
-  if (!res.ok) throw new Error(`${name} → ${res.status}: ${text.slice(0, 200)}`);
-  return parsed;
-}
 
 serve(async (req) => {
   if (req.method === 'GET') {
@@ -92,7 +82,7 @@ serve(async (req) => {
 
   // A run that died (function killed, deploy…) must not block the next one forever.
   await db().from('simulation_runs').update({ status: 'failed', error: 'Timed out (no progress for 3 minutes).', finished_at: new Date().toISOString() })
-    .in('status', ACTIVE).lt('created_at', new Date(Date.now() - STALE_RUN_MS).toISOString());
+    .in('status', [...ACTIVE, 'stopping']).lt('created_at', new Date(Date.now() - STALE_RUN_MS).toISOString());
 
   const id = crypto.randomUUID();
   const code = 'SIM-' + id.slice(0, 4).toUpperCase();
@@ -195,7 +185,7 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
         clientReportId: `${runId.replace(/-/g, '').slice(0, 12)}-${r.label}`.slice(0, 64), zoneId: r.zoneId, lat: null, lon: null,
         feltAtMs: r.feltAt, offsetMinutes: 60, sentAtMs: Date.now(), clientQueued: false, shaking: r.shaking, sounds: [], signs: [],
         freeText: null, rawText: r.channel === 'sms' ? `FAKO ${['none', 'light', 'moderate', 'strong', 'severe'].indexOf(r.shaking)} ${r.zoneId.toUpperCase()}` : null,
-        durationS: null, language: 'en',
+        durationS: null, language: 'en', runId,
       });
       await db().from('reports').update({ run_id: runId, provenance: 'simulated_report' }).eq('id', res.id);
       sentReports++;
@@ -207,7 +197,11 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
   tasks.sort((a, b) => a.at - b.at);
   for (const t of tasks) {
     await waitUntil(runId, t.at); // also the stop check before each pick, Wokwi check, fallback and report
-    try { await t.run(); } catch (e) { await step(runId, 'warning', `A step failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn'); }
+    try { await t.run(); } catch (e) {
+      // A stop during the step makes the database drop its row (halted-run guard): not a failure.
+      if (await isStopped(runId)) throw new Stopped();
+      await step(runId, 'warning', `A step failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
+    }
   }
 
   // ── Fusion, AI, alerts ──
@@ -253,7 +247,8 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     // Never rejects; writes nothing on a run stopped meanwhile.
     const aiDone = (async () => {
       try {
-        const ai = await callFunction('explain-event', { eventId: main.id, force: false });
+        // The run's final analysis (as after a Stop): the AI re-reads the event's final state once more.
+        const ai = await callFunction('explain-event', { eventId: main.id, force: true, final: true, trigger: 'final' });
         if (!(await isStopped(runId))) await step(runId, 'ai_summary', `AI summary ready (${ai?.source ?? 'n/a'})`, { summary: ai?.summary ?? null, source: ai?.source ?? null });
       } catch (e) {
         if (!(await isStopped(runId))) await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
@@ -280,9 +275,12 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     await aiDone;
     await checkStop(runId);
     if (!alerts.length) {
+      const { data: modeRow } = await db().from('alert_rules').select('mode').eq('active', true).order('updated_at', { ascending: false }).limit(1).maybeSingle();
       const why = main.classification === 'instrumental_only' ? 'instrument-only event (nobody felt it): never an automatic alert'
-        : main.level < 3 ? `Level ${main.level} is below the alert threshold` : 'the alert rule did not ask for one';
-      await step(runId, 'alert_none', `No alert: ${why}`, {}, 'ok');
+        : main.level < 3 ? `Level ${main.level} is below the alert threshold`
+        : (modeRow?.mode ?? 'ai_recommended') === 'ai_recommended' ? 'AI-recommended mode: a person reviews the recommendation and sends it (Alerts page)'
+        : 'the alert rule did not ask for one';
+      await step(runId, 'alert_none', `No automatic alert: ${why}`, {}, 'ok');
     }
     // "Queued" steps come from the database (alerts_sim_queued trigger) the moment each alert row exists.
     for (const a of alerts) {

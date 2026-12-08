@@ -1,6 +1,6 @@
 // Simulation planner → fusion engine, offline. Run with: bun test supabase/functions/tests
 import { describe, expect, test } from 'bun:test';
-import { buildPlan, DEFAULT_PARAMS, displacementMmFromG, normalizeParams, PRESETS, SimParams, SimPlan } from '../_shared/simplan.ts';
+import { buildPlan, DEFAULT_PARAMS, displacementMmFromG, LATE_GAP_S, LATE_START_S, normalizeParams, PRESETS, SimParams, SimPlan } from '../_shared/simplan.ts';
 import { FusionInput, runFusion } from '../_shared/fusion.ts';
 import { FKO_SENSORS, ZONES } from '../_shared/network.ts';
 import { SHAKING_TO_MMI } from '../_shared/intensity.ts';
@@ -65,10 +65,23 @@ describe('simulation planner', () => {
     expect(plan.picks.every((p, i) => i === 0 || p.due >= plan.picks[i - 1].due)).toBe(true);
     expect(plan.scope!.expectedAt).toBeGreaterThan(plan.originMs);
     expect(plan.scope!.amplitudeG).toBeGreaterThanOrEqual(0.04);
-    expect(plan.reports.length).toBe(20);
+    expect(plan.reports.length).toBe(20 + DEFAULT_PARAMS.lateReports);
     expect(plan.reports.filter((r) => r.kind !== 'genuine').length).toBe(3);
-    // The whole run must fit in the Edge Function budget: last report ≤ lead + window + 2 s.
-    expect(Math.max(...plan.reports.map((r) => r.due)) - NOW).toBeLessThanOrEqual((DEFAULT_PARAMS.leadS + DEFAULT_PARAMS.reportWindowS + 2) * 1000);
+    // The whole run must fit in the Edge Function budget: last report ≤ lead + window + late phase + 2 s.
+    const lateEnd = LATE_START_S + (DEFAULT_PARAMS.lateReports - 1) * LATE_GAP_S;
+    expect(Math.max(...plan.reports.map((r) => r.due)) - NOW).toBeLessThanOrEqual((DEFAULT_PARAMS.leadS + DEFAULT_PARAMS.reportWindowS + lateEnd + 2) * 1000);
+  });
+
+  test('late reports: after the first wave, ≥ 6 s apart, only in towns the crowd already validated', () => {
+    const { plan } = run({});
+    const late = plan.reports.filter((r) => r.label.includes('-late-'));
+    expect(late.length).toBe(DEFAULT_PARAMS.lateReports);
+    const firstWaveEnd = Math.max(...plan.reports.filter((r) => !r.label.includes('-late-')).map((r) => r.due));
+    expect(Math.min(...late.map((r) => r.due))).toBeGreaterThan(firstWaveEnd);
+    late.slice(1).forEach((r, i) => expect(r.due - late[i].due).toBeGreaterThanOrEqual((LATE_GAP_S - 1) * 1000));
+    const firstWave = plan.reports.filter((r) => r.kind === 'genuine' && !r.label.includes('-late-'));
+    for (const r of late) expect(firstWave.filter((g) => g.zoneId === r.zoneId).length).toBeGreaterThanOrEqual(5);
+    expect(run({ lateReports: 0 }).plan.reports.length).toBe(20);
   });
 
   for (const preset of Object.keys(PRESETS)) {

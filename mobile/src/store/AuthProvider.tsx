@@ -1,5 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AuthSession, VerificationHandle, getAuthService } from '@/services/auth';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { registerPushDeviceAsync, unregisterPushDeviceAsync } from '@/services/alerts/notifications';
+import { AuthError, AuthSession, VerificationHandle, getAuthService } from '@/services/auth';
+import { authSessionFrom } from '@/services/auth/SupabaseAuthService';
+import { getBackendSession, onBackendSessionChange } from '@/services/backend/session';
+import { ProfilePatch, profileToUser, saveProfile, uploadAvatar } from '@/services/profile/ProfileService';
 import { localStore } from '@/services/storage/localStore';
 import { secureStore } from '@/services/storage/secureStore';
 import { SECURE_KEYS, STORAGE_KEYS } from '@/services/storage/keys';
@@ -7,23 +11,41 @@ import { User } from '@/types/models';
 
 export type AuthStatus = 'loading' | 'onboarding' | 'signed_out' | 'signed_in';
 
+/** Fields of the profile edited in the app. `photoUri` is a local file picked by the user. */
+export type ProfileUpdate = Partial<Pick<User, 'fullName' | 'zoneId' | 'locationLabel' | 'language' | 'alertSubscriptions' | 'photoUri'>> & {
+  photoMimeType?: string | null;
+  photoFileName?: string | null;
+};
+
 interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
   session: AuthSession | null;
   pendingVerification: VerificationHandle | null;
   devHint?: string;
+  /** Shown on the sign-in screen once, e.g. after an expired session. */
+  signInNotice: string | null;
   completeOnboarding: () => Promise<void>;
   resetOnboarding: () => Promise<void>;
   sendCode: (phoneNumber: string) => Promise<VerificationHandle>;
   resendCode: () => Promise<VerificationHandle>;
   confirmCode: (code: string) => Promise<void>;
   clearPendingVerification: () => void;
-  updateProfile: (patch: Partial<User>) => Promise<void>;
+  /** Saves locally and, when signed in, on the server (`upsert-profile`). Throws if the server refuses. */
+  updateProfile: (patch: ProfileUpdate) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function toServerPatch(patch: ProfileUpdate): ProfilePatch {
+  const out: ProfilePatch = {};
+  if (patch.fullName !== undefined) out.displayName = patch.fullName;
+  if (patch.language !== undefined) out.preferredLanguage = patch.language;
+  if (patch.zoneId !== undefined) out.homeNeighbourhood = patch.zoneId;
+  if (patch.alertSubscriptions !== undefined) out.alertZones = patch.alertSubscriptions;
+  return out;
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const auth = useMemo(() => getAuthService(), []);
@@ -31,6 +53,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [pendingVerification, setPendingVerification] = useState<VerificationHandle | null>(null);
+  const [signInNotice, setSignInNotice] = useState<string | null>(null);
+  const statusRef = useRef<AuthStatus>('loading');
+  const userRef = useRef<User | null>(null);
+  useEffect(() => {
+    statusRef.current = status;
+    userRef.current = user;
+  }, [status, user]);
+  /** True during a voluntary sign-out, so clearing the session is not reported as "expired". */
+  const signingOutRef = useRef(false);
+
+  const clearLocalSession = useCallback(async (notice: string | null) => {
+    await Promise.all([secureStore.remove(SECURE_KEYS.session), localStore.remove(STORAGE_KEYS.user)]);
+    setSession(null);
+    setUser(null);
+    setPendingVerification(null);
+    setSignInNotice(notice);
+    setStatus('signed_out');
+  }, []);
+
+  const saveUser = useCallback((next: User) => {
+    setUser(next);
+    void localStore.set(STORAGE_KEYS.user, next);
+  }, []);
+
+  // Persist refreshed tokens; a refresh token the server refused means the session is over.
+  useEffect(
+    () =>
+      onBackendSessionChange((next) => {
+        if (next) {
+          const persisted = authSessionFrom(next);
+          setSession(persisted);
+          void secureStore.set(SECURE_KEYS.session, JSON.stringify(persisted));
+        } else if (statusRef.current === 'signed_in' && auth.providerName === 'supabase' && !signingOutRef.current) {
+          void clearLocalSession('Your session has ended. Please sign in again.');
+        }
+      }),
+    [auth, clearLocalSession],
+  );
 
   // Restore persisted state on launch.
   useEffect(() => {
@@ -53,13 +113,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (restoredSession && cachedUser) {
-        const remoteUser = await auth.restoreSession(restoredSession).catch(() => null);
-        if (cancelled) return;
-        const restored = remoteUser ?? cachedUser;
-        setSession(restoredSession);
         // Profiles cached before Pidgin was removed fall back to English.
-        setUser(restored.language === 'en' || restored.language === 'fr' ? restored : { ...restored, language: 'en' });
-        setStatus('signed_in');
+        const cached: User = cachedUser.language === 'en' || cachedUser.language === 'fr' ? cachedUser : { ...cachedUser, language: 'en' };
+        try {
+          const remoteUser = await auth.restoreSession(restoredSession, cached);
+          if (cancelled) return;
+          setSession(restoredSession);
+          saveUser(remoteUser ?? cached);
+          setStatus('signed_in');
+        } catch (error) {
+          if (cancelled) return;
+          const notice = error instanceof AuthError && error.code === 'session_expired'
+            ? restoredSession.provider === 'supabase'
+              ? 'Your session has ended. Please sign in again.'
+              : 'Fako Watch now uses a real sign-in. Please sign in again with your phone number.'
+            : null;
+          await clearLocalSession(notice);
+        }
         return;
       }
       setStatus(onboardingDone ? 'signed_out' : 'onboarding');
@@ -67,7 +137,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [auth]);
+  }, [auth, clearLocalSession, saveUser]);
+
+  // After sign-in or restore: register this phone for push (skipped where push cannot work).
+  const userId = user?.id;
+  const userLanguage = user?.language;
+  const userZone = user?.zoneId;
+  useEffect(() => {
+    if (status !== 'signed_in' || !userId || !getBackendSession()) return;
+    void registerPushDeviceAsync(userLanguage ?? 'en', userZone);
+  }, [status, userId, userLanguage, userZone]);
 
   const completeOnboarding = useCallback(async () => {
     await localStore.set(STORAGE_KEYS.onboardingDone, true);
@@ -82,6 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (phoneNumber: string) => {
       const handle = await auth.sendVerificationCode(phoneNumber);
       setPendingVerification(handle);
+      setSignInNotice(null);
       return handle;
     },
     [auth],
@@ -106,6 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(result.session);
       setUser(result.user);
       setPendingVerification(null);
+      setSignInNotice(null);
       setStatus('signed_in');
     },
     [auth, pendingVerification],
@@ -113,23 +194,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearPendingVerification = useCallback(() => setPendingVerification(null), []);
 
-  const updateProfile = useCallback(async (patch: Partial<User>) => {
-    setUser((current) => {
-      if (!current) return current;
-      const next = { ...current, ...patch };
-      void localStore.set(STORAGE_KEYS.user, next);
-      return next;
-    });
-  }, []);
+  const updateProfile = useCallback(
+    async (patch: ProfileUpdate) => {
+      const before = userRef.current;
+      if (!before) return;
+      const { photoMimeType, photoFileName, ...fields } = patch;
+      // Show the change at once; undo it if the server refuses.
+      saveUser({ ...before, ...fields });
+
+      if (!getBackendSession()) return; // mock provider: local only
+      try {
+        const serverPatch = toServerPatch(fields);
+        let profile = Object.keys(serverPatch).length ? await saveProfile(serverPatch) : null;
+        if (fields.photoUri) profile = await uploadAvatar(fields.photoUri, photoMimeType, photoFileName);
+        if (profile) {
+          const latest = userRef.current ?? before;
+          const next = profileToUser(profile, latest.phoneNumber, { ...latest, ...fields });
+          // Keep the local photo when the server did not return a URL (yet).
+          saveUser(fields.photoUri && !profile.avatarUrl ? { ...next, photoUri: fields.photoUri } : next);
+        }
+      } catch (error) {
+        saveUser(before);
+        throw error;
+      }
+    },
+    [saveUser],
+  );
 
   const signOut = useCallback(async () => {
-    await auth.signOut(session);
-    await Promise.all([secureStore.remove(SECURE_KEYS.session), localStore.remove(STORAGE_KEYS.user)]);
-    setSession(null);
-    setUser(null);
-    setPendingVerification(null);
-    setStatus('signed_out');
-  }, [auth, session]);
+    signingOutRef.current = true;
+    try {
+      await unregisterPushDeviceAsync();
+      await auth.signOut(session);
+      await clearLocalSession(null);
+    } finally {
+      signingOutRef.current = false;
+    }
+  }, [auth, session, clearLocalSession]);
+
+  const devHint = pendingVerification ? auth.devHintFor?.(pendingVerification.phoneNumber) : undefined;
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -137,7 +240,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       session,
       pendingVerification,
-      devHint: auth.devHint,
+      devHint,
+      signInNotice,
       completeOnboarding,
       resetOnboarding,
       sendCode,
@@ -152,7 +256,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       session,
       pendingVerification,
-      auth.devHint,
+      devHint,
+      signInNotice,
       completeOnboarding,
       resetOnboarding,
       sendCode,
