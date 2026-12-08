@@ -1,0 +1,8 @@
+{
+  "name": "fako-functions-tests",
+  "private": true,
+  "description": "Test-only dependencies for Bun. Edge Functions import these through npm: specifiers in Deno.",
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

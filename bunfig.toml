@@ -1,0 +1,3 @@
+[test]
+# Maps Deno "npm:" imports (Edge Functions) to packages installed in supabase/functions/tests.
+preload = ["./supabase/functions/tests/preload.ts"]
