@@ -189,6 +189,7 @@ Errors:
   "events": [{
     "id": "…", "originTime": "2026-12-07T17:14:03.400Z", "level": 3, "levelLabel": "Perceptible",
     "zoneIds": ["buea", "muea"], "zoneLabel": "Buea, Muea", "confidence": 82, "status": "confirmed", "alertSent": true,
+    "simulated": false,
     "summary": "Niveau 3 sur 5 (Perceptible) près de Buea, Muea à 18:14 le 7 déc. Fiable à 82 %.",
     "safetyAdvice": "Restez calme. …"
   }],
@@ -196,8 +197,9 @@ Errors:
 }
 ```
 
-- `level` is the highest **confirmed, felt** event of the last 24 h, or 1 (Calm).
+- `level` is the highest **confirmed, felt**, real event of the last 24 h, or 1 (Calm). Drills never raise it.
 - `messages=1` adds the public messages of the last 14 days.
+- **Drills:** events from simulations and exercises have `"simulated": true` and a summary starting with "Exercise – " / "Exercice – ". Show an "Exercise" badge, and never present them as real activity. The same `simulated` column is in `public_events` and in Realtime rows.
 
 ### 3.5 `register-device` / `unregister-device` — POST, signed in
 
@@ -353,7 +355,7 @@ Realtime rows use `event_id`, `summary_en`/`summary_fr` and `advice_en`/`advice_
 ## 9. Operating notes (backend)
 
 - **Deploy:**
-  - Migrations `20261208100000`–`20261208100400`, after the admin migrations.
+  - Migrations `20261208100000`–`20261208100500`, after the admin and live-simulation migrations.
   - The 12 functions listed in `supabase/config.jsonc`, plus `submit-report` and `send-alert` again (both changed).
   - Then run `node supabase/scripts/configure-mobile-auth.mjs --env-file .env.local` (a dry run; add `--apply`), which enables phone sign-in, the demo numbers and the two Auth hooks.
 - **Function secrets:** `PUSH_PROVIDER` (`mock`|`expo`), `EXPO_ACCESS_TOKEN` (optional), `SEND_SMS_HOOK_SECRETS`. See `supabase/functions/.env.example`.

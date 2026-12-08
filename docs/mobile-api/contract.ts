@@ -101,7 +101,10 @@ export interface SignedUpload { bucket: string; path: string; signedUrl: string;
 
 export interface PublicEventCard {
   id: string; originTime: string; level: 1 | 2 | 3 | 4 | 5; levelLabel: string; zoneIds: ZoneId[]; zoneLabel: string;
-  confidence: number; status: 'confirmed' | 'unverified'; alertSent: boolean; summary: string; safetyAdvice: string;
+  confidence: number; status: 'confirmed' | 'unverified'; alertSent: boolean;
+  /** Drill or simulation: show an "Exercise" badge; never treat it as real activity. */
+  simulated: boolean;
+  summary: string; safetyAdvice: string;
 }
 
 /** Row of the public_events view (PostgREST) — same columns as public_event_cards rows sent by Realtime,

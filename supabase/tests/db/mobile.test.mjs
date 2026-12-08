@@ -520,6 +520,29 @@ test('evidence clean-up candidates: expired, orphan and oversize files; forget r
   assert.equal(names.length, 4);
 });
 
+test('drills: simulated events are labelled on public cards and left out of the weekly report', async () => {
+  const sim = await one(db, `insert into public.events (origin_time, lat, lon, level, confidence, status, classification, affected_zones, provenance)
+                             values ('2027-05-05T10:00:00Z', 4.15, 9.24, 4, 90, 'confirmed', 'felt', '{buea}', 'synthetic_physics_based') returning id`);
+  const real = await one(db, `insert into public.events (origin_time, lat, lon, level, confidence, status, classification, affected_zones)
+                              values ('2027-05-06T10:00:00Z', 4.15, 9.24, 2, 70, 'confirmed', 'felt', '{tiko}') returning id`);
+  const card = await one(db, `select simulated, public_summary, public_summary_fr from public.public_events where id = $1`, [sim.id]);
+  assert.equal(card.simulated, true);
+  assert.match(card.public_summary, /^Exercise – Level 4 of 5/);
+  assert.match(card.public_summary_fr, /^Exercice – Niveau 4 sur 5/);
+  assert.equal((await one(db, `select simulated from public.public_events where id = $1`, [real.id])).simulated, false);
+  const feed = (await one(db, `select public.mobile_public_feed(null, 50) j`)).j;
+  assert.equal(feed.events.find((x) => x.id === sim.id).simulated, true);
+
+  const w = (await one(db, `select public.mobile_weekly_report('2027-05-10T07:00:00Z') id`)).id;
+  const m = await one(db, `select level, data from public.app_messages where id = $1`, [w]);
+  assert.deepEqual([m.data.events, m.level, m.data.zones], [1, 2, ['tiko']], 'only the real event counts');
+
+  // Once the live-simulation migration adds events.simulated, the column decides.
+  await db.query(`alter table public.events add column if not exists simulated boolean`);
+  await db.query(`update public.events set simulated = true, confidence = 71 where id = $1`, [real.id]);
+  assert.equal((await one(db, `select simulated from public.public_events where id = $1`, [real.id])).simulated, true);
+});
+
 test('mobile SQL API is not callable by clients', async () => {
   const u = await signUp();
   for (const call of [`public.mobile_profile('${u.id}')`, `public.anonymize_account('${u.id}')`, `public.mobile_my_reports('${u.id}')`,
