@@ -13,17 +13,25 @@ export async function geminiJson<T>(system: string, user: string, schema: Record
   const model = env('GEMINI_MODEL', 'gemini-2.5-flash');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  // Recent Flash models "think" before answering; ask for minimal thinking to stay inside the timeout.
+  // If a model rejects the parameter (HTTP 400), retry once without it.
+  const thinking = env('GEMINI_THINKING_LEVEL', 'minimal');
+  const call = (withThinking: boolean) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: {
+        responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2, maxOutputTokens: 2048,
+        ...(withThinking && thinking !== 'off' ? { thinkingConfig: { thinkingLevel: thinking } } : {}),
+      },
+    }),
+    signal: ctrl.signal,
+  });
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2, maxOutputTokens: 1024 },
-      }),
-      signal: ctrl.signal,
-    });
+    let res = await call(true);
+    if (res.status === 400) res = await call(false);
     if (!res.ok) return { ok: false, reason: `http_${res.status}` };
     const body = await res.json();
     const txt = (body?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
