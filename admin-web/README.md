@@ -23,7 +23,7 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 - Each page holds its HTML template and its logic (`class Component`, `renderVals()` returns the data shown).
 - `assets/fako-runtime.js` is a tiny dependency-free runtime: `{{holes}}`, `<sc-for>`, `<sc-if>`, events and shared components (`Sidebar`, `ReportDetail`).
 - Data comes from Supabase only: database RPCs and Edge Functions through `assets/fako-api.js`, live updates through Realtime (or a 60 s poll in low-bandwidth mode). No page holds sample arrays any more.
-- `assets/fako-live.js`: provenance badges and SIM tags, fresh-row highlights, and `<fako-map>` (Google Maps + deck.gl `HeatmapLayer` when a key is configured in Supabase secrets, otherwise a schematic SVG with the same live layers).
+- `assets/fako-live.js`: provenance badges and SIM tags, fresh-row highlights, and `<fako-map>` (Google Maps + deck.gl `HeatmapLayer` when a key is configured in Supabase secrets and Google accepts it; OpenStreetMap tiles + the same deck.gl layers when there is no key or Google refuses it, e.g. `ApiNotActivatedMapError`; a schematic SVG only in low-bandwidth mode).
 - "Ask the AI" calls the `ask-ai` Edge Function; answers cite event codes and can be rated.
 - The Inter font loads from Google Fonts when online; offline, the system font is used.
 
