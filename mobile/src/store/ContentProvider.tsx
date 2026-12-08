@@ -1,12 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { MOCK_ACTIVITY_STATUS, MOCK_NOTIFICATIONS } from '@/data/mock';
+import { MOCK_ACTIVITY_STATUS, MOCK_MESSAGES } from '@/data/mock';
 import { raiseCriticalAlertAsync } from '@/services/alerts/feedAlerts';
 import { CONTENT_BACKEND, getContentService } from '@/services/content/ContentService';
 import { pickNewCritical } from '@/services/content/publicFeed';
 import { localStore } from '@/services/storage/localStore';
 import { STORAGE_KEYS } from '@/services/storage/keys';
-import { ACTIVITY_CLASSIFICATION, ACTIVITY_MEANING, ActivityStatus, AppNotification } from '@/types/models';
+import { ACTIVITY_CLASSIFICATION, ACTIVITY_MEANING, ActivityStatus, AppMessage } from '@/types/models';
 import { useAuth } from './AuthProvider';
 import { useNetwork } from './NetworkProvider';
 
@@ -24,8 +24,8 @@ const INITIAL_ACTIVITY: ActivityStatus = IS_MOCK
 interface ContentContextValue {
   activity: ActivityStatus;
   activityLoading: boolean;
-  notifications: AppNotification[];
-  notificationsLoading: boolean;
+  messages: AppMessage[];
+  messagesLoading: boolean;
   unreadCount: number;
   /** True when offline or when the last refresh failed: the data shown is the cached copy. */
   stale: boolean;
@@ -43,7 +43,7 @@ function remember(ids: Iterable<string>): string[] {
 }
 
 /**
- * Activity status and notification inbox. Polls the public feed every 30 s while the app is in the
+ * Activity status and Message inbox. Polls the public feed every 30 s while the app is in the
  * foreground and on app focus, caches it for offline display (PRD §7.7 / §7.9), keeps read state by
  * message id, and opens the critical alert screen for a NEW critical message (level 5, confidence ≥ 90, as on the server).
  */
@@ -56,8 +56,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
 
   const [activity, setActivity] = useState<ActivityStatus>(INITIAL_ACTIVITY);
   const [activityLoading, setActivityLoading] = useState(true);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [messages, setMessages] = useState<AppMessage[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(true);
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
   const [fetchFailed, setFetchFailed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -71,10 +71,10 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [cachedActivity, cachedNotifications, cachedRead, cachedSeen, cachedFetchedAt] = await Promise.all([
+      const [cachedActivity, cachedMessages, cachedRead, cachedSeen, cachedFetchedAt] = await Promise.all([
         localStore.get<ActivityStatus>(STORAGE_KEYS.activityStatus),
-        localStore.get<AppNotification[]>(STORAGE_KEYS.notifications),
-        localStore.get<string[]>(STORAGE_KEYS.notificationsRead),
+        localStore.get<AppMessage[]>(STORAGE_KEYS.messages),
+        localStore.get<string[]>(STORAGE_KEYS.messagesRead),
         localStore.get<string[]>(STORAGE_KEYS.feedSeen),
         localStore.get<string>(STORAGE_KEYS.contentFetchedAt),
       ]);
@@ -82,7 +82,7 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
       readIds.current = new Set(cachedRead ?? []);
       seenIds.current = cachedSeen ? new Set(cachedSeen) : null;
       if (cachedActivity) setActivity({ ...cachedActivity, confidence: cachedActivity.confidence ?? null });
-      if (cachedNotifications) setNotifications(cachedNotifications.map((n) => ({ ...n, read: n.read || readIds.current.has(n.id) })));
+      if (cachedMessages) setMessages(cachedMessages.map((n) => ({ ...n, read: n.read || readIds.current.has(n.id) })));
       setLastFetchedAt(cachedFetchedAt ?? null);
       setHydrated(true);
     })();
@@ -95,17 +95,17 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     if (inFlight.current) return;
     inFlight.current = true;
     setActivityLoading(true);
-    setNotificationsLoading(true);
+    setMessagesLoading(true);
     try {
       const snapshot = await service.fetchSnapshot({ zoneId, language });
-      const inbox = snapshot.notifications.map((n) => ({ ...n, read: n.read || readIds.current.has(n.id) }));
+      const inbox = snapshot.messages.map((n) => ({ ...n, read: n.read || readIds.current.has(n.id) }));
       const fetchedAt = new Date().toISOString();
       setActivity(snapshot.activity);
-      setNotifications(inbox);
+      setMessages(inbox);
       setLastFetchedAt(fetchedAt);
       setFetchFailed(false);
       void localStore.set(STORAGE_KEYS.activityStatus, snapshot.activity);
-      void localStore.set(STORAGE_KEYS.notifications, inbox);
+      void localStore.set(STORAGE_KEYS.messages, inbox);
       void localStore.set(STORAGE_KEYS.contentFetchedAt, fetchedAt);
 
       // New critical message while the app is open → full-screen alert. First poll = baseline.
@@ -127,11 +127,11 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.warn('[content] refresh failed', error);
       setFetchFailed(true);
-      if (IS_MOCK) setNotifications((current) => (current.length ? current : MOCK_NOTIFICATIONS));
+      if (IS_MOCK) setMessages((current) => (current.length ? current : MOCK_MESSAGES));
     } finally {
       inFlight.current = false;
       setActivityLoading(false);
-      setNotificationsLoading(false);
+      setMessagesLoading(false);
     }
   }, [service, zoneId, language]);
 
@@ -140,8 +140,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated) return;
     if (isOnline === false) {
       setActivityLoading(false);
-      setNotificationsLoading(false);
-      if (IS_MOCK) setNotifications((current) => (current.length ? current : MOCK_NOTIFICATIONS));
+      setMessagesLoading(false);
+      if (IS_MOCK) setMessages((current) => (current.length ? current : MOCK_MESSAGES));
       return;
     }
     void refresh();
@@ -157,15 +157,15 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrated, isOnline, reconnectCount, refresh]);
 
-  const saveRead = useCallback((next: AppNotification[]) => {
-    void localStore.set(STORAGE_KEYS.notifications, next);
-    void localStore.set(STORAGE_KEYS.notificationsRead, remember(readIds.current));
+  const saveRead = useCallback((next: AppMessage[]) => {
+    void localStore.set(STORAGE_KEYS.messages, next);
+    void localStore.set(STORAGE_KEYS.messagesRead, remember(readIds.current));
   }, []);
 
   const markRead = useCallback(
     (id: string) => {
       readIds.current.add(id);
-      setNotifications((current) => {
+      setMessages((current) => {
         const next = current.map((n) => (n.id === id ? { ...n, read: true } : n));
         saveRead(next);
         return next;
@@ -175,7 +175,7 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markAllRead = useCallback(() => {
-    setNotifications((current) => {
+    setMessages((current) => {
       current.forEach((n) => readIds.current.add(n.id));
       const next = current.map((n) => ({ ...n, read: true }));
       saveRead(next);
@@ -183,12 +183,12 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     });
   }, [saveRead]);
 
-  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const unreadCount = useMemo(() => messages.filter((n) => !n.read).length, [messages]);
   const stale = isOnline === false || fetchFailed;
 
   const value = useMemo<ContentContextValue>(
-    () => ({ activity, activityLoading, notifications, notificationsLoading, unreadCount, stale, lastFetchedAt, refresh, markRead, markAllRead }),
-    [activity, activityLoading, notifications, notificationsLoading, unreadCount, stale, lastFetchedAt, refresh, markRead, markAllRead],
+    () => ({ activity, activityLoading, messages, messagesLoading, unreadCount, stale, lastFetchedAt, refresh, markRead, markAllRead }),
+    [activity, activityLoading, messages, messagesLoading, unreadCount, stale, lastFetchedAt, refresh, markRead, markAllRead],
   );
 
   return <ContentContext.Provider value={value}>{children}</ContentContext.Provider>;

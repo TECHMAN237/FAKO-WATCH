@@ -8,7 +8,7 @@ export const unstable_settings = {
   anchor: '(home)',
 };
 
-/** Main application: three tabs (Home, Report, Notifications) with a floating pill tab bar. */
+/** Main application: three tabs (Home, Messages, Report) with a floating pill tab bar. */
 export default function TabsLayout() {
   return (
     <>
@@ -16,11 +16,15 @@ export default function TabsLayout() {
       <Tabs
         tabBar={(props) => <BottomNavigation {...props} />}
         backBehavior="initialRoute"
-        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background }, lazy: true }}
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: colors.background },
+          lazy: true,
+        }}
       >
         <Tabs.Screen name="(home)" options={{ title: 'Home' }} />
+        <Tabs.Screen name="messages" options={{ title: 'Messages' }} />
         <Tabs.Screen name="report" options={{ title: 'Report' }} />
-        <Tabs.Screen name="notifications" options={{ title: 'Notifications' }} />
       </Tabs>
     </>
   );

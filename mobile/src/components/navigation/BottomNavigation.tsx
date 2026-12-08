@@ -1,35 +1,32 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Bell, House, PencilLine } from 'lucide-react-native';
+import { House, MessageSquare, NotebookPen } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, shadows, spacing, TAB_BAR_BOTTOM_MARGIN, TAB_BAR_HEIGHT } from '@/theme';
+import { TAB_BAR_BOTTOM_MARGIN, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT } from '@/theme';
 import { useContent } from '@/store/ContentProvider';
 
-type IconComponent = typeof House;
+type TabMeta = { label: string; renderIcon: (color: string) => React.ReactNode };
 
-const TAB_META: Record<string, { label: string; Icon: IconComponent }> = {
-  '(home)': { label: 'Home', Icon: House },
-  report: { label: 'Report', Icon: PencilLine },
-  notifications: { label: 'Notifications', Icon: Bell },
+const TAB_META: Record<string, TabMeta> = {
+  '(home)': { label: 'Home', renderIcon: (color) => <House size={22} color={color} strokeWidth={2} /> },
+  messages: { label: 'Messages', renderIcon: (color) => <MessageSquare size={22} color={color} strokeWidth={2} /> },
+  report: { label: 'Report', renderIcon: (color) => <NotebookPen size={22} color={color} strokeWidth={2} /> },
 };
 
-/**
- * Floating pill-shaped bottom navigation (three items: Home, Report, Notifications).
- * The active item sits inside a soft orange rounded pill with deep-orange icon and label.
- */
+/** Floating pill tab bar: Home, Messages, Report. */
 export function BottomNavigation({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { unreadCount } = useContent();
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrapper, { paddingBottom: Math.max(insets.bottom, 8) + TAB_BAR_BOTTOM_MARGIN }]}>
-      <View style={[styles.bar, shadows.floating]}>
+    <View pointerEvents="box-none" style={[styles.wrapper, { paddingBottom: insets.bottom + TAB_BAR_BOTTOM_MARGIN }]}>
+      <View style={styles.bar}>
         {state.routes.map((route, index) => {
           const meta = TAB_META[route.name];
           if (!meta) return null;
           const focused = state.index === index;
-          const { Icon, label } = meta;
+          const color = focused ? '#7A2E12' : '#2B2320';
 
           const onPress = () => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -43,19 +40,19 @@ export function BottomNavigation({ state, emitter, navigateToTab }: BottomTabBar
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={label}
+              accessibilityLabel={meta.label}
               onPress={onPress}
               style={({ pressed }) => [styles.item, focused && styles.itemActive, pressed && !focused && styles.itemPressed]}
             >
               <View>
-                <Icon size={22} color={focused ? colors.primaryDark : colors.text} strokeWidth={focused ? 2.4 : 2} />
-                {route.name === 'notifications' && unreadCount > 0 ? (
+                {meta.renderIcon(color)}
+                {route.name === 'messages' && unreadCount > 0 ? (
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
                   </View>
                 ) : null}
               </View>
-              <Text style={[styles.label, focused && styles.labelActive]}>{label}</Text>
+              <Text style={[styles.label, focused && styles.labelActive]}>{meta.label}</Text>
             </Pressable>
           );
         })}
@@ -70,30 +67,36 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 20,
     backgroundColor: 'transparent',
   },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     height: TAB_BAR_HEIGHT,
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 6,
+    borderColor: '#EFE6DD',
+    paddingHorizontal: 8,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   item: {
     flex: 1,
     height: TAB_BAR_HEIGHT - 12,
-    borderRadius: radius.lg,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
   },
-  itemActive: { backgroundColor: colors.primarySoft },
-  itemPressed: { backgroundColor: '#F6F1EB' },
-  label: { fontSize: 11.5, fontWeight: '600', color: colors.text, marginTop: 4 },
-  labelActive: { color: colors.primaryDark, fontWeight: '700' },
+  itemActive: { backgroundColor: '#FDE6DC' },
+  itemPressed: { opacity: 0.75 },
+  label: { fontSize: 12, fontWeight: '600', color: '#2B2320' },
+  labelActive: { color: '#7A2E12', fontWeight: '600' },
   badge: {
     position: 'absolute',
     top: -5,
@@ -102,11 +105,11 @@ const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     paddingHorizontal: 3,
-    backgroundColor: colors.primary,
+    backgroundColor: '#F15A0A',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: colors.card,
+    borderColor: '#FFFFFF',
   },
-  badgeText: { color: colors.white, fontSize: 9, fontWeight: '800' },
+  badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
 });

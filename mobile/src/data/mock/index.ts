@@ -2,7 +2,7 @@ import {
   ACTIVITY_CLASSIFICATION,
   ActivityStatus,
   Alert,
-  AppNotification,
+  AppMessage,
   EyewitnessReport,
   SeismicStation,
   User,
@@ -109,7 +109,7 @@ export const MOCK_WEEKLY_REPORTS: WeeklyReport[] = [
   },
 ];
 
-export const MOCK_NOTIFICATIONS: AppNotification[] = [
+export const MOCK_MESSAGES: AppMessage[] = [
   {
     id: 'ntf_001',
     kind: 'activity',

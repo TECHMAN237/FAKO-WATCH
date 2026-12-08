@@ -1,6 +1,6 @@
 import { ZONES } from '@/data/zones';
 import { ACTIVITY_CLASSIFICATION, ACTIVITY_MEANING } from '@/types/models';
-import type { ActivityLevel, ActivityStatus, Alert, AppNotification, Language, NotificationKind, WeeklyReport, ZoneId } from '@/types/models';
+import type { ActivityLevel, ActivityStatus, Alert, AppMessage, Language, MessageKind, WeeklyReport, ZoneId } from '@/types/models';
 
 /**
  * Pure mapping of the public feed (`rpc/get_public_feed`) into the app's models.
@@ -29,7 +29,7 @@ export interface PublicFeed {
 }
 
 const KNOWN_ZONES = new Set<string>(ZONES.map((z) => z.id));
-const KINDS: readonly NotificationKind[] = ['activity', 'alert', 'weekly', 'all_clear'];
+const KINDS: readonly MessageKind[] = ['activity', 'alert', 'weekly', 'all_clear'];
 
 export function isPublicFeed(value: unknown): value is PublicFeed {
   if (!value || typeof value !== 'object') return false;
@@ -46,8 +46,8 @@ function toZones(zones: string[] | null | undefined): ZoneId[] {
   return (zones ?? []).filter((z): z is ZoneId => KNOWN_ZONES.has(z));
 }
 
-function toKind(kind: string): NotificationKind {
-  return (KINDS as readonly string[]).includes(kind) ? (kind as NotificationKind) : 'activity';
+function toKind(kind: string): MessageKind {
+  return (KINDS as readonly string[]).includes(kind) ? (kind as MessageKind) : 'activity';
 }
 
 /** Simulation and drill messages start with "[EXERCISE]" (or "[EXERCICE]" in French). */
@@ -72,7 +72,7 @@ export function feedToActivityStatus(feed: PublicFeed): ActivityStatus {
   };
 }
 
-export function feedMessageToNotification(m: PublicFeedMessage, language: Language): AppNotification {
+export function feedMessageToAppMessage(m: PublicFeedMessage, language: Language): AppMessage {
   const kind = toKind(m.kind);
   const level = toActivityLevel(m.level);
   return {
@@ -92,10 +92,10 @@ export function feedMessageToNotification(m: PublicFeedMessage, language: Langua
   };
 }
 
-export function feedToNotifications(feed: PublicFeed, language: Language): AppNotification[] {
+export function feedToMessages(feed: PublicFeed, language: Language): AppMessage[] {
   return (feed.messages ?? [])
     .filter((m) => m && typeof m.id === 'string' && typeof m.sentAt === 'string')
-    .map((m) => feedMessageToNotification(m, language))
+    .map((m) => feedMessageToAppMessage(m, language))
     .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
 }
 
@@ -141,7 +141,7 @@ export const CRITICAL_LEVEL = 5;
 export const CRITICAL_CONFIDENCE = 90;
 
 /** A message that must open the full-screen alert with the emergency sound. */
-export function isCriticalNotification(n: AppNotification): boolean {
+export function isCriticalMessage(n: AppMessage): boolean {
   return (n.kind === 'activity' || n.kind === 'alert')
     && (n.activityLevel ?? 0) >= CRITICAL_LEVEL
     && (n.confidence ?? 0) >= CRITICAL_CONFIDENCE;
@@ -153,14 +153,14 @@ export function isCriticalNotification(n: AppNotification): boolean {
  * the app comes back after hours in the background).
  */
 export function pickNewCritical(
-  notifications: AppNotification[],
+  messages: AppMessage[],
   seen: ReadonlySet<string> | null,
   now: number = Date.now(),
   maxAgeMs: number = 15 * 60_000,
-): AppNotification | null {
+): AppMessage | null {
   if (seen === null) return null;
-  const fresh = notifications.filter(
-    (n) => !seen.has(n.id) && isCriticalNotification(n) && now - Date.parse(n.sentAt) <= maxAgeMs,
+  const fresh = messages.filter(
+    (n) => !seen.has(n.id) && isCriticalMessage(n) && now - Date.parse(n.sentAt) <= maxAgeMs,
   );
   if (fresh.length === 0) return null;
   return fresh.reduce((a, b) => (b.sentAt > a.sentAt ? b : a));
