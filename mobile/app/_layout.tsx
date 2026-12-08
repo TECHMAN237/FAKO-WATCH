@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { initNotificationsAsync, useCriticalAlertObserver } from '@/services/alerts/notifications';
 import { AppProviders } from '@/store/AppProviders';
 import { AuthStatus, useAuth } from '@/store/AuthProvider';
 import { colors } from '@/theme';
@@ -19,6 +20,8 @@ const HOME_FOR_STATUS: Record<Exclude<AuthStatus, 'loading'>, string> = {
 
 function RootNavigator() {
   const { status } = useAuth();
+  // Critical alerts (foreground, tap, cold start) open the full-screen alert once the navigator exists.
+  useCriticalAlertObserver(status !== 'loading');
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
@@ -42,11 +45,17 @@ function RootNavigator() {
       <Stack.Protected guard={status === 'signed_in'} redirectTo={home}>
         <Stack.Screen name="(tabs)" />
       </Stack.Protected>
+      {/* Not guarded: an emergency alert must show in every auth state. */}
+      <Stack.Screen name="alert/critical" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#B00000' } }} />
     </Stack>
   );
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    void initNotificationsAsync();
+  }, []);
+
   return (
     <AppProviders>
       <StatusBar style="dark" />

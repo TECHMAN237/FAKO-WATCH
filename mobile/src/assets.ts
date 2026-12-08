@@ -13,3 +13,8 @@ export const IMAGES = {
   station: require('../assets/images/station.jpg'),
   phoneHand: require('../assets/images/phone-hand.jpg'),
 } as const;
+
+/** Generated two-tone siren (3 s loop, 16-bit PCM mono 22050 Hz). Also the Android channel sound. */
+export const SOUNDS = {
+  emergency: require('../assets/sounds/emergency.wav'),
+} as const;
