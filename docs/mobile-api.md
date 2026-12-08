@@ -361,7 +361,7 @@ Realtime rows use `event_id`, `summary_en`/`summary_fr` and `advice_en`/`advice_
 ## 9. Operating notes (backend)
 
 - **Deploy:**
-  - Migrations `20261208100000`–`20261208100600`, after the admin and live-simulation migrations. The emergency workflow is described in [`emergency-alerts.md`](emergency-alerts.md).
+  - Migrations `20261208005016_mobile_identity` to `20261208005054_emergency_alerts` (applied on 8 Dec 2026 with `supabase/scripts/apply-migrations.mjs`). The emergency workflow is described in [`emergency-alerts.md`](emergency-alerts.md).
   - The 12 functions listed in `supabase/config.jsonc`, plus `submit-report` and `send-alert` again (both changed).
   - Then run `node supabase/scripts/configure-mobile-auth.mjs --env-file .env.local` (a dry run; add `--apply`), which enables phone sign-in, the demo numbers and the two Auth hooks.
 - **Function secrets:** `PUSH_PROVIDER` (`mock`|`expo`), `EXPO_ACCESS_TOKEN` (optional), `SEND_SMS_HOOK_SECRETS`. See `supabase/functions/.env.example`.
