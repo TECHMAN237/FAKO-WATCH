@@ -140,9 +140,10 @@
     if (v.text !== undefined) return document.createTextNode(v.text);
     var el = v.ns && v.ns !== 'http://www.w3.org/1999/xhtml' ? document.createElementNS(v.ns, v.tag) : document.createElement(v.tag);
     Object.keys(v.attrs).forEach(function (a) { el.setAttribute(a, v.attrs[a]); });
-    if ('value' in v.props) { el.value = v.props.value; if (v.tag === 'input') el.setAttribute('value', v.props.value); }
     bind(el, v.events);
     v.children.forEach(function (c) { el.appendChild(create(c)); });
+    // Set the value after the children exist, so a <select> can pick one of its <option>s.
+    if ('value' in v.props) { el.value = v.props.value; if (v.tag === 'input') el.setAttribute('value', v.props.value); }
     return el;
   }
 
@@ -159,9 +160,9 @@
       if (!(n in v.attrs) && !(n === 'value' && 'value' in v.props)) el.removeAttribute(n);
     }
     Object.keys(v.attrs).forEach(function (a) { if (el.getAttribute(a) !== v.attrs[a]) el.setAttribute(a, v.attrs[a]); });
-    if ('value' in v.props && el.value !== v.props.value) el.value = v.props.value;
     bind(el, v.events);
     patchChildren(el, v.children);
+    if ('value' in v.props && el.value !== v.props.value) el.value = v.props.value;
   }
 
   function patchChildren(parent, vs) {

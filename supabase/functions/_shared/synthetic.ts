@@ -22,7 +22,7 @@ export function synthPicks(ev: SynthEvent, site: SynthSite, opts: { vp?: number;
 /** Seismoscope peak displacement (mm) for the demo, decreasing with distance. */
 export function synthDisplacementMm(ev: SynthEvent, site: SynthSite): number {
   const r = hypocentralKm(ev.lat, ev.lon, ev.depthKm, site.lat, site.lon, site.elevationM);
-  return Math.round(ev.pgvAt10Km * 3.5 * (10 / Math.max(r, 1)) ** 1.5 * 100) / 100;
+  return Math.round(ev.pgvAt10Km * 0.8 * (10 / Math.max(r, 1)) ** 1.5 * 100) / 100;
 }
 
 /** Expected eyewitness answer index (0–4) at a site for the demo, from the same attenuation as fusion. */
