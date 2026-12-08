@@ -1,0 +1,12 @@
+{
+  "name": "fako-watch-db-tests",
+  "private": true,
+  "type": "module",
+  "description": "Schema, trigger and RLS tests run in PGlite (no Docker needed).",
+  "scripts": {
+    "test": "node --test --test-concurrency=1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.2"
+  }
+}

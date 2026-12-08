@@ -1,0 +1,12 @@
+{
+  "name": "fako-watch-mobile-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests of the citizen-app backend against a deployed Supabase project.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 mobile.e2e.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  }
+}
