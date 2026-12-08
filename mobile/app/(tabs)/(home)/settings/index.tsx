@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Globe, LogOut, MapPin, RotateCcw, WifiOff } from 'lucide-react-native';
+import { BellRing, Bell, ChevronRight, Globe, LogOut, MapPin, RotateCcw, Siren, WifiOff } from 'lucide-react-native';
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { scheduleDemoCriticalNotificationAsync } from '@/services/alerts/notifications';
 import { AppHeader } from '@/components/navigation/AppHeader';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
@@ -32,6 +33,21 @@ export default function SettingsScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
     ]);
+
+  // Local only: plays the siren and opens the alert screen in DEMO mode. Nothing is sent to the server.
+  const testAlarm = () => router.push({ pathname: '/alert/critical', params: { level: '4', demo: '1' } });
+
+  const testAlertNotification = async () => {
+    try {
+      const ok = await scheduleDemoCriticalNotificationAsync(10);
+      Alert.alert(
+        ok ? 'Test notification in 10 s' : 'Notifications are off',
+        ok ? 'Stay here to see it open the alert screen, or lock the phone and tap the notification. Nothing is sent to the server.' : 'Allow notifications for Fako Watch in your phone settings.',
+      );
+    } catch (error) {
+      Alert.alert('Could not schedule the test', error instanceof Error ? error.message : 'Please try again.');
+    }
+  };
 
   const replayOnboarding = async () => {
     await resetOnboarding();
@@ -66,6 +82,33 @@ export default function SettingsScreen() {
           {ZONES.filter((z) => z.id !== 'other').map((z) => (
             <Chip key={z.id} label={z.name} size="sm" selected={user.alertSubscriptions.includes(z.id)} onPress={() => toggleZone(z.id)} icon={<Bell size={12} color={user.alertSubscriptions.includes(z.id) ? colors.white : colors.textSecondary} />} style={styles.zoneChip} />
           ))}
+        </View>
+
+        <Text style={styles.sectionLabel}>Emergency alarm</Text>
+        <View style={styles.group}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Plays the siren and shows the emergency alert screen in demo mode. Nothing is sent."
+            onPress={testAlarm}
+            style={({ pressed }) => [styles.row, Platform.OS !== 'web' && styles.rowBorder, pressed && styles.pressed]}
+          >
+            <Siren size={20} color={colors.danger} />
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowLabelPlain, { color: colors.danger }]}>Test alarm</Text>
+              <Text style={styles.rowSub}>Siren and alert screen, demo only. Nothing is sent.</Text>
+            </View>
+            <ChevronRight size={20} color={colors.textMuted} />
+          </Pressable>
+          {Platform.OS !== 'web' ? (
+            <Pressable accessibilityRole="button" onPress={() => void testAlertNotification()} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <BellRing size={20} color={colors.text} />
+              <View style={styles.rowTexts}>
+                <Text style={styles.rowLabelPlain}>Test alert notification</Text>
+                <Text style={styles.rowSub}>A local demo notification in 10 s. Nothing is sent.</Text>
+              </View>
+              <ChevronRight size={20} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
         </View>
 
         <Text style={styles.sectionLabel}>Offline</Text>
@@ -110,6 +153,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   rowTexts: { flex: 1, marginLeft: spacing.md },
   rowLabel: { ...typography.body, fontWeight: '600', flex: 1, marginLeft: spacing.md },
+  rowLabelPlain: { ...typography.body, fontWeight: '600' },
   rowSub: { ...typography.caption, marginTop: 2 },
   rowValue: { ...typography.bodySecondary, marginRight: spacing.sm },
   inlineChips: { flexDirection: 'row' },

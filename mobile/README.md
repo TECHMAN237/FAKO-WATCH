@@ -66,4 +66,17 @@ assets/images/              photography (credits in CREDITS.md)
   phone number is sent in the body). Media are uploaded afterwards to the signed URLs it returns. Set
   `EXPO_PUBLIC_REPORT_BACKEND=mock` in `.env` to use `MockReportService` instead.
 - `src/services/content/ContentService.ts` — fetch activity status, inbox, alerts and weekly reports from the backend.
-- Push notifications (expo-notifications) and SMS inbox reading (Android dev build) are not part of this phase.
+- SMS inbox reading (Android dev build) is not part of this phase.
+
+## Emergency alert
+
+- `app/alert/critical.tsx`: full-screen alert with a looping siren (`assets/sounds/emergency.wav`, generated) and a STOP
+  button. It opens for push data `{ type: 'alert', critical: true, demo, level, event_id, message_id }`, in the
+  foreground or on tap.
+- Settings → **Test alarm** plays the siren and opens the screen in DEMO mode; it works in Expo Go and sends nothing.
+  **Test alert notification** schedules a local demo notification (10 s) to test the foreground and tap paths.
+- **Development build required** for remote push (unavailable in Expo Go on Android since SDK 53) and for the custom
+  siren on the Android channel `fako-critical`. In Expo Go that channel falls back to the default sound. Android
+  channels cannot change their sound once created: reinstall the app after changing it.
+- Push-token registration (`register-device`) is not implemented yet: see the TODO in
+  `src/services/alerts/notifications.ts`.
