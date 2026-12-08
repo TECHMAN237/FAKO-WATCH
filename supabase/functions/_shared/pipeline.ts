@@ -124,8 +124,9 @@ export async function explainIfNeeded(eventId: string, force = false, language: 
   if (!opts.final) {
     const { data: last } = await db().from('ai_analyses').select('created_at').eq('event_id', eventId).order('seq', { ascending: false }).limit(1).maybeSingle();
     if (last) await sleep(ANALYSIS_MIN_GAP_MS - (Date.now() - Date.parse(last.created_at)));
-    // After a Stop, the only analysis of the run is the final one (simulation-stop); the database refuses others too.
-    if (row?.run_id) {
+    // After a Stop, the only fusion-triggered analysis of the run is the final one (simulation-stop); a person's
+    // "Update AI analysis" still refreshes the event (the database stores no extra analysis row for a stopped run).
+    if (row?.run_id && opts.trigger !== 'manual') {
       const { data: run } = await db().from('simulation_runs').select('status').eq('id', row.run_id).maybeSingle();
       if (run && (run.status === 'stopping' || run.status === 'stopped')) return 'run_stopped';
     }

@@ -306,6 +306,39 @@ export async function sendComposed(input: ComposeInput, actor: Actor): Promise<R
 }
 
 /**
+ * Alerts page "Demo alert" (always available): a DEMO danger alert, labelled [EXERCISE] / [EXERCICE] with the app's
+ * EXERCISE banner, sent ONLINE to every signed-in app user (zones {all}: Realtime + HTTPS check + push to every
+ * registered phone). Never SMS. No event needed. Admin or analyst; audited.
+ */
+export async function sendDemoBroadcast(level: number, actor: Actor): Promise<Row> {
+  const t = templateDraft(level, ['Fako'], true);
+  const name = { en: levelName(level, 'en'), fr: levelName(level, 'fr') };
+  const messages: DraftMessage = {
+    title: { en: `[EXERCISE] DEMO danger alert: Level ${level} shaking`, fr: `[EXERCICE] Alerte de démonstration : secousses de niveau ${level}` },
+    body: {
+      en: `DEMO, not a real alert. Level ${level} of 5 (${name.en}) shaking in Fako. Go to an open place, away from walls and trees. Wait for the next message.`,
+      fr: `DÉMONSTRATION, pas une vraie alerte. Secousses de niveau ${level} sur 5 (${name.fr}) dans le Fako. Rejoignez un espace dégagé, loin des murs et des arbres. Attendez le prochain message.`,
+    },
+    sms: t.sms, safety_tips: t.safety_tips,
+  };
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + EXPIRES_MS).toISOString();
+  const alertId = crypto.randomUUID();
+  const payload = buildDangerPayload({ alertId, level, exercise: true, eventId: null, expiresAt, messages });
+  const { error } = await db().from('alerts').insert({
+    id: alertId, event_id: null, kind: 'alert', level, confidence: 100, zones: ['all'], channels: ['inapp', 'push'],
+    messages: { en: messages.sms.en, fr: messages.sms.fr }, message: messages.sms.en, status: 'sent', sent_at: now.toISOString(),
+    severity: 'danger', demo: true, exercise: false, auto: false, sent_by: actor.id, approved_by: actor.id, approved_at: now.toISOString(),
+    expires_at: expiresAt, provenance: 'simulator', payload,
+  });
+  if (error) throw new Error(`alerts insert: ${error.message}`);
+  const push = await rpc<{ users: number; devices: number }>('danger_alert_fanout', { p_alert_id: alertId, p_payload: payload, p_push: true, p_test_only: false });
+  await rpc('audit', { p_action: 'demo_broadcast_sent', p_target_type: 'alert', p_target: alertId, p_actor: actor.id,
+    p_details: { level, zones: ['all'], devices: push.devices, channels: ['inapp', 'push'] } }).catch(() => undefined);
+  return { alertId, demo: true, level, zones: ['all'], channels: ['inapp', 'push'], push, sms: false, expiresAt, sentAt: now.toISOString() };
+}
+
+/**
  * Online delivery of an alert made by the rules (automatic mode) or approved from "Waiting for approval": same
  * danger payload (title and tips from the template, the alert's message as the body), active_alerts + push.
  */

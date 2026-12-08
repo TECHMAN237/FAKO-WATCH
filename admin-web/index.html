@@ -174,7 +174,7 @@ return Component; })());</script>
 <a href="events.html" style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none">{{eventsText}}</a>
 <a href="inbox.html" style="{{reviewStyle}}">{{reviewText}}</a>
 <span title="Wokwi-simulated seismoscope, from its heartbeats (every 15 s)" style="{{wokwiChipStyle}}"><span style="{{wokwiDot}}"></span>{{wokwiChip}}</span>
-<sc-if value="{{showTrigger}}"><button onClick="{{openSim}}" title="{{triggerTitle}}" style="min-height: 38px; padding: 8px 14px; border: 0; border-radius: 999px; background: #F26A1B; color: #2A1D17; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="#2A1D17" stroke="#2A1D17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg>{{triggerLabel}}</button></sc-if><sc-if value="{{showStop}}"><button onClick="{{stopSim}}" disabled="{{stopDisabled}}" title="Stop the simulation: no new data, then a final fusion and a final AI analysis" style="min-height: 38px; padding: 8px 14px; border: 0; border-radius: 999px; background: #B3261E; color: #FFFFFF; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 2px; background: #FFFFFF"></span>{{stopLabel}}</button></sc-if>
+<sc-if value="{{showTrigger}}"><button onClick="{{openSim}}" title="{{triggerTitle}}" style="min-height: 38px; padding: 8px 14px; border: 0; border-radius: 999px; background: #F26A1B; color: #2A1D17; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="#2A1D17" stroke="#2A1D17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg>{{triggerLabel}}</button></sc-if><sc-if value="{{showStop}}"><button onClick="{{stopSim}}" disabled="{{stopDisabled}}" title="Stop the simulation: no new data, then a final fusion and a final AI analysis" style="min-height: 38px; padding: 8px 14px; border: 0; border-radius: 999px; background: #B3261E; color: #FFFFFF; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 2px; background: #FFFFFF"></span>{{stopLabel}}</button></sc-if><sc-if value="{{showClear}}"><button onClick="{{clearData}}" disabled="{{clearDisabled}}" title="{{clearTitle}}" style="min-height: 38px; padding: 8px 14px; border: 1.5px solid #E3D6CB; border-radius: 999px; background: #FFFFFF; color: #A12A1B; font-size: 13px; font-weight: 800">{{clearLabel}}</button></sc-if>
 <button onClick="{{toggleLow}}" style="{{lowStyle}}">{{lowLabel}}</button>
 </div>
 </header>
@@ -245,7 +245,7 @@ return Component; })());</script>
 <button role="tab" id="ai-tab-ask" aria-selected="{{askSelected}}" aria-controls="ai-panel" onClick="{{showAsk}}" style="{{askTabStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10h8M8 13h5"></path></svg>Ask the AI</button>
 </div>
 <div style="display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px">
-<sc-if value="{{hasCriteria}}"><span title="{{critTitle}}" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #4A3D36"><span>Analyses {{critN}}</span><svg width="56" height="18" viewBox="0 0 56 18" role="img" aria-label="{{sparkLabel}}"><polyline points="{{sparkPoints}}" fill="none" stroke="#F26A1B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline><circle cx="{{sparkLastX}}" cy="{{sparkLastY}}" r="2.6" fill="#C9480E"></circle></svg><a href="alerts.html#recommended" style="{{recBadgeStyle}}">{{recBadge}}</a></span></sc-if>
+<sc-if value="{{showAiUpdate}}"><button onClick="{{updateAi}}" disabled="{{aiUpdating}}" title="Ask the AI to re-read the event now (the fusion engine's numbers do not change)" style="min-height: 30px; padding: 0 12px; border-radius: 999px; border: 0; background: #3D2E91; color: #FFFFFF; font-size: 12px; font-weight: 800; white-space: nowrap">{{aiUpdateLabel}}</button></sc-if><sc-if value="{{hasCriteria}}"><span title="{{critTitle}}" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #4A3D36"><span>Analyses {{critN}}</span><svg width="56" height="18" viewBox="0 0 56 18" role="img" aria-label="{{sparkLabel}}"><polyline points="{{sparkPoints}}" fill="none" stroke="#F26A1B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline><circle cx="{{sparkLastX}}" cy="{{sparkLastY}}" r="2.6" fill="#C9480E"></circle></svg><a href="alerts.html#recommended" style="{{recBadgeStyle}}">{{recBadge}}</a></span></sc-if>
 <sc-if value="{{hasEvent}}"><a href="{{eventHref}}" style="font-size: 12px; font-weight: 700">{{ev.code}}</a></sc-if>
 </div>
 </div>
@@ -657,6 +657,27 @@ class Component extends DCLogic {
       showTrigger: staff && !simRunning, showStop: staff && simRunning,
       stopSim: () => FakoSim.stop(), stopDisabled: !FakoSim.canStop(),
       stopLabel: FakoSim.store.run && FakoSim.store.run.status === 'stopping' ? 'Stopping… final analysis' : 'Stop simulation',
+      // Clear collected data (admin): every simulated and test row (runs, picks, readings, reports, events, AI analyses,
+      // recommendations, exercise alerts) so a new collection starts clean. Real data is kept. Not while a run is active.
+      showClear: s.role === 'admin', clearDisabled: simRunning || !!s.clearing,
+      clearLabel: s.clearing ? 'Clearing…' : 'Clear data',
+      clearTitle: simRunning ? 'Stop the simulation first' : 'Delete all collected simulation and test data to start a new collection',
+      clearData: () => {
+        if (!confirm('Clear ALL collected simulation and test data?\n\nDeletes runs, station picks, seismoscope readings, citizen reports, events, AI analyses, recommendations and exercise alerts of the simulations. Real data is kept. This cannot be undone.')) return;
+        this.setState({ clearing: true });
+        A.fn('simulation-reset', { all: true })
+          .then((r) => { const d = (r && (r.deleted || r)) || {}; A.toast('Data cleared: ' + Object.entries(d).filter(([, v]) => typeof v === 'number' && v > 0).map(([k, v]) => v + ' ' + k).join(', ') || 'Data cleared'); this.setState({ criteria: null, event: null }); this.load(); })
+          .catch((e) => A.toast(e.message, 'error')).finally(() => this.setState({ clearing: false }));
+      },
+      // Re-run the AI analysis of the current event now (EXPLAIN_EVENT, forced).
+      showAiUpdate: staff && !!ev, aiUpdating: !!s.aiUpdating, aiUpdateLabel: s.aiUpdating ? 'Updating…' : 'Update AI analysis',
+      updateAi: () => {
+        if (!ev || s.aiUpdating) return;
+        this.setState({ aiUpdating: true });
+        A.fn('explain-event', { eventId: ev.id, force: true, trigger: 'manual' })
+          .then((r) => { A.toast('AI analysis updated (' + ((r && r.source) || 'done') + ')'); this.load(); })
+          .catch((e) => A.toast(e.message, 'error')).finally(() => this.setState({ aiUpdating: false }));
+      },
       lowRefresh: simRunning ? 'refreshed every 5 s while the simulation runs' : 'refreshed every 60 s',
       rootClass: lb ? 'fako-low' : '', simTag: L.SIM_TAG_STYLE,
       sensorsText: s.loaded.summary ? 'Sensors ' + (sens.online || 0) + '/' + total + ' online' : 'Sensors …',
