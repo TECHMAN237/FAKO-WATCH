@@ -5,6 +5,7 @@ import { db, requireInternalOrUser, rpc } from '../_shared/db.ts';
 import { alertMessage } from '../_shared/alerts.ts';
 import { sendSms } from '../_shared/smsadapter.ts';
 import { appFanOut } from '../_shared/appfanout.ts';
+import { sendExerciseAlert } from '../_shared/exercise.ts';
 
 type Recipient = { id: string; phone: string; phone_masked: string; language: string; role: string; test_number: boolean };
 
@@ -17,6 +18,8 @@ serve(async (req) => {
   const { data: a } = await db().from('alerts').update({ status: 'sent', sent_at: new Date().toISOString() })
     .eq('id', b.alertId).eq('status', 'queued').select('*').maybeSingle();
   if (!a) return json({ skipped: 'not_queued' });
+  // Simulation runs: "[EXERCISE]" prefix, test recipients only (even with ALERTS_LIVE=true), never the app inbox.
+  if (a.exercise) return json(await sendExerciseAlert(a));
 
   const { data: ev } = a.event_id ? await db().from('events').select('origin_time, confidence, level').eq('id', a.event_id).maybeSingle() : { data: null };
   const { data: zoneRows } = await db().from('zones').select('id, name');

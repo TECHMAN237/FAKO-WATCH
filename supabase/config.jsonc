@@ -12,6 +12,10 @@
     "ingest-station": { "verify_jwt": false },
     "ingest-seismoscope": { "verify_jwt": false },
     "sensor-heartbeat": { "verify_jwt": false },
+    // Live simulation: device-commands is device-key only; simulation-start/-reset check the staff session themselves.
+    "device-commands": { "verify_jwt": false },
+    "simulation-start": { "verify_jwt": false },
+    "simulation-reset": { "verify_jwt": false },
     "submit-report": { "verify_jwt": false },
     "sms-webhook": { "verify_jwt": false },
     "ussd-webhook": { "verify_jwt": false },

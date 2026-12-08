@@ -17,6 +17,9 @@ export async function runFusionWindow(fromIso: string, toIso: string, reason: st
       p_region: 'fako',
       p_result: { events: out.events, reportUpdates: out.reportUpdates, noisePickIds: out.noisePickIds, orphanEventIds: out.orphanEventIds },
     });
+    // Simulation runs: an event made from a run's data carries the run_id (alerts on it become exercises).
+    const eventIds = Object.values(applied.eventIds ?? {});
+    if (eventIds.length) await rpc('tag_event_runs', { p_ids: eventIds }).catch((e) => console.error('tag_event_runs', e));
     const followUps: Record<string, unknown>[] = [];
     for (const id of applied.changed) {
       const alerts = await evaluateAlertsFor(id);
