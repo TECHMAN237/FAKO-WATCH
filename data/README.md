@@ -79,10 +79,21 @@ py -3.13 -m venv .venv
 #    Export only clear picks:
 .venv\Scripts\python scripts\detect_events.py --min-snr 6
 
-# 3. Replay. Without --endpoint, the records are printed.
+# 3. Load them into Supabase for the dashboard's "Replay real XB event" (idempotent: re-run after step 2).
+bun scripts/seed_replay_events.ts --env-file .env.local
+
+# 4. CLI backup: replay into the ingest-station Edge Function. Without --endpoint, the records are printed.
 .venv\Scripts\python scripts\replay_seismic.py --speed 60 --max-gap 10 --shift-to-now
-#    Into the backend, once it exists:
-.venv\Scripts\python scripts\replay_seismic.py --endpoint http://localhost:8080/v1/ingest/seismic --api-key <station key> --max-gap 10 --shift-to-now --batch
+.venv\Scripts\python scripts\replay_seismic.py --endpoint https://<project-ref>.supabase.co/functions/v1/ingest-station --keys-file scripts\.device_keys.json --event xb_evt_20060215T003653 --shift-to-now --no-wait
 ```
 
-`--shift-to-now` moves each event, as one block, to the moment it is sent, so the exact time differences between stations are kept. It also adds a run suffix to `readingId`, so repeated demos are not rejected as duplicates. Per-station keys can be supplied with `--keys-file station_keys.json`, which git ignores.
+### In Supabase (no file needed at run time)
+
+`bun scripts/seed_replay_events.ts` sends both processed files, unchanged, to `seed_seismic_replay()`. That fills
+`seismic_replay_stations` (3 rows) and `seismic_replay_events` (one row per event, with its readings exactly as in the file,
+provenance `real_xb_2005_2007`, citation and DOI). The dashboard's **Replay real XB event** (`simulation-start`, scenario
+`replay_xb`) reads the events from there. It re-times the picks to the run, keeps the real amplitudes, and stores them in
+`seismic_readings` with provenance `real_xb_2005_2007` and the run id, so **Reset simulation data** removes them.
+Only three XB stations recorded Mount Cameroon, so a replay always has 3 station picks.
+
+`--shift-to-now` moves each event, as one block, to the moment it is sent, so the exact time differences between stations are kept. It also adds a run suffix to `readingId`, so repeated demos are not rejected as duplicates. Per-station keys can be supplied with `--keys-file scripts/.device_keys.json` (from `bun scripts/provision_devices.ts`, git-ignored); with `--batch`, one batch is sent per station. Readings sent by the CLI have provenance `replay` and no run id, so the simulation reset does not remove them.

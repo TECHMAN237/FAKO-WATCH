@@ -16,8 +16,14 @@ the API's idempotency on readingId. The readings keep "source": "replay".
 
 Standard library only (no extra dependencies).
 
+CLI backup of the dashboard's "Replay real XB event" (simulation-start reads the same events from the
+seismic_replay_events table). Readings sent here are stored with provenance "replay" and no simulation run id,
+so "Reset simulation data" does not delete them.
+
 Examples:
   python scripts/replay_seismic.py --max-gap 10 --shift-to-now                      # print only
+  python scripts/replay_seismic.py --endpoint https://<project-ref>.supabase.co/functions/v1/ingest-station \
+         --keys-file scripts/.device_keys.json --event xb_evt_20060215T003653 --shift-to-now --no-wait
   python scripts/replay_seismic.py --endpoint http://localhost:8080/v1/ingest/seismic \
          --api-key %FAKO_STATION_KEY% --speed 60 --max-gap 15 --shift-to-now --batch
 """
@@ -175,8 +181,14 @@ def main() -> int:
             out = [shifted(r, delta, run_id) if args.shift_to_now else r for r in ev["readings"]]
             log(f"event {ev['ref']} ({len(out)} stations, original {to_iso(ev['t0'])})")
 
-            if args.batch:
-                chunks = [(out, keys.get(out[0]["stationId"], args.api_key))]
+            if args.batch and keys:
+                # One key per station (ingest-station checks every reading's station): one batch per station.
+                by_station = {}
+                for r in out:
+                    by_station.setdefault(r["stationId"], []).append(r)
+                chunks = [(items, keys.get(st, args.api_key)) for st, items in by_station.items()]
+            elif args.batch:
+                chunks = [(out, args.api_key)]
             else:
                 chunks = []
                 for r in out:

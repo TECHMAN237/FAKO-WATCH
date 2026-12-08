@@ -65,7 +65,8 @@ Real data is never touched.
 ## Questions the jury may ask
 
 - *"Is the station data real?"* The default drill uses a synthetic, physics-based event (Vp 6.0 / Vs 3.5 km/s) on the
-  5-station FKO network. **Replay real XB event** replays archived picks from the 2005–07 XB network (re-timed only).
+  5-station FKO network. **Replay real XB event** replays archived picks from the 2005–07 XB network, stored in Supabase
+  (`seismic_replay_events`, loaded with `bun scripts/seed_replay_events.ts`) and re-timed only: 3 stations, real amplitudes.
   Those were micro-earthquakes nobody felt, so that run honestly ends with *no alert*.
 - *"Could a drill reach residents?"* No. The database itself marks every alert on a run's event as an exercise and refuses
   to put an exercise in the public app inbox. SMS go only to the configured test numbers.
