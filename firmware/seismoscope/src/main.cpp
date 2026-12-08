@@ -96,7 +96,9 @@ static const char* triggerName(uint8_t t) {
 }
 
 static char apiBase[192];
+static char apiHost[128];  // host part of apiBase, for the DNS check and logs
 static bool dryRun = false;
+static bool firstHttpLogged = false;
 
 static Adafruit_MPU6050 mpu;
 static bool mpuOk = false;
@@ -621,6 +623,10 @@ static int httpCall(const char* method, const char* path, const String* body, St
   // A connection idle for a while (e.g. after simulated offline) is likely closed by the server:
   // start fresh rather than wait for a read timeout on a dead socket.
   if (millis() - lastHttpMs > HTTP_IDLE_RECONNECT_MS && tls.connected()) tls.stop();
+  if (!firstHttpLogged) {
+    firstHttpLogged = true;
+    Serial.printf("[HTTP] first request: TLS handshake with %s:443 (can take 5-20 s in the simulator)...\n", apiHost);
+  }
   for (int attempt = 0; attempt < 2; ++attempt) {
     const bool reused = tls.connected();
     const uint32_t t0 = millis();
@@ -1027,7 +1033,29 @@ static void serviceWifi(uint32_t now) {
   wifiUp = up;
   if (up) {
     wifiUpSinceMs = now;
-    Serial.printf("[NET] WiFi... OK (%s, IP %s, RSSI %d dBm)\n", WIFI_SSID, WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    const IPAddress me = WiFi.localIP();
+    // Wokwi gateways hand out fixed addresses: 10.10.0.2 = public gateway, 10.13.37.2 = private gateway (VS Code).
+    const char* gw = (me[0] == 10 && me[1] == 10) ? "Wokwi public gateway" : (me[0] == 10 && me[1] == 13) ? "Wokwi private gateway" : "gateway";
+    Serial.printf("[NET] WiFi... OK (%s, IP %s, %s, RSSI %d dBm)\n", WIFI_SSID, me.toString().c_str(), gw, WiFi.RSSI());
+    if (!dryRun && apiHost[0]) {
+      IPAddress addr;
+      const uint32_t t0 = millis();
+      if (WiFi.hostByName(apiHost, addr) == 1) {
+        Serial.printf("[NET] DNS %s -> %s (%lu ms)\n", apiHost, addr.toString().c_str(), (unsigned long)(millis() - t0));
+        // Plain TCP to port 443 first: tells a gateway problem apart from a TLS problem.
+        WiFiClient probe;
+        const uint32_t t1 = millis();
+        if (probe.connect(addr, 443, 5000)) {
+          Serial.printf("[NET] TCP %s:443 OK (%lu ms): internet reachable\n", addr.toString().c_str(), (unsigned long)(millis() - t1));
+          probe.stop();
+        } else {
+          Serial.printf("[NET] TCP %s:443 FAILED after %lu ms\n", addr.toString().c_str(), (unsigned long)(millis() - t1));
+        }
+      } else {
+        Serial.printf("[NET] DNS lookup for %s FAILED after %lu ms: no internet through the Wokwi gateway\n", apiHost,
+                      (unsigned long)(millis() - t0));
+      }
+    }
     if (!ntpStarted) {
       configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC
       ntpStarted = true;
@@ -1089,6 +1117,14 @@ void setup() {
 
   strlcpy(apiBase, FAKO_API_BASE, sizeof apiBase);
   for (size_t len = strlen(apiBase); len > 0 && apiBase[len - 1] == '/'; --len) apiBase[len - 1] = '\0';
+  {
+    const char* h = strstr(apiBase, "://");
+    h = h ? h + 3 : apiBase;
+    size_t n = strcspn(h, "/:");
+    if (n >= sizeof apiHost) n = sizeof apiHost - 1;
+    memcpy(apiHost, h, n);
+    apiHost[n] = '\0';
+  }
   dryRun = strstr(DEVICE_KEY, "REPLACE") != nullptr || strstr(apiBase, "YOUR_") != nullptr || DEVICE_KEY[0] == '\0';
 
   Serial.println();
