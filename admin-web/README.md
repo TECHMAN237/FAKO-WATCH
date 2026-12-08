@@ -23,7 +23,7 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 - Each page holds its HTML template and its logic (`class Component`, `renderVals()` returns the data shown).
 - `assets/fako-runtime.js` is a tiny dependency-free runtime: `{{holes}}`, `<sc-for>`, `<sc-if>`, events and shared components (`Sidebar`, `ReportDetail`).
 - Data comes from Supabase only: database RPCs and Edge Functions through `assets/fako-api.js`, live updates through Realtime (or a 60 s poll in low-bandwidth mode). No page holds sample arrays any more.
-- `assets/fako-live.js`: provenance badges and SIM tags, fresh-row highlights, and `<fako-map>` (Google Maps + deck.gl `HeatmapLayer` when a key is configured in Supabase secrets, otherwise a schematic SVG with the same live layers).
+- `assets/fako-live.js`: provenance badges and SIM tags, fresh-row highlights, and `<fako-map>` (Google Maps + deck.gl `HeatmapLayer` when a key is configured in Supabase secrets and Google accepts it; OpenStreetMap tiles + the same deck.gl layers when there is no key or Google refuses it, e.g. `ApiNotActivatedMapError`; a schematic SVG only in low-bandwidth mode).
 - "Ask the AI" calls the `ask-ai` Edge Function; answers cite event codes and can be rated.
 - The Inter font loads from Google Fonts when online; offline, the system font is used.
 
@@ -51,13 +51,13 @@ Sign-in hides the dashboard from people without an account. The HTML files thems
 
 ## Live simulation (Monitor page)
 
-**Run simulation** (admin and analyst) opens `assets/sim-panel.js`. It calls the `simulation-start` Edge Function, which drives the real backend for about a minute:
-- station readings (a real archived XB event re-timed to now, or a synthetic event at a chosen epicentre and level);
+**Trigger simulation** (admin and analyst, Monitor header) opens `assets/sim-panel.js`. Next to it, the chip **Wokwi FKO-SC01 · Online / Offline** follows the device's heartbeats. **Start simulation** calls the `simulation-start` Edge Function, which drives the real backend for about a minute:
+- station readings (default: a synthetic Level 3 event on the east flank, 5 FKO stations; or a real archived XB event re-timed to now, which honestly ends without an alert because those micro-earthquakes were not felt);
 - a `shake` command to the Wokwi seismoscope FKO-SC01 (`firmware/seismoscope`), with a clearly labelled **virtual** fallback;
 - eyewitness reports with planted fakes;
 - fusion, the AI summary and an **[EXERCISE]** alert to test numbers only.
 
-The panel follows `simulation_runs.steps` with Realtime. A SIMULATION banner shows on Monitor, Inbox and Sensors while a run is active, and every simulated row carries a provenance badge and a SIM tag. **Reset simulation data** (admin) calls `simulation-reset`, which deletes only rows tagged with a run id or with a simulated-only provenance. The same runs can be started from the CLI with `bun scripts/run_simulation.ts`.
+The panel shows a live run timeline (Run started → Station picks → Command sent → Wokwi acknowledged → Seismoscope reading → Reports → Fusion → Event confirmed · NN% → AI summary → Exercise alert queued) from `simulation_runs.steps`, followed with Realtime. Each step carries the server time; the event's confidence and the exercise alert are logged by database triggers as they happen. If Wokwi has not picked up its command after 5 s, an amber "Waiting for Wokwi…" message appears, then "Virtual fallback used". An orange SIMULATION banner shows on Monitor, Inbox and Sensors while a run is active, the Trigger button is disabled, and every simulated row carries a provenance badge and a SIM tag. **Reset simulation data** (admin) calls `simulation-reset`, which deletes only rows tagged with a run id or with a simulated-only provenance. In low-bandwidth mode the Monitor re-reads the data every 5 s during a run (text only). The same runs can be started from the CLI with `bun scripts/run_simulation.ts`. Presenter script: [docs/DEMO.md](../docs/DEMO.md).
 
 ## To fill in
 

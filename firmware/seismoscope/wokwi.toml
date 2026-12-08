@@ -2,3 +2,6 @@
 version = 1
 firmware = '.pio/build/esp32dev/firmware.bin'
 elf = '.pio/build/esp32dev/firmware.elf'
+# The serial monitor is also served on localhost:4000 (RFC 2217), so a script on this PC can read the device log
+# during rehearsals (Wokwi for VS Code; the in-editor serial monitor keeps working).
+rfc2217ServerPort = 4000

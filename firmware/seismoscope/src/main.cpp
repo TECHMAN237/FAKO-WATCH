@@ -96,7 +96,9 @@ static const char* triggerName(uint8_t t) {
 }
 
 static char apiBase[192];
+static char apiHost[128];  // host part of apiBase, for the DNS check and logs
 static bool dryRun = false;
+static bool firstHttpLogged = false;
 
 static Adafruit_MPU6050 mpu;
 static bool mpuOk = false;
@@ -181,6 +183,8 @@ static uint32_t lastHeartbeatMs = 0;
 static bool heartbeatSent = false;
 static bool offsetLogged = false;
 static int32_t lastLoggedOffsetMs = 0;
+static bool serverOffsetKnown = false;
+static int32_t serverOffsetMs = 0;  // device clock minus server clock, from the last command poll
 
 // ONE TLS client + ONE HTTPClient, reused (keep-alive) for every request.
 static WiFiClientSecure tls;
@@ -513,8 +517,8 @@ static void closeEvent(uint32_t now) {
   derive(r.peakG, r.peakE, r.peakN, d);
   char rid[48] = "(pending clock)";
   if (r.epochMs != 0) makeReadingId(r.epochMs, rid, sizeof rid);
-  Serial.printf("[EVENT] closed: peak %.3f g (E %+.3f, N %+.3f), %s, axis %.1f deg, est. displacement %.2f mm (4 Hz assumption), %.1f s, %s\n",
-                r.peakG, r.peakE, r.peakN, d.label, majorAxisRounded(d.majorAxisDeg), d.dispMm, r.durS, rid);
+  Serial.printf("[EVENT] %.2f mm est. displacement (4 Hz assumption), peak %.3f g, %s (axis %.1f deg), %.1f s, E %+.3f / N %+.3f g, %s\n",
+                d.dispMm, r.peakG, d.label, majorAxisRounded(d.majorAxisDeg), r.durS, r.peakE, r.peakN, rid);
 
   enqueueReading(r);
   if (!isOnline()) Serial.printf("[QUEUE] %s: stored %s (%d/%d)\n", simOffline ? "offline" : "no Wi-Fi", rid, qCount, QUEUE_MAX);
@@ -619,6 +623,10 @@ static int httpCall(const char* method, const char* path, const String* body, St
   // A connection idle for a while (e.g. after simulated offline) is likely closed by the server:
   // start fresh rather than wait for a read timeout on a dead socket.
   if (millis() - lastHttpMs > HTTP_IDLE_RECONNECT_MS && tls.connected()) tls.stop();
+  if (!firstHttpLogged) {
+    firstHttpLogged = true;
+    Serial.printf("[HTTP] first request: TLS handshake with %s:443 (can take 5-20 s in the simulator)...\n", apiHost);
+  }
   for (int attempt = 0; attempt < 2; ++attempt) {
     const bool reused = tls.connected();
     const uint32_t t0 = millis();
@@ -834,9 +842,20 @@ static void acceptCommand(JsonObjectConst c, uint32_t now) {
   k.fireAtMs = 0;
   if (fireAt && fireAt[0] && !parseIsoUtcMs(fireAt, k.fireAtMs)) return failCommand(k, "could not parse fire_at", now);
   k.state = CMD_WAITING;
-  const int32_t inMs = (k.fireAtMs && timeSynced) ? (int32_t)(k.fireAtMs - epochNow()) : 0;
-  Serial.printf("[CMD] shake %s: %.3f g, %.1f s, %.1f Hz, azimuth %.0f deg, fire_at %s (in %ld ms)\n", k.id, k.ampG, k.durS,
-                k.freqHz, k.azDeg, fireAt ? fireAt : "now", (long)inMs);
+  if (k.fireAtMs && timeSynced) {
+    const int32_t inMs = (int32_t)(k.fireAtMs - epochNow());
+    Serial.printf("[CMD] shake received (fire in %.1fs): %.3f g, %.1f s, %.1f Hz, azimuth %.0f deg, id %s\n", inMs / 1000.0f,
+                  k.ampG, k.durS, k.freqHz, k.azDeg, k.id);
+  } else {
+    Serial.printf("[CMD] shake received (%s): %.3f g, %.1f s, %.1f Hz, azimuth %.0f deg, id %s\n",
+                  k.fireAtMs ? "fires once the clock is synced" : "fire now", k.ampG, k.durS, k.freqHz, k.azDeg, k.id);
+  }
+  if (fireAt && timeSynced) {
+    char nowIso[40];
+    formatIso(epochNow(), nowIso, sizeof nowIso);
+    if (serverOffsetKnown) Serial.printf("[SYNC] fire_at %s, device clock %s (UTC, %+ld ms vs server)\n", fireAt, nowIso, (long)serverOffsetMs);
+    else Serial.printf("[SYNC] fire_at %s, device clock %s (UTC)\n", fireAt, nowIso);
+  }
 }
 
 static void pollCommands(uint32_t now) {
@@ -870,6 +889,8 @@ static void pollCommands(uint32_t now) {
   int64_t serverMs;
   if (timeSynced && parseIsoUtcMs(doc["serverTime"] | (const char*)nullptr, serverMs)) {
     const int32_t offset = (int32_t)(epochAt(t0 + (t1 - t0) / 2) - serverMs);  // device minus server
+    serverOffsetMs = offset;
+    serverOffsetKnown = true;
     if (!offsetLogged || abs(offset - lastLoggedOffsetMs) > 250) {
       Serial.printf("[SYNC] clock offset vs server: %+ld ms (round trip %lu ms)\n", (long)offset, (unsigned long)(t1 - t0));
       offsetLogged = true;
@@ -941,8 +962,8 @@ static void serviceCommands(uint32_t now) {
     Command& c = cmds[i];
     if (c.state == CMD_WAITING && (c.fireAtMs == 0 || nowEpoch >= c.fireAtMs)) {
       c.lateMs = c.fireAtMs ? (int32_t)(nowEpoch - c.fireAtMs) : 0;
-      if (c.lateMs > 50) Serial.printf("[CMD] fire_at already passed by %ld ms, firing %s now\n", (long)c.lateMs, c.id);
-      else Serial.printf("[CMD] firing shake %s (late %ld ms)\n", c.id, (long)c.lateMs);
+      if (c.lateMs > 50) Serial.printf("[CMD] shake executed %ld ms late (fire_at had already passed)\n", (long)c.lateMs);
+      else Serial.printf("[CMD] shake executed on time (late %ld ms)\n", (long)c.lateMs);
       c.state = CMD_FIRED;
       c.firedAtMillis = now;
       c.firedAtEpochMs = epochAt(now);
@@ -1012,7 +1033,29 @@ static void serviceWifi(uint32_t now) {
   wifiUp = up;
   if (up) {
     wifiUpSinceMs = now;
-    Serial.printf("[NET] Wi-Fi connected to %s: IP %s, RSSI %d dBm\n", WIFI_SSID, WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    const IPAddress me = WiFi.localIP();
+    // Wokwi gateways hand out fixed addresses: 10.10.0.2 = public gateway, 10.13.37.2 = private gateway (VS Code).
+    const char* gw = (me[0] == 10 && me[1] == 10) ? "Wokwi public gateway" : (me[0] == 10 && me[1] == 13) ? "Wokwi private gateway" : "gateway";
+    Serial.printf("[NET] WiFi... OK (%s, IP %s, %s, RSSI %d dBm)\n", WIFI_SSID, me.toString().c_str(), gw, WiFi.RSSI());
+    if (!dryRun && apiHost[0]) {
+      IPAddress addr;
+      const uint32_t t0 = millis();
+      if (WiFi.hostByName(apiHost, addr) == 1) {
+        Serial.printf("[NET] DNS %s -> %s (%lu ms)\n", apiHost, addr.toString().c_str(), (unsigned long)(millis() - t0));
+        // Plain TCP to port 443 first: tells a gateway problem apart from a TLS problem.
+        WiFiClient probe;
+        const uint32_t t1 = millis();
+        if (probe.connect(addr, 443, 5000)) {
+          Serial.printf("[NET] TCP %s:443 OK (%lu ms): internet reachable\n", addr.toString().c_str(), (unsigned long)(millis() - t1));
+          probe.stop();
+        } else {
+          Serial.printf("[NET] TCP %s:443 FAILED after %lu ms\n", addr.toString().c_str(), (unsigned long)(millis() - t1));
+        }
+      } else {
+        Serial.printf("[NET] DNS lookup for %s FAILED after %lu ms: no internet through the Wokwi gateway\n", apiHost,
+                      (unsigned long)(millis() - t0));
+      }
+    }
     if (!ntpStarted) {
       configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC
       ntpStarted = true;
@@ -1074,6 +1117,14 @@ void setup() {
 
   strlcpy(apiBase, FAKO_API_BASE, sizeof apiBase);
   for (size_t len = strlen(apiBase); len > 0 && apiBase[len - 1] == '/'; --len) apiBase[len - 1] = '\0';
+  {
+    const char* h = strstr(apiBase, "://");
+    h = h ? h + 3 : apiBase;
+    size_t n = strcspn(h, "/:");
+    if (n >= sizeof apiHost) n = sizeof apiHost - 1;
+    memcpy(apiHost, h, n);
+    apiHost[n] = '\0';
+  }
   dryRun = strstr(DEVICE_KEY, "REPLACE") != nullptr || strstr(apiBase, "YOUR_") != nullptr || DEVICE_KEY[0] == '\0';
 
   Serial.println();
@@ -1113,7 +1164,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CHANNEL);
-  Serial.printf("[NET] connecting to %s (channel %d)...\n", WIFI_SSID, WIFI_CHANNEL);
+  Serial.printf("[NET] WiFi... connecting to %s (channel %d)\n", WIFI_SSID, WIFI_CHANNEL);
 
   nextSampleUs = micros();
 }

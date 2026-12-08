@@ -38,10 +38,15 @@
     FakoLive.role().then(function (r) { S.role = r; notify(); });
     refresh();
     FakoApi.live(['simulation_runs', 'device_commands', 'sensors'], refresh, 250);
-    // Elapsed time, "waiting for Wokwi" countdown, device age. In low-bandwidth mode, also poll while a run is active.
+    // Elapsed time, "waiting for Wokwi" countdown, device age. While a run is active, also re-read every 3 s when
+    // there is no live socket (low-bandwidth mode, or Realtime dropped on a bad network), so the timeline never freezes.
+    var lastPoll = 0;
     setInterval(function () {
-      if (isActive(S.run)) { if (FakoApi.lowBandwidth()) refresh(); notify(); }
-    }, FakoApi.lowBandwidth() ? 5000 : 1000);
+      if (!isActive(S.run)) return;
+      var socketDown = FakoApi.lowBandwidth() || FakoApi.connection.realtime !== 'SUBSCRIBED';
+      if (socketDown && Date.now() - lastPoll >= 3000) { lastPoll = Date.now(); refresh(); }
+      notify();
+    }, 1000);
     setInterval(notify, 15000);
   }
 
@@ -76,11 +81,11 @@
   __dcRegister('SimBanner', [
     '<div style="display: contents">',
     '<sc-if value="{{show}}">',
-    '<div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #2A1D17; color: #FFFFFF; font-size: 13px; font-weight: 600">',
-    '<span style="padding: 3px 9px; border-radius: 999px; background: #F26A1B; color: #2A1D17; font-size: 12px; font-weight: 800; letter-spacing: 0.06em">SIMULATION</span>',
-    '<span>run #{{code}} · {{scenario}} · {{status}} · {{elapsed}}</span>',
-    '<span style="color: #D9C9BE; font-weight: 500">Simulated data is tagged SIM; alerts from this run are exercises sent to test recipients only.</span>',
-    '<sc-if value="{{showLink}}"><a href="index.html?sim=1" style="margin-left: auto; color: #F7935B; font-weight: 700">Follow the run</a></sc-if>',
+    '<div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-radius: 14px; background: #F26A1B; color: #2A1D17; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(242,106,27,0.3)">',
+    '<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; letter-spacing: 0.02em"><span class="fako-live-dot" style="background: #2A1D17"></span>SIMULATION · RUN #{{code}} · exercise mode, no public alerts</span>',
+    '<span>{{scenario}} · {{status}} · {{elapsed}} · simulated items are tagged SIM, alerts EXERCISE</span>',
+    '<sc-if value="{{onMonitor}}"><button onClick="{{openPanel}}" style="margin-left: auto; min-height: 32px; padding: 5px 12px; border: 0; border-radius: 999px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 700">Show run timeline</button></sc-if>',
+    '<sc-if value="{{showLink}}"><a href="index.html?sim=1" style="margin-left: auto; color: #2A1D17; font-weight: 800">Follow the run</a></sc-if>',
     '</div>',
     '</sc-if>',
     '</div>'
@@ -92,8 +97,9 @@
         var show = isActive(r);
         return {
           show: show, code: r ? r.code : '', status: r ? r.status : '', elapsed: elapsed(r),
-          scenario: r ? (r.scenario === 'replay_xb' ? 'replay of a real XB event' : 'synthetic event') : '',
-          showLink: !this.props.onMonitor
+          scenario: r ? (r.scenario === 'replay_xb' ? 'Replay of a real XB event' : 'Synthetic event') : '',
+          onMonitor: !!this.props.onMonitor, showLink: !this.props.onMonitor,
+          openPanel: function () { FakoLive.emit('openSimPanel'); }
         };
       }
     }
@@ -109,9 +115,9 @@
   __dcRegister('SimPanel', [
     '<div style="display: contents">',
     '<sc-if value="{{open}}">',
-    '<aside aria-label="Run simulation" style="position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: 430px; max-width: 100%; box-sizing: border-box; overflow-y: auto; background: #FFFFFF; border-left: 1px solid #EFE4DA; box-shadow: -12px 0 32px rgba(42,29,23,0.18); padding: 18px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; color: #2A1D17">',
+    '<aside aria-label="Trigger simulation" style="position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: 430px; max-width: 100%; box-sizing: border-box; overflow-y: auto; background: #FFFFFF; border-left: 1px solid #EFE4DA; box-shadow: -12px 0 32px rgba(42,29,23,0.18); padding: 18px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; color: #2A1D17">',
     '<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">',
-    '<div><div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Drill through the real backend</div><h2 style="margin: 2px 0 0; font-size: 20px; font-weight: 800">Run simulation</h2></div>',
+    '<div><div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Drill through the real backend</div><h2 style="margin: 2px 0 0; font-size: 20px; font-weight: 800">Trigger simulation</h2></div>',
     '<button onClick="{{close}}" aria-label="Close" style="width: 40px; height: 40px; border-radius: 12px; border: 1px solid #E3D6CB; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>',
     '</div>',
 
@@ -122,12 +128,13 @@
     '<sc-if value="{{showForm}}">',
     '<div style="display: flex; flex-direction: column; gap: 12px">',
     '<div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Scenario</div>',
-    '<div style="display: flex; gap: 6px"><button onClick="{{pickReplay}}" style="{{replayStyle}}">Replay real XB event</button><button onClick="{{pickSynth}}" style="{{synthStyle}}">Synthetic event</button></div>',
+    '<div style="display: flex; gap: 6px"><button onClick="{{pickSynth}}" style="{{synthStyle}}">Synthetic event (full alert chain)</button><button onClick="{{pickReplay}}" style="{{replayStyle}}">Replay real XB event</button></div>',
 
     '<sc-if value="{{isReplay}}">',
     '<div style="display: flex; flex-direction: column; gap: 6px">',
     '<sc-for list="{{xbEvents}}" as="x"><button onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>',
-    '<div style="font-size: 12px; line-height: 1.45; color: #5E524B; padding: 8px 10px; border-radius: 10px; background: #E8EEF6">Real archived picks (Wiens &amp; Nyblade 2005, doi:10.7914/SN/XB_2005), re-timed to now; amplitudes unchanged. These are micro-earthquakes nobody felt, so the honest outcome is an instrument-only event and <strong>no alert</strong>. Use “Synthetic event” to show the full alert chain.</div>',
+    '<sc-if value="{{noReplayData}}"><div role="alert" style="padding: 10px 12px; border-radius: 12px; background: #FFF1D6; color: #7A4A00; font-size: 12px">No real replay events in the database (seismic_replay_events). Load them with <code>bun scripts/seed_replay_events.ts</code>.</div></sc-if>',
+    '<div style="font-size: 12px; line-height: 1.45; color: #5E524B; padding: 8px 10px; border-radius: 10px; background: #E8EEF6">Real archived picks (Wiens &amp; Nyblade 2005, doi:10.7914/SN/XB_2005), read from Supabase (seismic_replay_events) and re-timed to now; amplitudes unchanged. Only 3 XB stations recorded Mount Cameroon, so a replay has 3 picks. These are micro-earthquakes nobody felt, so the honest outcome is an instrument-only event and <strong>no alert</strong>. Use “Synthetic event” to show the full alert chain.</div>',
     '</div>',
     '</sc-if>',
 
@@ -143,8 +150,6 @@
     '<div style="display: flex; align-items: center; gap: 10px"><button aria-pressed="{{f.includeWokwi}}" onClick="{{toggleWokwi}}" style="{{wokwiSw}}"><span style="' + KNOB + '"></span></button>',
     '<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">Use Wokwi seismoscope {{wokwiCode}}</span><span style="font-size: 12px; color: #5E524B">Queue {{deviceQueue}} · last heartbeat {{deviceSeen}}</span></div>',
     '<span style="{{deviceStyle}}">{{deviceLabel}}</span></div>',
-    '<div style="display: flex; align-items: center; gap: 10px"><button aria-pressed="{{f.allowVirtual}}" onClick="{{toggleVirtual}}" style="{{virtualSw}}"><span style="' + KNOB + '"></span></button>',
-    '<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">Allow virtual fallback</span><span style="font-size: 12px; color: #5E524B">If Wokwi does not answer 5 s after the wave is due, the backend stores a reading labelled “Virtual”.</span></div></div>',
     '<div style="display: flex; align-items: center; gap: 10px"><button aria-pressed="{{f.includeReports}}" onClick="{{toggleReports}}" style="{{reportsSw}}"><span style="' + KNOB + '"></span></button>',
     '<span style="font-size: 13px; font-weight: 700">Generate eyewitness reports</span></div>',
     '<sc-if value="{{f.includeReports}}">',
@@ -153,17 +158,19 @@
     '<span style="font-size: 12px; font-weight: 600; color: #4A3D36">Fakes</span><sc-for list="{{fakes}}" as="k"><button onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>',
     '</div>',
     '</sc-if>',
+    '<div style="display: flex; align-items: center; gap: 10px"><button aria-pressed="{{f.allowVirtual}}" onClick="{{toggleVirtual}}" style="{{virtualSw}}"><span style="' + KNOB + '"></span></button>',
+    '<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">Allow virtual fallback</span><span style="font-size: 12px; color: #5E524B">If Wokwi has not picked up its command 5 s after the wave is due, the backend stores a reading labelled “Virtual”.</span></div></div>',
 
     '<sc-if value="{{startError}}"><div role="alert" style="padding: 10px 12px; border-radius: 12px; background: #FBE4E1; color: #A3271B; font-size: 13px">{{startError}}</div></sc-if>',
-    '<button onClick="{{startRun}}" disabled="{{startDisabled}}" style="{{startStyle}}">{{startLabel}}</button>',
-    '<div style="font-size: 11px; line-height: 1.45; color: #6B5A50">Runs about one minute. Every value appears as it reaches the database. Alerts from a simulation are marked [EXERCISE] and go to test numbers only.</div>',
+    '<button onClick="{{startRun}}" disabled="{{startDisabled}}" style="{{startStyle}}"><span style="display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg>{{startLabel}}</span></button>',
+    '<div style="font-size: 11px; line-height: 1.45; color: #6B5A50">Runs about one minute. Every value appears as it reaches the database. Alerts from a simulation are marked [EXERCISE] and go to test numbers only, never to the public.</div>',
     '</div>',
     '</sc-if>',
 
     '<sc-if value="{{hasRun}}">',
     '<section aria-label="Run timeline" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: #FBF6F1; border: 1px solid #F1E7DE">',
     '<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><div style="display: flex; align-items: center; gap: 8px"><span style="{{runStatusStyle}}">{{runStatus}}</span><strong style="font-size: 14px">Run #{{run.code}}</strong></div><span style="font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums">{{elapsed}}</span></div>',
-    '<sc-if value="{{waitingWokwi}}"><div style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #FFF1D6; color: #6E4300; font-size: 12px; line-height: 1.45"><span class="fako-spin" style="margin-top: 2px"></span><span><strong>Waiting for Wokwi…</strong> {{waitText}} Start the Wokwi simulator in Antigravity (open firmware/seismoscope/diagram.json → F1 → “Wokwi: Start Simulator”).</span></div></sc-if>',
+    '<sc-if value="{{waitingWokwi}}"><div role="status" style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #FFF1D6; border: 1px solid #F2C46B; color: #6E4300; font-size: 12px; line-height: 1.45"><span class="fako-spin" style="margin-top: 2px"></span><span><strong>Waiting for Wokwi… start the simulator in Antigravity.</strong> In Antigravity: Wokwi → Select Config File → firmware/seismoscope/wokwi.toml → Start Simulation. {{waitText}}</span></div></sc-if>',
     '<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">',
     '<sc-for list="{{milestones}}" as="m"><li style="{{m.style}}"><span style="{{m.iconStyle}}">{{m.icon}}</span><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px; font-weight: 700">{{m.title}}</span><span style="font-size: 12px; color: #5E524B; overflow-wrap: anywhere">{{m.text}}</span></div><span style="margin-left: auto; font-size: 11px; color: #6B5A50; font-variant-numeric: tabular-nums">{{m.time}}</span></li></sc-for>',
     '</ol>',
@@ -185,10 +192,6 @@
     '</sc-if>',
     '</div>'
   ].join(''), (function () {
-    var MS = [
-      ['stations', 'Station readings'], ['command', 'Command sent to Wokwi'], ['ack', 'Wokwi acknowledged'], ['scope', 'Seismoscope reading'],
-      ['reports', 'Eyewitness reports'], ['fusion', 'Fusion engine'], ['event', 'Event'], ['ai', 'AI summary'], ['alert', 'Exercise alert']
-    ];
     var ICON = { done: '✓', active: '', wait: '…', warn: '!', fail: '✕', skip: '–' };
     var ICON_BG = { done: '#2F8A4C', active: '#C9480E', wait: '#D8CCC2', warn: '#B87800', fail: '#A3271B', skip: '#D8CCC2' };
 
@@ -206,51 +209,92 @@
       }
       set(patch) { Object.assign(S.form, patch); this.forceUpdate(); }
 
+      // The ten milestones of the demo, each ticked with the server time of the step that completed it.
+      // Steps come from simulation-start, device-commands, ingest-seismoscope, send-alert and two database
+      // triggers (event_progress, alert_exercise_queued); nothing here is computed in the browser.
       milestones(run) {
         var steps = run.steps || [];
         var last = function (pred) { for (var i = steps.length - 1; i >= 0; i--) if (pred(steps[i])) return steps[i]; return null; };
+        var first = function (pred) { for (var i = 0; i < steps.length; i++) if (pred(steps[i])) return steps[i]; return null; };
         var has = function (k) { return last(function (s) { return s.key === k; }); };
+        var all = function (k) { return steps.filter(function (s) { return s.key === k; }); };
         var params = run.params || {};
         var counts = params.counts || {};
         var t = function (s) { return s ? FakoApi.time(s.t, true) : ''; };
         var done = !isActive(run);
         var out = [];
-        var add = function (id, state, text, s) {
-          var title = (MS.filter(function (m) { return m[0] === id; })[0] || [id, id])[1];
-          out.push({ id: id, title: title, state: state, text: text, time: t(s) });
-        };
-        // Stations
-        var picks = steps.filter(function (s) { return s.key === 'station_pick'; });
-        var lastPick = picks[picks.length - 1];
-        add('stations', picks.length >= (counts.stations || 1) ? 'done' : picks.length ? 'active' : done ? 'fail' : 'wait',
-          picks.length + '/' + (counts.stations || '?') + (lastPick ? ' · ' + lastPick.label : ''), lastPick);
-        // Wokwi
-        var cmd = S.cmds[0];
+        var add = function (title, state, text, s) { out.push({ title: title, state: state, text: text, time: t(s) }); };
+
+        // 1. Run started
+        var st = has('started'), sc0 = has('scenario');
+        add('Run started', st ? 'done' : done ? 'fail' : 'active', sc0 ? sc0.label : st ? st.label : 'Creating the run…', st);
+
+        // 2. Station picks (x/N)
+        var picks = all('station_pick'), lastPick = picks[picks.length - 1], nSt = counts.stations || 0;
+        add('Station picks (' + picks.length + '/' + (nSt || '?') + ')', nSt && picks.length >= nSt ? 'done' : picks.length ? 'active' : done ? 'fail' : 'wait',
+          lastPick ? lastPick.label : 'First P wave expected at ' + FakoApi.time(run.origin_time, true), lastPick);
+
+        // 3–5. Wokwi: command, acknowledgement (or virtual fallback), seismoscope reading
         if (params.includeWokwi) {
           var sent = has('command_sent');
-          add('command', sent ? 'done' : done ? 'fail' : 'wait', sent ? sent.label : 'Not sent yet', sent);
-          var ack = has('wokwi_ack'), fallback = has('virtual_fallback') || has('wokwi_missing');
-          var ackState = ack ? 'done' : fallback ? 'warn' : (cmd && (cmd.status === 'acked' || cmd.status === 'done')) ? 'done' : done ? 'fail' : sent ? 'active' : 'wait';
-          add('ack', ackState, ack ? ack.label + (has('wokwi_done') ? ' · ' + has('wokwi_done').label : '') : fallback ? fallback.label : sent ? 'Waiting for the device to poll its commands' : '', ack || fallback);
+          add('Command sent to ' + FakoLive.WOKWI, sent ? 'done' : done ? 'fail' : 'wait', sent ? sent.label : 'Not sent yet', sent);
+          var ack = has('wokwi_ack'), wd = has('wokwi_done'), vf = has('virtual_fallback'), miss = has('wokwi_missing') || has('command_expired');
+          if (ack) add('Wokwi acknowledged', ack.state === 'warn' ? 'warn' : 'done', ack.label + (wd ? ' · ' + wd.label : ''), ack);
+          else if (vf) add('Virtual fallback used', 'warn', vf.label, vf);
+          else if (miss) add('Wokwi did not answer', 'warn', miss.label, miss);
+          else add('Wokwi acknowledged', done ? 'fail' : sent ? 'active' : 'wait', sent ? 'Waiting for ' + FakoLive.WOKWI + ' to poll its commands (every 2 s)' : '', null);
+          var sc = has('seismoscope_reading');
+          add('Seismoscope reading received', sc ? (sc.state === 'warn' ? 'warn' : 'done') : done ? 'fail' : 'wait',
+            sc ? sc.label + (sc.detail && sc.detail.provenance === 'virtual' ? ' · labelled Virtual' : '') : 'Expected about 3 s after the wave fires', sc);
         }
-        var sc = has('seismoscope_reading');
-        if (params.includeWokwi) add('scope', sc ? (sc.state === 'warn' ? 'warn' : 'done') : done ? 'fail' : 'wait', sc ? sc.label : 'Not received yet', sc);
-        // Reports
+
+        // 6. Reports (x/N), with what the checks did to them
         if (params.includeReports && counts.reports) {
-          var rep = has('report');
-          var d = rep ? rep.detail || {} : {};
-          add('reports', rep && d.sent >= d.total ? 'done' : rep ? 'active' : done ? 'fail' : 'wait', rep ? rep.label : '0/' + counts.reports, rep);
+          var reps = all('report'), rep = reps[reps.length - 1];
+          var by = function (status) { return reps.filter(function (s) { return s.detail && s.detail.status === status; }).length; };
+          var notes = [by('duplicate') ? by('duplicate') + ' duplicate' : '', by('review') ? by('review') + ' under review' : '', by('rejected') ? by('rejected') + ' rejected' : ''].filter(Boolean).join(' · ');
+          var chk = has('reports_checked'); // final statuses once fusion has linked or flagged them
+          add('Reports (' + reps.length + '/' + counts.reports + ')', reps.length >= counts.reports ? 'done' : reps.length ? 'active' : done ? 'fail' : 'wait',
+            chk ? chk.label.replace(/^Reports after fusion: /, 'After fusion: ')
+              : rep ? (notes ? notes + ' · ' : '') + 'last: ' + rep.label.replace(/^Reports \d+\/\d+: /, '') : 'First reports about 15 s after the origin', rep);
         }
-        var fu = has('fusion_done');
-        add('fusion', fu ? 'done' : run.status === 'fusing' ? 'active' : done ? 'fail' : 'wait', fu ? fu.label : run.status === 'fusing' ? 'Correlating…' : 'Runs on every insert; final pass at the end', fu);
-        var ev = last(function (s) { return /^event_/.test(s.key) || s.key === 'no_event'; });
-        add('event', ev ? (ev.key === 'event_confirmed' ? 'done' : 'warn') : done ? 'fail' : 'wait', ev ? ev.label : '', ev);
-        var ai = has('ai_summary');
-        add('ai', ai ? (ai.state === 'warn' ? 'warn' : 'done') : done ? 'skip' : 'wait', ai ? (ai.detail && ai.detail.summary ? ai.detail.summary : ai.label) : '', ai);
-        var al = last(function (s) { return /^alert_/.test(s.key); });
-        add('alert', al ? (al.key === 'alert_exercise_pending' || al.state === 'wait' ? 'active' : al.state === 'fail' ? 'fail' : 'done') : done ? 'skip' : 'wait', al ? al.label : '', al);
+
+        // 7. Fusion (runs on every insert; final pass at the end of the run)
+        var prog = all('event_progress'), lp = prog[prog.length - 1], fu = has('fusion_done');
+        var cur = lp ? lp.detail : null;
+        add('Fusion', fu ? 'done' : (lp || run.status === 'fusing') ? 'active' : done ? 'fail' : 'wait',
+          fu ? fu.label : cur ? 'Correlating on every new reading: ' + cur.stations + ' stations, ' + cur.seismoscopes + ' seismoscope, ' + cur.reports + ' reports' : 'Starts with the second instrument detection', fu || prog[0]);
+
+        // 8. Event confirmed · NN% (live from the database trigger; end-of-run step as a fallback)
+        var evEnd = last(function (s) { return (/^event_/.test(s.key) && s.key !== 'event_progress') || s.key === 'no_event'; });
+        if (!cur && evEnd && evEnd.detail && evEnd.detail.status) cur = evEnd.detail;
+        var conf = first(function (s) { return s.key === 'event_progress' && s.detail && s.detail.status === 'confirmed'; }) || (evEnd && evEnd.key === 'event_confirmed' ? evEnd : null);
+        add(cur ? 'Event ' + cur.status + ' · ' + cur.confidence + '%' : 'Event', cur && cur.status === 'confirmed' ? 'done' : cur ? 'active' : evEnd ? 'warn' : done ? 'fail' : 'wait',
+          cur ? (cur.code || 'New event') + ' · Level ' + cur.level + (cur.classification ? ' · ' + String(cur.classification).replace('_', ' ') : '') : evEnd ? evEnd.label : 'Created by the fusion engine', conf || lp || evEnd);
+
+        // 9. AI summary — ticks only for a real AI answer; a template fallback (rate limit, rejected answer) keeps it open.
+        var isTemplate = function (s) { return /^template/.test(String((s && s.detail && s.detail.source) || '')); };
+        var ai = has('ai_summary'), aiReal = last(function (s) { return s.key === 'ai_summary' && s.state !== 'warn' && !isTemplate(s); });
+        var aiShown = aiReal || ai;
+        add('AI summary', aiReal ? 'done' : ai ? (done ? 'warn' : 'active') : done ? 'skip' : (cur || fu) ? 'active' : 'wait',
+          aiShown ? (aiShown.detail && aiShown.detail.summary ? aiShown.detail.summary : aiShown.label) +
+            (!aiReal && isTemplate(ai) ? ' (fallback template while the AI answers: ' + String(ai.detail.source).replace(/^template:?/, '') + ')' : '')
+            : 'Written by the AI as soon as the event exists', aiShown);
+
+        // 10. Exercise alert queued (then delivered to test numbers only)
+        var q = has('alert_exercise_queued'), sentA = has('alert_exercise_sent'), pend = has('alert_exercise_pending'),
+          deliv = has('alert_exercise_delivering'), none = has('alert_none');
+        if (q || sentA) {
+          add('Exercise alert queued', sentA ? (sentA.state === 'fail' ? 'fail' : 'done') : q.state === 'wait' ? 'active' : 'done',
+            (q ? q.label : '') + (sentA ? (q ? ' · ' : '') + sentA.label : deliv ? ' · ' + deliv.label : ' · delivering to test numbers…'), q || sentA);
+        } else if (pend) add('Exercise alert queued', 'active', pend.label, pend);
+        else if (none) add('No exercise alert', 'skip', none.label, none);
+        else add('Exercise alert queued', done ? 'skip' : 'wait', 'Level 3+ with instrument and eyewitness support raises an [EXERCISE] alert', null);
+
         var fail = has('failed');
-        if (fail) add('failed', 'fail', fail.label, fail);
+        if (fail) add('Run failed', 'fail', fail.label, fail);
+        var fin = has('done');
+        if (fin) add('Run finished', 'done', fin.label, fin);
         return out.map(function (m) {
           var bg = ICON_BG[m.state];
           return Object.assign(m, {
@@ -272,7 +316,10 @@
         var steps = run ? run.steps || [] : [];
         var cmd = S.cmds[0];
         var ackDue = cmd && cmd.fire_at ? Date.parse(cmd.fire_at) + 5000 : null;
-        var waitingWokwi = active && cmd && cmd.status === 'pending' && !steps.some(function (s) { return s.key === 'virtual_fallback' || s.key === 'wokwi_ack'; });
+        // The device polls every 2 s: no pickup 5 s after the command was created means the simulator is not running.
+        var waitingWokwi = active && cmd && cmd.status === 'pending' && Date.now() - Date.parse(cmd.created_at) > 5000 &&
+          !steps.some(function (s) { return s.key === 'virtual_fallback' || s.key === 'wokwi_ack' || s.key === 'wokwi_missing'; });
+        var allowVirtual = !run || !run.params || run.params.allowVirtual !== false;
         var pending = steps.filter(function (s) { return s.key === 'alert_exercise_pending'; }).pop();
         var approvedAlready = pending && steps.some(function (s) { return s.key === 'alert_exercise_sent' && s.detail && s.detail.kind === 'responder'; });
 
@@ -280,9 +327,10 @@
           open: open,
           close: function () { if (self.props.onClose) self.props.onClose(); },
           cfgError: S.cfgError, disabledServer: !!cfg && !cfg.enabled, notAllowed: S.role !== '' && !staff,
-          showForm: !!cfg && !!S.form && staff,
+          showForm: !!cfg && !!S.form && staff && !active,
           f: f,
           isReplay: f.scenario === 'replay_xb', isSynth: f.scenario === 'synthetic',
+          noReplayData: f.scenario === 'replay_xb' && !!cfg && !(cfg.xbEvents && cfg.xbEvents.length),
           replayStyle: seg(f.scenario === 'replay_xb'), synthStyle: seg(f.scenario === 'synthetic'),
           pickReplay: function () { self.set({ scenario: 'replay_xb' }); },
           pickSynth: function () { self.set({ scenario: 'synthetic' }); },
@@ -307,7 +355,7 @@
           deviceSeen: S.device && S.device.last_seen ? FakoApi.ago(S.device.last_seen) : 'never',
           startError: this.state.startError,
           startDisabled: active || this.state.starting || !cfg || !cfg.enabled,
-          startLabel: active ? 'A run is in progress…' : this.state.starting ? 'Starting…' : 'Start',
+          startLabel: active ? 'A run is in progress…' : this.state.starting ? 'Starting…' : 'Start simulation',
           startStyle: 'min-height: 46px; border: 0; border-radius: 12px; font-family: inherit; font-size: 15px; font-weight: 800; color: #FFFFFF; cursor: pointer; background: ' + (active || this.state.starting ? '#D8B8A4' : '#C9480E'),
           startRun: function () {
             if (active || self.state.starting) return;
@@ -326,7 +374,9 @@
           elapsed: elapsed(run),
           milestones: run ? this.milestones(run) : [],
           waitingWokwi: !!waitingWokwi,
-          waitText: ackDue ? (Date.now() < ackDue ? 'The command fires at ' + FakoApi.time(cmd.fire_at, true) + '; fallback in ' + Math.max(0, Math.round((ackDue - Date.now()) / 1000)) + ' s.' : 'Past the deadline; the backend decides now.') : '',
+          waitText: !ackDue ? '' : !allowVirtual ? 'The wave is due at ' + FakoApi.time(cmd.fire_at, true) + '. Virtual fallback is off for this run.'
+            : Date.now() < ackDue ? 'The wave is due at ' + FakoApi.time(cmd.fire_at, true) + '; virtual fallback in ' + Math.max(0, Math.round((ackDue - Date.now()) / 1000)) + ' s.'
+            : 'Deadline passed: the backend is storing the virtual fallback reading.',
           canApprove: !!pending && !approvedAlready && staff,
           approve: function () {
             if (!pending || !pending.detail) return;
