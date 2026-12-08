@@ -110,16 +110,37 @@
       '.fako-zone{transition:r .9s ease,cx .9s ease,cy .9s ease}',
       '.fako-bar{transition:width .9s ease}',
       '.fako-gauge{transition:stroke-dasharray .9s ease}',
+      // OpenStreetMap map (Leaflet): sensor pins, labels, event label, pulse rings, pick cursor.
+      '.fako-pin{background:none;border:0}',
+      '.leaflet-container.fako-pick,.leaflet-container.fako-pick .leaflet-grab{cursor:crosshair}',
+      '.leaflet-tooltip.fako-tip{padding:1px 5px;border:0;border-radius:4px;background:rgba(255,255,255,.85);box-shadow:none;color:#2A1D17;font:600 11px Inter,system-ui,sans-serif}',
+      '.leaflet-tooltip.fako-evtip{padding:6px 9px;border:0;border-radius:8px;background:rgba(42,29,23,.92);box-shadow:0 2px 8px rgba(0,0,0,.25);color:#FFFFFF;font:700 12px Inter,system-ui,sans-serif;text-align:left}',
+      '.leaflet-tooltip.fako-tip:before,.leaflet-tooltip.fako-evtip:before{display:none}',
+      '.fako-evtip span{font-weight:500;font-size:11px;color:#F7C4A3}',
+      '@keyframes fakoPing{0%{transform:scale(1);opacity:.95}100%{transform:scale(4.5);opacity:0}}',
+      '.fako-ping{position:absolute;left:-7px;top:-7px;width:14px;height:14px;box-sizing:border-box;border:3px solid #F26A1B;border-radius:50%;opacity:0;animation:fakoPing 1.3s ease-out 2}',
       '.fako-low *{animation:none!important;transition:none!important}'
     ].join('\n');
     document.head.appendChild(css);
   }
   injectCss();
 
-  // ── <fako-map data='{json}'>: schematic SVG map, updated in place so changes animate ──
-  // data: { sensors:[{code,type,lat,lon,status,provenance}], zones:[{id,name,lat,lon}], reports:[{id,lat,lon,weight,flagged}],
+  // ── <fako-map data='{json}'> ─────────────────────────────────────────────
+  // data: { sensors:[{code,type,lat,lon,status,provenance,firmware}], zones:[{id,name,lat,lon}], reports:[{id,lat,lon,weight,flagged}],
   //         event:{code,lat,lon,radiusKm,level,confidence,status,simulated}|null, planned:{lat,lon,label}|null,
   //         pulses:{code: token}, clickable: bool, low: bool }
+  // What it shows:
+  //   1. OpenStreetMap tiles drawn by Leaflet (plain images + SVG, no WebGL, no key) as soon as Leaflet loads. A second
+  //      tile server takes over if the first one keeps failing;
+  //   2. Google Maps + deck.gl layers in its place, once Google has accepted the browser key. Google is tried on a hidden
+  //      map first, so a refused key (ApiNotActivatedMapError…) never shows Google's grey error box, and the 2 MB
+  //      deck.gl bundle is only downloaded when Google works. A refusal is remembered for 10 minutes in the tab;
+  //   3. the schematic SVG (updated in place so changes animate) while loading, in low-bandwidth mode, or when no map
+  //      library or tile server can be reached.
+  // One real map per page, built once. The runtime patches the DOM by position, so a banner appearing above the map
+  // replaces the <fako-map> element; building a new map each time leaked WebGL contexts (Chrome drops the oldest after
+  // ~16 and the map goes blank) and reloaded Google on every re-render. The map "engine" below is moved into
+  // whichever <fako-map> is on the page.
   var SVGNS = 'http://www.w3.org/2000/svg';
   function svg(tag, attrs, parent) {
     var el = document.createElementNS(SVGNS, tag);
@@ -128,138 +149,362 @@
     return el;
   }
   function setAttrs(el, attrs) { Object.keys(attrs).forEach(function (k) { if (el.getAttribute(k) !== String(attrs[k])) el.setAttribute(k, attrs[k]); }); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function sensorHex(se) {
+    if (se.provenance === 'real_xb_2005_2007') return '#5B7DB1';
+    if (se.status !== 'online') return '#9C918A';
+    return se.type === 'station' ? '#2F8A4C' : '#14857A';
+  }
+  function rgb(hex) { return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]; }
+  function sensorLabel(se) {
+    var off = se.status !== 'online';
+    return se.code.replace('FKO-', '') + (se.firmware === 'wokwi' && !off ? ' · Wokwi' : '') + (off && se.provenance !== 'real_xb_2005_2007' ? ' · ' + se.status : '');
+  }
+  /** New pulse rings (a sensor whose pulse token changed); keeps en.rings to the ones still animating. */
+  function trackPulses(en, d, now) {
+    var fresh = [];
+    (d.sensors || []).forEach(function (se) {
+      var tok = d.pulses && d.pulses[se.code];
+      if (tok && en.tokens[se.code] !== tok && !d.low) fresh.push({ lat: se.lat, lon: se.lon, t0: now });
+      en.tokens[se.code] = tok;
+    });
+    en.rings = en.rings.filter(function (r) { return now - r.t0 < 2600; }).concat(fresh);
+    return fresh;
+  }
+
+  var CENTER = [4.17, 9.20];
+  // isolation keeps the map's own layers (z-index up to 1000) under the badge.
+  var HOST_CSS = 'position:relative;isolation:isolate;width:100%;aspect-ratio:600/440;min-height:300px;border-radius:inherit;overflow:hidden';
+  // Hidden with opacity (not visibility/display), so Google still lays out and loads its tiles while it checks the key.
+  var HIDDEN_CSS = 'position:absolute;inset:0;opacity:0;pointer-events:none;overflow:hidden';
+  // engine: the map on screen. probe: Google, hidden, while it checks the key.
+  var mapCtl = { el: null, engine: null, probe: null, busy: false, failed: '', failedAt: 0 };
+  function mapOwner() { var el = mapCtl.el; return el && el.isConnected ? el : null; }
+  function mapHost() { var host = document.createElement('div'); host.style.cssText = HOST_CSS; return host; }
+  function mountEngine() {
+    var el = mapOwner(), en = mapCtl.engine;
+    if (!el) return;
+    // light DOM, shown through the shadow <slot>
+    if (mapCtl.probe && mapCtl.probe.host.parentNode !== el) el.appendChild(mapCtl.probe.host);
+    if (!en) return;
+    if (en.host.parentNode !== el) el.insertBefore(en.host, el.firstChild);
+    el.svg.style.display = 'none';
+    el.setBadge(en.badge);
+    en.resize();
+    en.draw(el.data || {});
+  }
+  function setEngine(en) {
+    if (mapCtl.engine && mapCtl.engine !== en) mapCtl.engine.destroy();
+    mapCtl.engine = en; mapCtl.failed = '';
+    mountEngine();
+  }
+  function mapFailed(reason) {
+    if (mapCtl.engine) { mapCtl.engine.destroy(); mapCtl.engine = null; }
+    mapCtl.failed = reason; mapCtl.failedAt = Date.now();
+    var el = mapOwner(); if (el) el.showSchematic(reason);
+  }
+  function fallbackReason(e) {
+    var m = String((e && e.message) || e);
+    if (/no Google Maps key/i.test(m)) return 'no Google Maps key';
+    if (/refused/i.test(m)) return 'Google Maps refused the key';
+    if (/low-bandwidth/i.test(m)) return 'low-bandwidth mode';
+    return 'Google Maps did not load';
+  }
+  function libFailed(e) { console.warn('[fako-map]', (e && e.message) || e); mapFailed('map library did not load'); }
+  function settle(p) { return p.then(function (v) { return v; }, function () { return null; }); }
+  /** OpenStreetMap at once, then Google in its place if it accepts the key. Runs once per page (the engine is then reused). */
+  function startMap() {
+    if (mapCtl.engine || mapCtl.busy) return;
+    mapCtl.busy = true;
+    var tilesP = tilesEngine('checking Google Maps…').then(function (en) {
+      if (mapCtl.engine) { en.destroy(); return null; } // Google was ready first
+      setEngine(en);
+      return en;
+    });
+    var googleP = FakoApi.loadGoogle().then(probeGoogle);
+    googleP.then(setEngine, function (e) {
+      var reason = fallbackReason(e);
+      settle(tilesP).then(function (en) { if (en && mapCtl.engine === en) en.setReason(reason); });
+    });
+    Promise.all([settle(tilesP), settle(googleP)]).then(function () {
+      mapCtl.busy = false;
+      if (!mapCtl.engine) tilesP.catch(libFailed);
+      else if (mapCtl.engine.mode === 'google' && FakoApi.mapsFailed()) switchToTiles('Google Maps refused the key');
+    });
+  }
+  /** From Google back to OpenStreetMap (key refused after the switch, or no WebGL for the data layers). */
+  function switchToTiles(reason) {
+    if (mapCtl.busy || !mapCtl.engine || mapCtl.engine.mode !== 'google') return;
+    mapCtl.busy = true;
+    tilesEngine(reason).then(setEngine).catch(libFailed).then(function () { mapCtl.busy = false; });
+  }
+  // Google can still refuse the key after the switch (gm_authFailure, see fako-api.js): replace its grey error box.
+  window.addEventListener('fako:maps-auth-failure', function () { switchToTiles('Google Maps refused the key'); });
+
+  /** deck.gl layers drawn over Google Maps. */
+  function deckLayers(D, d, rings, now) {
+    var reports = (d.reports || []).filter(function (r) { return r.lat != null; });
+    var ev = d.event && d.event.lat != null ? d.event : null;
+    return [
+      new D.HeatmapLayer({ id: 'heat', data: reports.filter(function (r) { return !r.flagged; }), getPosition: function (r) { return [r.lon, r.lat]; },
+        getWeight: function (r) { return Math.max(0.1, r.weight || 0.3); }, radiusPixels: 55, intensity: 1.2, threshold: 0.04,
+        colorRange: [[247, 178, 103, 60], [247, 147, 91, 120], [242, 106, 27, 170], [229, 54, 27, 210], [178, 40, 20, 230], [142, 27, 18, 240]] }),
+      new D.ScatterplotLayer({ id: 'flagged', data: reports.filter(function (r) { return r.flagged; }), getPosition: function (r) { return [r.lon, r.lat]; },
+        radiusUnits: 'pixels', getRadius: 5, getFillColor: [156, 145, 138, 160] }),
+      new D.ScatterplotLayer({ id: 'zone', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
+        radiusUnits: 'meters', getRadius: function (e) { return Math.max(500, (e.radiusKm || 1) * 1000); }, filled: true, stroked: true,
+        getFillColor: [242, 106, 27, 45], getLineColor: [201, 72, 14, 230], lineWidthUnits: 'pixels', getLineWidth: 2,
+        transitions: { getRadius: { duration: 900 }, getPosition: { duration: 900 } } }),
+      new D.ScatterplotLayer({ id: 'epi', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
+        radiusUnits: 'pixels', getRadius: 7, getFillColor: [201, 72, 14], stroked: true, getLineColor: [255, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 3,
+        transitions: { getPosition: { duration: 900 } } }),
+      new D.ScatterplotLayer({ id: 'rings', data: rings, getPosition: function (r) { return [r.lon, r.lat]; }, radiusUnits: 'pixels', filled: false, stroked: true,
+        getRadius: function (r) { return 6 + (now - r.t0) / 1300 % 1 * 24; }, getLineColor: function (r) { return [242, 106, 27, Math.max(0, 230 - ((now - r.t0) % 1300) / 1300 * 230)]; },
+        lineWidthUnits: 'pixels', getLineWidth: 3, updateTriggers: { getRadius: now, getLineColor: now } }),
+      new D.ScatterplotLayer({ id: 'sensors', data: d.sensors || [], getPosition: function (se) { return [se.lon, se.lat]; }, radiusUnits: 'pixels',
+        getRadius: function (se) { return se.type === 'station' ? 9 : 7; }, getFillColor: function (se) { return rgb(sensorHex(se)); }, stroked: true, getLineColor: [255, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 2,
+        updateTriggers: { getFillColor: (d.sensors || []).map(function (se) { return se.code + se.status; }).join() } }),
+      new D.TextLayer({ id: 'labels', data: d.sensors || [], getPosition: function (se) { return [se.lon, se.lat]; },
+        getText: function (se) { return (se.type === 'station' ? '▲ ' : '● ') + se.code.replace('FKO-', '') + (se.firmware === 'wokwi' && se.status === 'online' ? ' · Wokwi' : ''); },
+        characterSet: 'auto', getSize: 11, getColor: [42, 29, 23], getPixelOffset: [12, 12], getTextAnchor: 'start', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600,
+        background: true, getBackgroundColor: [255, 255, 255, 200], backgroundPadding: [3, 1] }),
+      new D.TextLayer({ id: 'evlabel', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
+        getText: function (e) { return (e.simulated ? 'SIM · ' : '') + e.code + ' · Level ' + e.level + '\n' + e.confidence + '% · ' + e.status + ' · ±' + (Math.round((e.radiusKm || 0) * 10) / 10) + ' km'; },
+        characterSet: 'auto', getSize: 12, getColor: [255, 255, 255], getPixelOffset: [0, -38], fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700,
+        background: true, getBackgroundColor: [42, 29, 23, 235], backgroundPadding: [8, 5] }),
+      new D.ScatterplotLayer({ id: 'planned', data: d.planned ? [d.planned] : [], getPosition: function (p) { return [p.lon, p.lat]; }, radiusUnits: 'pixels',
+        getRadius: 10, filled: false, stroked: true, getLineColor: [42, 29, 23], lineWidthUnits: 'pixels', getLineWidth: 2.5 }),
+      new D.TextLayer({ id: 'plannedlabel', data: d.planned ? [d.planned] : [], getPosition: function (p) { return [p.lon, p.lat]; }, getText: function () { return '✛ Planned epicentre'; },
+        characterSet: 'auto', getSize: 11, getColor: [42, 29, 23], getPixelOffset: [14, -12], getTextAnchor: 'start', fontWeight: 700, background: true, getBackgroundColor: [255, 255, 255, 220] })
+    ];
+  }
+
+  /** Google Maps, hidden until probeGoogle() has seen Google accept the key; deck.gl layers attached after that. */
+  function googleEngine(google) {
+    var host = document.createElement('div');
+    host.style.cssText = HIDDEN_CSS;
+    var gmap = new google.maps.Map(host, {
+      center: { lat: CENTER[0], lng: CENTER[1] }, zoom: 10.5, mapTypeId: 'terrain', streetViewControl: false, fullscreenControl: true,
+      mapTypeControl: true, clickableIcons: false, gestureHandling: 'cooperative'
+    });
+    var en = { mode: 'google', host: host, gmap: gmap, badge: 'Google Maps · deck.gl', data: {}, rings: [], tokens: {}, raf: null };
+    var overlay = null, D = null;
+    en.attachDeck = function (deck) {
+      D = deck;
+      overlay = new deck.GoogleMapsOverlay({
+        layers: [],
+        // No WebGL (GPU blocked, remote desktop…): the data layers cannot draw over Google, so use the OpenStreetMap map, which needs none.
+        onError: function (err) {
+          var m = String((err && err.message) || err);
+          console.warn('[fako-map] deck.gl:', m);
+          if (/webgl|context|device/i.test(m)) setTimeout(function () { if (mapCtl.engine === en) switchToTiles('WebGL unavailable'); }, 0);
+        }
+      });
+      overlay.setMap(gmap);
+    };
+    gmap.addListener('click', function (e) {
+      var el = mapOwner();
+      if (mapCtl.engine === en && el && el.data && el.data.clickable) emit('pickEpicenter', { lat: e.latLng.lat(), lon: e.latLng.lng() });
+    });
+    en.draw = function (d) {
+      var now = Date.now();
+      en.data = d;
+      trackPulses(en, d, now);
+      gmap.setOptions({ draggableCursor: d.clickable ? 'crosshair' : null });
+      if (!overlay) return;
+      overlay.setProps({ layers: deckLayers(D, d, en.rings, now) });
+      // Keep the pulse rings moving while any is alive.
+      if (en.rings.length && !en.raf) en.raf = requestAnimationFrame(function () { en.raf = null; if (mapCtl.engine === en) en.draw(en.data); });
+    };
+    en.resize = function () { /* Google follows the size of its container */ };
+    en.destroy = function () {
+      if (en.raf) cancelAnimationFrame(en.raf);
+      if (overlay) { try { overlay.setMap(null); overlay.finalize(); } catch (e) { /* already gone */ } }
+      try { google.maps.event.clearInstanceListeners(gmap); } catch (e) { /* already gone */ }
+      host.remove();
+    };
+    return en;
+  }
+
+  /**
+   * Resolves with a visible Google engine once Google has accepted the key, else rejects (refused, slow, no deck.gl).
+   * Google gives no "key accepted" callback. With a refused key it shows only a preview image and calls gm_authFailure
+   * several seconds later; with an accepted key it requests real map tiles (/maps/vt). So: real tiles = accepted.
+   * If Google ever renames that URL, a key also counts as accepted 10 s after the first tiles with no refusal; a later
+   * refusal still switches back to OpenStreetMap (see switchToTiles).
+   */
+  var GOOGLE_TILE = /\/maps\/vt\b|\/vt\?pb=/;
+  function probeGoogle(google) {
+    if (FakoApi.mapsFailed()) return Promise.reject(new Error('Google Maps refused the key'));
+    var en = googleEngine(google);
+    mapCtl.probe = en;
+    mountEngine();
+    var drop = function (e) { if (mapCtl.probe === en) mapCtl.probe = null; en.destroy(); throw e; };
+    return new Promise(function (resolve, reject) {
+      var t0 = Date.now(), timers = [], done = false, po = null;
+      var finish = function (err) {
+        if (done) return;
+        done = true;
+        timers.forEach(clearTimeout);
+        if (po) po.disconnect();
+        window.removeEventListener('fako:maps-auth-failure', refused);
+        if (err) reject(err); else resolve();
+      };
+      var refused = function () { finish(new Error('Google Maps refused the key')); };
+      window.addEventListener('fako:maps-auth-failure', refused);
+      if (window.PerformanceObserver) {
+        try {
+          po = new PerformanceObserver(function (list) {
+            if (list.getEntries().some(function (e) { return GOOGLE_TILE.test(e.name); })) finish();
+          });
+          po.observe({ type: 'resource', buffered: true });
+        } catch (e) { po = null; }
+      }
+      timers.push(setTimeout(function () { finish(new Error('Google Maps did not load in time')); }, 30000));
+      google.maps.event.addListenerOnce(en.gmap, 'tilesloaded', function () {
+        timers.push(setTimeout(function () { finish(); }, Math.max(10000, 14000 - (Date.now() - t0))));
+      });
+    }).then(function () { return FakoApi.loadDeck(); }).then(function (deck) {
+      if (FakoApi.mapsFailed()) throw new Error('Google Maps refused the key');
+      FakoApi.mapsAccepted();
+      en.attachDeck(deck);
+      en.host.style.cssText = HOST_CSS;
+      if (mapCtl.probe === en) mapCtl.probe = null;
+      return en;
+    }).catch(drop);
+  }
+
+  // Tile servers, tried in order: the next one takes over when tiles keep failing (blocked, throttled, down).
+  var OSM_CREDIT = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+  var TILE_SERVERS = [
+    { name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', opts: { maxZoom: 19, attribution: OSM_CREDIT } },
+    { name: 'OpenStreetMap (CARTO)', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      opts: { maxZoom: 19, subdomains: 'abcd', attribution: OSM_CREDIT + ' © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' } }
+  ];
+  var HEAT_GRADIENT = '<defs><radialGradient id="fako-heat-grad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#E5361B" stop-opacity="0.7"/>' +
+    '<stop offset="55%" stop-color="#F26A1B" stop-opacity="0.32"/><stop offset="100%" stop-color="#F7B267" stop-opacity="0"/></radialGradient></defs>';
+
+  function tilesEngine(reason) {
+    return FakoApi.loadLeaflet().then(function (Lf) {
+      var host = mapHost();
+      var defs = document.createElementNS(SVGNS, 'svg'); // gradient used by the report "heat" circles
+      defs.setAttribute('width', '0'); defs.setAttribute('height', '0'); defs.setAttribute('aria-hidden', 'true');
+      defs.style.position = 'absolute';
+      defs.innerHTML = HEAT_GRADIENT;
+      host.appendChild(defs);
+      var map = Lf.map(host, { center: CENTER, zoom: 10.5, zoomSnap: 0.5, zoomControl: false, scrollWheelZoom: false });
+      Lf.control.zoom({ position: 'topright' }).addTo(map); // the badge sits top-left
+      [['fako-heat', 410], ['fako-zone', 420], ['fako-top', 620]].forEach(function (p) { map.createPane(p[0]).style.zIndex = p[1]; });
+      var groups = {};
+      ['heat', 'zone', 'sensors', 'top', 'pings'].forEach(function (k) { groups[k] = Lf.layerGroup().addTo(map); });
+      var en = { mode: 'tiles', host: host, badge: '', data: {}, rings: [], tokens: {}, key: '' };
+
+      var server = -1, tiles = null, ok = 0, bad = 0;
+      function showBadge() {
+        en.badge = TILE_SERVERS[server].name + ' · ' + reason;
+        var el = mapOwner(); if (el && host.parentNode === el) el.setBadge(en.badge);
+      }
+      en.setReason = function (r) { reason = r; showBadge(); };
+      function useServer(i) {
+        if (tiles) map.removeLayer(tiles);
+        server = i; ok = 0; bad = 0;
+        var s = TILE_SERVERS[i], layer = Lf.tileLayer(s.url, s.opts);
+        tiles = layer.addTo(map);
+        layer.on('tileload', function () { ok++; });
+        layer.on('tileerror', function () {
+          bad++;
+          if (bad < 6 || bad <= ok * 2) return; // a few failed tiles are normal
+          setTimeout(function () {
+            if (tiles !== layer || mapCtl.engine !== en) return;
+            if (server + 1 < TILE_SERVERS.length) useServer(server + 1);
+            else if (!ok) mapFailed('map tiles unreachable');
+          }, 0);
+        });
+        showBadge();
+      }
+      useServer(0);
+
+      map.on('click', function (e) {
+        map.scrollWheelZoom.enable(); // wheel zoom only after a click, so scrolling the page does not zoom the map
+        var el = mapOwner();
+        if (el && el.data && el.data.clickable) emit('pickEpicenter', { lat: e.latlng.lat, lon: e.latlng.lng });
+      });
+      map.on('mouseout', function () { map.scrollWheelZoom.disable(); });
+      var ro = window.ResizeObserver ? new ResizeObserver(function () { map.invalidateSize(); }) : null;
+      if (ro) ro.observe(host);
+
+      function pin(se) {
+        var c = sensorHex(se);
+        var shape = se.type === 'station'
+          ? '<path d="M11 3 L20 18 H2 Z" fill="' + c + '" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>'
+          : '<circle cx="11" cy="11" r="7" fill="' + c + '" stroke="#FFFFFF" stroke-width="2"/>';
+        return Lf.divIcon({ className: 'fako-pin', html: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">' + shape + '</svg>', iconSize: [22, 22], iconAnchor: [11, 11] });
+      }
+      var quiet = { interactive: false, keyboard: false };
+      en.draw = function (d) {
+        var key = JSON.stringify(d);
+        if (key === en.key) return; // same data (e.g. the map just moved into a new <fako-map>)
+        en.key = key; en.data = d;
+        host.classList.toggle('fako-pick', !!d.clickable);
+        groups.heat.clearLayers(); groups.zone.clearLayers(); groups.sensors.clearLayers(); groups.top.clearLayers();
+        (d.reports || []).forEach(function (r) {
+          if (r.lat == null || r.lon == null) return;
+          Lf.circleMarker([r.lat, r.lon], r.flagged
+            ? { pane: 'fako-heat', interactive: false, radius: 5, stroke: false, fillColor: '#9C918A', fillOpacity: 0.6 }
+            : { pane: 'fako-heat', interactive: false, radius: 16 + 22 * Math.max(0.1, Math.min(1, r.weight || 0.3)), stroke: false, fillColor: 'url(#fako-heat-grad)', fillOpacity: 1 }
+          ).addTo(groups.heat);
+        });
+        var ev = d.event && d.event.lat != null ? d.event : null;
+        if (ev) {
+          Lf.circle([ev.lat, ev.lon], { pane: 'fako-zone', interactive: false, radius: Math.max(500, (ev.radiusKm || 1) * 1000), color: '#C9480E', weight: 2, dashArray: '6 5', fillColor: '#F26A1B', fillOpacity: 0.16 }).addTo(groups.zone);
+          Lf.circleMarker([ev.lat, ev.lon], { pane: 'fako-zone', interactive: false, radius: 7, color: '#FFFFFF', weight: 3, fillColor: '#C9480E', fillOpacity: 1 }).addTo(groups.zone)
+            .bindTooltip(esc((ev.simulated ? 'SIM · ' : '') + ev.code + ' · Level ' + ev.level) + '<br><span>' +
+              esc(ev.confidence + '% · ' + ev.status + ' · ±' + (Math.round((ev.radiusKm || 0) * 10) / 10) + ' km') + '</span>',
+              { permanent: true, direction: 'top', offset: [0, -10], className: 'fako-evtip' });
+        }
+        (d.sensors || []).forEach(function (se) {
+          if (se.lat == null || se.lon == null) return;
+          Lf.marker([se.lat, se.lon], Object.assign({ icon: pin(se) }, quiet)).addTo(groups.sensors)
+            .bindTooltip(esc(sensorLabel(se)), { permanent: true, direction: 'right', offset: [10, 4], className: 'fako-tip' });
+        });
+        if (d.planned) {
+          Lf.circleMarker([d.planned.lat, d.planned.lon], { pane: 'fako-top', interactive: false, radius: 10, color: '#2A1D17', weight: 2.5, dashArray: '3 3', fill: false }).addTo(groups.top)
+            .bindTooltip('✛ Planned epicentre', { permanent: true, direction: 'right', offset: [12, -8], className: 'fako-tip' });
+        }
+        trackPulses(en, d, Date.now()).forEach(function (r) {
+          var ping = Lf.marker([r.lat, r.lon], Object.assign({ icon: Lf.divIcon({ className: 'fako-pin', html: '<span class="fako-ping"></span>', iconSize: [0, 0] }) }, quiet)).addTo(groups.pings);
+          setTimeout(function () { groups.pings.removeLayer(ping); }, 2700);
+        });
+      };
+      en.resize = function () { map.invalidateSize(); };
+      en.destroy = function () { if (ro) ro.disconnect(); try { map.remove(); } catch (e) { /* already gone */ } host.remove(); };
+      return en;
+    });
+  }
+
   if (window.customElements && !customElements.get('fako-map')) {
     customElements.define('fako-map', class extends HTMLElement {
       static get observedAttributes() { return ['data']; }
-      connectedCallback() { this.build(); this.draw(); this.tryGoogle(); }
-      attributeChangedCallback() { if (this.root) this.draw(); }
-      // Real map: Google Maps + deck.gl when the key works; OpenStreetMap tiles + deck.gl (no key needed) when there is
-      // no key or Google refuses it. The schematic SVG stays only in low-bandwidth mode or if deck.gl cannot load.
-      tryGoogle() {
-        if (this.gTried || !window.FakoApi) return;
-        this.gTried = true;
+      connectedCallback() {
+        this.build(); this.draw();
+        if (!window.FakoApi) return;
         if (FakoApi.lowBandwidth()) { this.setBadge('Schematic map · low-bandwidth mode'); return; }
-        var self = this;
-        FakoApi.loadMaps().then(function (m) { self.initGoogle(m.google, m.deck); })
-          .catch(function (e) { self.initTiles(/key/i.test(e.message) && !/refused/i.test(e.message) ? 'no Google Maps key' : 'Google Maps refused the key'); });
+        mapCtl.el = this;
+        mountEngine();
+        if (mapCtl.engine || mapCtl.busy) return;
+        if (mapCtl.failed && Date.now() - mapCtl.failedAt < 30000) this.showSchematic(mapCtl.failed);
+        else startMap();
       }
+      // Nothing to free on disconnect: the engine stays alive for the next <fako-map> (see above).
+      attributeChangedCallback() { if (this.root) this.draw(); }
       setBadge(t) { if (this.badge) this.badge.textContent = t; }
-      mapHost() {
-        var host = document.createElement('div');
-        host.style.cssText = 'position:relative;width:100%;aspect-ratio:600/440;min-height:300px;border-radius:inherit;overflow:hidden';
-        this.appendChild(host); // light DOM, shown through the shadow <slot>
-        return host;
-      }
-      initGoogle(google, deck) {
-        if (FakoApi.mapsFailed()) { this.initTiles('Google Maps refused the key'); return; }
-        var host = this.mapHost();
-        this.gmap = new google.maps.Map(host, {
-          center: { lat: 4.17, lng: 9.20 }, zoom: 10.5, mapTypeId: 'terrain', streetViewControl: false, fullscreenControl: true,
-          mapTypeControl: true, clickableIcons: false, gestureHandling: 'cooperative'
-        });
-        this.overlay = new deck.GoogleMapsOverlay({ layers: [] });
-        this.overlay.setMap(this.gmap);
-        var self = this;
-        this.gmap.addListener('click', function (e) { if (self.data && self.data.clickable) emit('pickEpicenter', { lat: e.latLng.lat(), lon: e.latLng.lng() }); });
-        this.gHost = host; this.deckNs = deck; this.mode = 'google'; this.rings = this.rings || [];
-        this.svg.style.display = 'none';
-        this.setBadge('Google Maps · deck.gl');
-        // Google refuses the key after the map is created (gm_authFailure): replace its grey error box.
-        this.onAuthFailure = function () { self.dropGoogle(); self.initTiles('Google Maps refused the key'); };
-        window.addEventListener('fako:maps-auth-failure', this.onAuthFailure, { once: true });
-        this.drawMap();
-      }
-      dropGoogle() {
-        if (this.mode !== 'google') return;
-        try { this.overlay.setMap(null); this.overlay.finalize(); } catch (e) { /* already gone */ }
-        if (this.gHost) this.gHost.remove();
-        this.gmap = null; this.overlay = null; this.gHost = null; this.mode = null;
-      }
-      initTiles(reason) {
-        if (this.mode === 'tiles') return;
-        var self = this;
-        FakoApi.loadDeck().then(function (D) {
-          var host = self.mapHost();
-          var credit = document.createElement('div');
-          credit.style.cssText = 'position:absolute;right:0;bottom:0;z-index:1;padding:2px 6px;background:rgba(255,255,255,.85);font:11px Inter,system-ui,sans-serif;color:#5E524B';
-          credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap</a> contributors';
-          host.appendChild(credit);
-          self.baseLayer = new D.TileLayer({
-            id: 'osm', data: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', minZoom: 0, maxZoom: 19, tileSize: 256,
-            renderSubLayers: function (props) {
-              var b = props.tile.boundingBox;
-              return new D.BitmapLayer(props, { data: null, image: props.data, bounds: [b[0][0], b[0][1], b[1][0], b[1][1]] });
-            }
-          });
-          self.deckgl = new D.Deck({
-            parent: host, initialViewState: { longitude: 9.20, latitude: 4.17, zoom: 10.5 },
-            controller: { dragRotate: false, touchRotate: false },
-            getCursor: function (s) { return self.data && self.data.clickable ? 'crosshair' : s.isDragging ? 'grabbing' : 'grab'; },
-            onClick: function (info) { if (self.data && self.data.clickable && info.coordinate) emit('pickEpicenter', { lat: info.coordinate[1], lon: info.coordinate[0] }); }
-          });
-          self.tHost = host; self.deckNs = D; self.mode = 'tiles'; self.rings = self.rings || [];
-          self.svg.style.display = 'none';
-          self.setBadge('OpenStreetMap · deck.gl · ' + reason);
-          self.drawMap();
-        }).catch(function () { self.svg.style.display = ''; self.mode = null; self.draw(); self.setBadge('Schematic map · ' + reason); });
-      }
-      drawMap() {
-        var d = this.data || {}, D = this.deckNs, self = this, now = Date.now();
-        var color = function (se) {
-          if (se.provenance === 'real_xb_2005_2007') return [91, 125, 177];
-          if (se.status !== 'online') return [156, 145, 138];
-          return se.type === 'station' ? [47, 138, 76] : [20, 133, 122];
-        };
-        (d.sensors || []).forEach(function (se) {
-          var tok = d.pulses && d.pulses[se.code];
-          if (tok && self.tokens[se.code] !== tok && !d.low) self.rings.push({ lat: se.lat, lon: se.lon, t0: now });
-          self.tokens[se.code] = tok;
-        });
-        this.rings = this.rings.filter(function (r) { return now - r.t0 < 2600; });
-        var reports = (d.reports || []).filter(function (r) { return r.lat != null; });
-        var ev = d.event && d.event.lat != null ? d.event : null;
-        var layers = [
-          new D.HeatmapLayer({ id: 'heat', data: reports.filter(function (r) { return !r.flagged; }), getPosition: function (r) { return [r.lon, r.lat]; },
-            getWeight: function (r) { return Math.max(0.1, r.weight || 0.3); }, radiusPixels: 55, intensity: 1.2, threshold: 0.04,
-            colorRange: [[247, 178, 103, 60], [247, 147, 91, 120], [242, 106, 27, 170], [229, 54, 27, 210], [178, 40, 20, 230], [142, 27, 18, 240]] }),
-          new D.ScatterplotLayer({ id: 'flagged', data: reports.filter(function (r) { return r.flagged; }), getPosition: function (r) { return [r.lon, r.lat]; },
-            radiusUnits: 'pixels', getRadius: 5, getFillColor: [156, 145, 138, 160] }),
-          new D.ScatterplotLayer({ id: 'zone', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
-            radiusUnits: 'meters', getRadius: function (e) { return Math.max(500, (e.radiusKm || 1) * 1000); }, filled: true, stroked: true,
-            getFillColor: [242, 106, 27, 45], getLineColor: [201, 72, 14, 230], lineWidthUnits: 'pixels', getLineWidth: 2,
-            transitions: { getRadius: { duration: 900 }, getPosition: { duration: 900 } } }),
-          new D.ScatterplotLayer({ id: 'epi', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
-            radiusUnits: 'pixels', getRadius: 7, getFillColor: [201, 72, 14], stroked: true, getLineColor: [255, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 3,
-            transitions: { getPosition: { duration: 900 } } }),
-          new D.ScatterplotLayer({ id: 'rings', data: this.rings, getPosition: function (r) { return [r.lon, r.lat]; }, radiusUnits: 'pixels', filled: false, stroked: true,
-            getRadius: function (r) { return 6 + (now - r.t0) / 1300 % 1 * 24; }, getLineColor: function (r) { return [242, 106, 27, Math.max(0, 230 - ((now - r.t0) % 1300) / 1300 * 230)]; },
-            lineWidthUnits: 'pixels', getLineWidth: 3, updateTriggers: { getRadius: now, getLineColor: now } }),
-          new D.ScatterplotLayer({ id: 'sensors', data: d.sensors || [], getPosition: function (se) { return [se.lon, se.lat]; }, radiusUnits: 'pixels',
-            getRadius: function (se) { return se.type === 'station' ? 9 : 7; }, getFillColor: color, stroked: true, getLineColor: [255, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 2,
-            updateTriggers: { getFillColor: (d.sensors || []).map(function (se) { return se.code + se.status; }).join() } }),
-          new D.TextLayer({ id: 'labels', data: d.sensors || [], getPosition: function (se) { return [se.lon, se.lat]; },
-            getText: function (se) { return (se.type === 'station' ? '▲ ' : '● ') + se.code.replace('FKO-', '') + (se.firmware === 'wokwi' && se.status === 'online' ? ' · Wokwi' : ''); },
-            characterSet: 'auto', getSize: 11, getColor: [42, 29, 23], getPixelOffset: [12, 12], getTextAnchor: 'start', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600,
-            background: true, getBackgroundColor: [255, 255, 255, 200], backgroundPadding: [3, 1] }),
-          new D.TextLayer({ id: 'evlabel', data: ev ? [ev] : [], getPosition: function (e) { return [e.lon, e.lat]; },
-            getText: function (e) { return (e.simulated ? 'SIM · ' : '') + e.code + ' · Level ' + e.level + '\n' + e.confidence + '% · ' + e.status + ' · ±' + (Math.round((e.radiusKm || 0) * 10) / 10) + ' km'; },
-            characterSet: 'auto', getSize: 12, getColor: [255, 255, 255], getPixelOffset: [0, -38], fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700,
-            background: true, getBackgroundColor: [42, 29, 23, 235], backgroundPadding: [8, 5] }),
-          new D.ScatterplotLayer({ id: 'planned', data: d.planned ? [d.planned] : [], getPosition: function (p) { return [p.lon, p.lat]; }, radiusUnits: 'pixels',
-            getRadius: 10, filled: false, stroked: true, getLineColor: [42, 29, 23], lineWidthUnits: 'pixels', getLineWidth: 2.5 }),
-          new D.TextLayer({ id: 'plannedlabel', data: d.planned ? [d.planned] : [], getPosition: function (p) { return [p.lon, p.lat]; }, getText: function () { return '✛ Planned epicentre'; },
-            characterSet: 'auto', getSize: 11, getColor: [42, 29, 23], getPixelOffset: [14, -12], getTextAnchor: 'start', fontWeight: 700, background: true, getBackgroundColor: [255, 255, 255, 220] })
-        ];
-        if (this.mode === 'google') {
-          this.overlay.setProps({ layers: layers });
-          this.gmap.setOptions({ draggableCursor: d.clickable ? 'crosshair' : null });
-        } else if (this.mode === 'tiles') {
-          this.deckgl.setProps({ layers: [this.baseLayer].concat(layers) });
-        } else return;
-        // Keep the pulse rings moving while any is alive.
-        if (this.rings.length && !this.raf) {
-          this.raf = requestAnimationFrame(function () { self.raf = null; self.drawMap(); });
-        }
+      showSchematic(reason) {
+        if (!this.root) return;
+        this.svg.style.display = '';
+        this.setBadge('Schematic map · ' + reason);
+        this.drawSvg();
       }
       build() {
         if (this.root) return;
@@ -311,8 +556,13 @@
       }
       draw() {
         var d; try { d = JSON.parse(this.getAttribute('data') || '{}'); } catch (e) { return; }
-        this.data = d; this.pass = (this.pass || 0) + 1;
-        if (this.mode === 'google' || this.mode === 'tiles') { this.drawMap(); return; }
+        this.data = d;
+        if (mapCtl.engine && mapCtl.engine.host.parentNode === this) { mapCtl.engine.draw(d); return; }
+        this.drawSvg();
+      }
+      drawSvg() {
+        var d = this.data || {};
+        this.pass = (this.pass || 0) + 1;
         this.svg.setAttribute('class', d.clickable ? 'click' : '');
         var self = this;
         (d.zones || []).forEach(function (z) {

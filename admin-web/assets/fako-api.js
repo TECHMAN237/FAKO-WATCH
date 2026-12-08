@@ -6,7 +6,14 @@
   var cfg = window.FAKO_AUTH_CONFIG || {};
   var FN = (cfg.url || '') + '/functions/v1';
   var LB_KEY = 'fako.lowBandwidth';
-  var DECK = { src: 'https://unpkg.com/deck.gl@9.4.2/dist.min.js', integrity: 'sha384-oJyBrWbHADg6XmcHj3WGQzUa7uBMe9iAcQAUngbIjH/RrtPGtAkvid7x/cRga7fk' };
+  // Pinned map libraries. Every mirror serves the same bytes, so one SRI hash covers all of them; the next mirror is
+  // tried when one is blocked, down or too slow.
+  var DECK = { integrity: 'sha384-oJyBrWbHADg6XmcHj3WGQzUa7uBMe9iAcQAUngbIjH/RrtPGtAkvid7x/cRga7fk',
+    urls: ['https://unpkg.com/deck.gl@9.4.2/dist.min.js', 'https://cdn.jsdelivr.net/npm/deck.gl@9.4.2/dist.min.js'] };
+  var LEAFLET_JS = { integrity: 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH',
+    urls: ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'] };
+  var LEAFLET_CSS = { integrity: 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H',
+    urls: ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'] };
 
   function client() { return window.FakoAuth.client(); }
 
@@ -106,47 +113,91 @@
   }
   function config() { configP = configP || fn('get-config', null, 'GET').catch(function () { return {}; }); return configP; }
 
-  function loadScript(src, integrity) {
+  /** Adds a <script> or stylesheet <link>; rejects on error or after timeoutMs, so a hung CDN cannot block the page. */
+  function loadTag(tag, url, integrity, timeoutMs) {
     return new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = src; s.async = true;
-      if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; }
-      s.onload = resolve; s.onerror = function () { reject(new Error('could not load ' + src)); };
-      document.head.appendChild(s);
+      var el = document.createElement(tag), done = false, timer = null;
+      var finish = function (err) {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        if (err) { el.remove(); reject(err); } else resolve();
+      };
+      timer = setTimeout(function () { finish(new Error('timed out loading ' + url)); }, timeoutMs || 20000);
+      if (integrity) { el.integrity = integrity; el.crossOrigin = 'anonymous'; }
+      if (tag === 'link') { el.rel = 'stylesheet'; el.href = url; } else { el.src = url; el.async = true; }
+      el.onload = function () { finish(); };
+      el.onerror = function () { finish(new Error('could not load ' + url)); };
+      document.head.appendChild(el);
     });
   }
+  function loadScript(src, integrity, timeoutMs) { return loadTag('script', src, integrity, timeoutMs); }
+  /** Tries each mirror in turn until one loads (or `ready()` says a slow earlier one arrived after all). */
+  function loadFromMirrors(tag, lib, ready, timeoutMs) {
+    return lib.urls.reduce(function (p, url) {
+      return p.catch(function () { return ready && ready() ? undefined : loadTag(tag, url, lib.integrity, timeoutMs); });
+    }, Promise.reject(new Error('no mirror')));
+  }
 
-  /** deck.gl alone (used by the OpenStreetMap fallback map). */
+  /** deck.gl (data layers drawn over Google Maps). */
   var deckP = null;
   function loadDeck() {
-    deckP = deckP || (window.deck ? Promise.resolve() : loadScript(DECK.src, DECK.integrity)).then(function () { return window.deck; });
+    deckP = deckP || (window.deck ? Promise.resolve() : loadFromMirrors('script', DECK, function () { return !!window.deck; }, 30000))
+      .then(function () { if (!window.deck) throw new Error('deck.gl did not load'); return window.deck; });
     return deckP;
   }
 
+  /** Leaflet (OpenStreetMap map: plain images and SVG, no WebGL). Kept private: the pages use `L` for FakoLive. */
+  var leafletP = null, leafletLib = null;
+  function takeLeaflet() {
+    if (!leafletLib && window.L && window.L.map && window.L.noConflict) leafletLib = window.L.noConflict();
+    return leafletLib;
+  }
+  function loadLeaflet() {
+    leafletP = leafletP || Promise.all([
+      loadFromMirrors('link', LEAFLET_CSS, null, 15000),
+      takeLeaflet() ? Promise.resolve() : loadFromMirrors('script', LEAFLET_JS, takeLeaflet, 20000)
+    ]).then(function () { if (!takeLeaflet()) throw new Error('Leaflet did not load'); return leafletLib; });
+    leafletP.catch(function () { leafletP = null; }); // a later map can try again
+    return leafletP;
+  }
+
   // Google calls window.gm_authFailure when it refuses the key (API not activated, referrer not allowed, billing…).
-  // The map then shows Google's grey error box: <fako-map> listens for this event and switches to OpenStreetMap.
-  var mapsFailed = false;
+  // <fako-map> listens for the event and stays on OpenStreetMap. The refusal is remembered for 10 minutes in this tab
+  // (sessionStorage), so the next pages skip the Google check; a new tab checks again. localStorage keeps the time of
+  // the last refusal for the Settings page, until Google accepts the key.
+  var REFUSED_KEY = 'fako.mapsRefusedAt', REFUSED_TTL = 10 * 60000;
+  var mapsFailed = (function () {
+    try { var t = Number(sessionStorage.getItem(REFUSED_KEY)); return t > 0 && Date.now() - t < REFUSED_TTL; } catch (e) { return false; }
+  })();
   window.gm_authFailure = function () {
     mapsFailed = true;
+    try { sessionStorage.setItem(REFUSED_KEY, String(Date.now())); localStorage.setItem(REFUSED_KEY, String(Date.now())); } catch (e) { /* private mode */ }
     window.dispatchEvent(new Event('fako:maps-auth-failure'));
   };
+  function mapsAccepted() { try { localStorage.removeItem(REFUSED_KEY); sessionStorage.removeItem(REFUSED_KEY); } catch (e) { /* private mode */ } }
+  /** ISO time of the last refusal seen in this browser, or null. */
+  function mapsRefusedAt() { try { var t = Number(localStorage.getItem(REFUSED_KEY)); return t > 0 ? new Date(t).toISOString() : null; } catch (e) { return null; } }
 
-  /** Google Maps JavaScript API + deck.gl (HeatmapLayer via GoogleMapsOverlay). Rejects in low-bandwidth mode or without a key. */
-  var mapsP = null;
-  function loadMaps() {
+  /** Google Maps JavaScript API alone. Rejects in low-bandwidth mode, without a key, when Google refused it, or after 20 s. */
+  var googleP = null;
+  function loadGoogle() {
     if (lowBandwidth()) return Promise.reject(new Error('low-bandwidth mode'));
     if (mapsFailed) return Promise.reject(new Error('Google Maps refused the key'));
-    mapsP = mapsP || config().then(function (c) {
+    googleP = googleP || config().then(function (c) {
       if (!c.googleMapsKey) throw new Error('no Google Maps key');
-      return Promise.all([
-        window.google && window.google.maps ? Promise.resolve() : new Promise(function (resolve, reject) {
-          window.__fakoMapsReady = resolve;
-          loadScript('https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(c.googleMapsKey) + '&v=weekly&loading=async&callback=__fakoMapsReady').catch(reject);
-        }),
-        loadDeck()
-      ]).then(function () { return { google: window.google, deck: window.deck }; });
+      if (window.google && window.google.maps && window.google.maps.Map) return window.google;
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () { reject(new Error('Google Maps did not load in time')); }, 20000);
+        window.__fakoMapsReady = function () { clearTimeout(timer); resolve(window.google); };
+        loadScript('https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(c.googleMapsKey) + '&v=weekly&loading=async&callback=__fakoMapsReady', null, 20000)
+          .catch(function (e) { clearTimeout(timer); reject(e); });
+      });
     });
-    return mapsP;
+    return googleP;
+  }
+  /** Google Maps + deck.gl (HeatmapLayer via GoogleMapsOverlay). */
+  function loadMaps() {
+    return loadGoogle().then(function (google) { return loadDeck().then(function (deck) { return { google: google, deck: deck }; }); });
   }
 
   /** Signed URL (10 min) for a private evidence file. */
@@ -170,7 +221,8 @@
     rpc: rpc, fn: fn, live: live, connection: connection,
     lowBandwidth: lowBandwidth, setLowBandwidth: setLowBandwidth,
     time: time, dateTime: dateTime, ago: ago, levelName: levelName, levelColor: levelColor, mmi: mmi,
-    zones: zones, config: config, loadMaps: loadMaps, loadDeck: loadDeck, mapsFailed: function () { return mapsFailed; },
+    zones: zones, config: config, loadGoogle: loadGoogle, loadMaps: loadMaps, loadDeck: loadDeck, loadLeaflet: loadLeaflet, mapsFailed: function () { return mapsFailed; },
+    mapsAccepted: mapsAccepted, mapsRefusedAt: mapsRefusedAt,
     evidenceUrl: evidenceUrl, toast: toast
   };
 })();
