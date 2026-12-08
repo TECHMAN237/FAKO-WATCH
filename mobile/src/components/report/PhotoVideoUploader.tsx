@@ -69,6 +69,7 @@ export function PhotoVideoUploader({ value, onChange, error }: PhotoVideoUploade
           uri: asset.uri,
           type: asset.type === 'video' ? 'video' : 'image',
           fileName: asset.fileName ?? undefined,
+          mimeType: asset.mimeType ?? undefined,
           fileSize: asset.fileSize ?? undefined,
           durationMs: asset.duration ?? undefined,
           width: asset.width,
@@ -104,7 +105,16 @@ export function PhotoVideoUploader({ value, onChange, error }: PhotoVideoUploade
       }
       onChange([
         ...value,
-        { id: createId('media'), uri: asset.uri, type: 'image', fileName: asset.fileName ?? undefined, fileSize: asset.fileSize ?? undefined, width: asset.width, height: asset.height },
+        {
+          id: createId('media'),
+          uri: asset.uri,
+          type: 'image',
+          fileName: asset.fileName ?? undefined,
+          mimeType: asset.mimeType ?? undefined,
+          fileSize: asset.fileSize ?? undefined,
+          width: asset.width,
+          height: asset.height,
+        },
       ]);
     } catch (e) {
       console.warn('[uploader] camera failed', e);

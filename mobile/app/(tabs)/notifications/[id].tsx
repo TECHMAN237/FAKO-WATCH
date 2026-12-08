@@ -15,7 +15,7 @@ import { getContentService } from '@/services/content/ContentService';
 import { useAuth } from '@/store/AuthProvider';
 import { useContent } from '@/store/ContentProvider';
 import { colors, radius, spacing, typography } from '@/theme';
-import { ACTIVITY_CLASSIFICATION, Alert as AlertModel, WeeklyReport } from '@/types/models';
+import { ACTIVITY_CLASSIFICATION, Alert as AlertModel, Language, WeeklyReport } from '@/types/models';
 import { formatDateTime, formatPeriod } from '@/utils/date';
 
 type Detail = { kind: 'alert'; alert: AlertModel } | { kind: 'weekly'; report: WeeklyReport } | { kind: 'missing' };
@@ -56,7 +56,8 @@ export default function NotificationDetailScreen() {
 
   const share = async () => {
     if (!detail || detail.kind === 'missing') return;
-    const message = detail.kind === 'alert' ? (user?.language === 'pidgin' ? detail.alert.messagePidgin : detail.alert.messageEn) : user?.language === 'pidgin' ? detail.report.summaryPidgin : detail.report.summaryEn;
+    const fr = user?.language === 'fr';
+    const message = detail.kind === 'alert' ? (fr ? detail.alert.messageFr : detail.alert.messageEn) : fr ? detail.report.summaryFr : detail.report.summaryEn;
     try {
       await Share.share({ message });
     } catch {
@@ -90,7 +91,7 @@ export default function NotificationDetailScreen() {
   );
 }
 
-function AlertDetails({ alert, language }: { alert: AlertModel; language: 'en' | 'pidgin' }) {
+function AlertDetails({ alert, language }: { alert: AlertModel; language: Language }) {
   const classification = ACTIVITY_CLASSIFICATION[alert.activityLevel];
   const isAllClear = alert.status === 'all_clear';
   return (
@@ -133,16 +134,16 @@ function AlertDetails({ alert, language }: { alert: AlertModel; language: 'en' |
         ))}
       </Card>
 
-      <Text style={styles.smsLabel}>SMS sent to affected zones ({language === 'pidgin' ? 'Pidgin' : 'English'})</Text>
+      <Text style={styles.smsLabel}>SMS sent to affected zones ({language === 'fr' ? 'Français' : 'English'})</Text>
       <View style={styles.smsBubble}>
-        <Text style={styles.smsText}>{language === 'pidgin' ? alert.messagePidgin : alert.messageEn}</Text>
+        <Text style={styles.smsText}>{language === 'fr' ? alert.messageFr : alert.messageEn}</Text>
       </View>
       <Text style={styles.disclaimer}>Fako Watch rates current seismic activity. It does not predict eruptions and is not an official civil protection alert.</Text>
     </View>
   );
 }
 
-function WeeklyDetails({ report, language }: { report: WeeklyReport; language: 'en' | 'pidgin' }) {
+function WeeklyDetails({ report, language }: { report: WeeklyReport; language: Language }) {
   const classification = ACTIVITY_CLASSIFICATION[report.activityLevel];
   return (
     <View>
@@ -165,7 +166,7 @@ function WeeklyDetails({ report, language }: { report: WeeklyReport; language: '
       </View>
 
       <Text style={styles.sectionTitle}>Summary</Text>
-      <Text style={styles.paragraph}>{language === 'pidgin' ? report.summaryPidgin : report.summaryEn}</Text>
+      <Text style={styles.paragraph}>{language === 'fr' ? report.summaryFr : report.summaryEn}</Text>
 
       <Card tone="soft" style={styles.adviceCard}>
         <View style={styles.adviceHeader}>

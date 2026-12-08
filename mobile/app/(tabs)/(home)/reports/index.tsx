@@ -17,8 +17,10 @@ import { formatDateTimeShort } from '@/utils/date';
 
 function statusBadge(r: EyewitnessReport) {
   switch (r.syncStatus) {
-    case 'queued':
     case 'failed':
+      if (r.syncError?.permanent) return <Badge label="Not accepted" tone="red" />;
+      return <Badge label="Waiting to send" tone="neutral" icon={<CloudOff size={12} color={colors.textSecondary} />} />;
+    case 'queued':
       return <Badge label="Waiting to send" tone="neutral" icon={<CloudOff size={12} color={colors.textSecondary} />} />;
     case 'syncing':
       return <Badge label="Sending…" tone="orange" icon={<RefreshCw size={12} color={colors.primaryDeep} />} />;

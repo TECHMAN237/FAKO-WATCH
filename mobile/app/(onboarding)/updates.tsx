@@ -13,7 +13,7 @@ export default function UpdatesScreen() {
     <OnboardingSlide
       image={IMAGES.villageRoad}
       title="Stay Informed"
-      description="Get simple alerts and weekly updates in English and Pidgin, even offline."
+      description="Get simple alerts and weekly updates in English and French, even offline."
       step={4}
       total={4}
       ctaLabel="Get Started"
@@ -26,7 +26,7 @@ export default function UpdatesScreen() {
           </View>
           <View style={styles.noticeTexts}>
             <Text style={styles.noticeTitle}>Fako Watch Update</Text>
-            <Text style={styles.noticeBody}>Stay informed with clear alerts and weekly reports in English and Pidgin.</Text>
+            <Text style={styles.noticeBody}>Stay informed with clear alerts and weekly reports in English and French.</Text>
           </View>
         </View>
       }

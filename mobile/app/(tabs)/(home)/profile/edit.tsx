@@ -75,7 +75,7 @@ export default function EditProfileScreen() {
         <Text style={styles.label}>Message language</Text>
         <View style={styles.row}>
           <Chip label="English" selected={language === 'en'} onPress={() => setValue('language', 'en')} style={styles.chip} />
-          <Chip label="Pidgin" selected={language === 'pidgin'} onPress={() => setValue('language', 'pidgin')} style={styles.chip} />
+          <Chip label="Français" selected={language === 'fr'} onPress={() => setValue('language', 'fr')} style={styles.chip} />
         </View>
         <Text style={styles.hint}>Alerts and weekly reports will be written in this language.</Text>
       </Screen>

@@ -8,6 +8,7 @@ export const ZONES: Zone[] = [
   { id: 'limbe', name: 'Limbe' },
   { id: 'tiko', name: 'Tiko' },
   { id: 'mutengene', name: 'Mutengene' },
+  { id: 'ekona', name: 'Ekona' },
   { id: 'other', name: 'Other' },
 ];
 

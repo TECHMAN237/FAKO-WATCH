@@ -58,8 +58,8 @@ export const MOCK_ALERTS: Alert[] = [
     whatToDo: ['Stay calm and be alert.', 'Keep away from old or weak buildings.', 'Follow updates from Fako Watch.'],
     messageEn:
       'FAKO ALERT Level 4 of 5. Strong shaking now near Buea and Muea. 85% sure. Go outside to an open place, away from walls and trees. Wait for the next message.',
-    messagePidgin:
-      'FAKO ALERT Level 4 for 5. Ground dey shake strong for Buea and Muea. 85% sure. Comot for house, go open place. Wait for next message.',
+    messageFr:
+      'ALERTE FAKO Niveau 4 sur 5. Fortes secousses en ce moment près de Buea et Muea. Fiable à 85 %. Sortez vers un espace dégagé, loin des murs et des arbres. Attendez le prochain message.',
   },
   {
     id: 'alert_l3_molyko',
@@ -74,8 +74,8 @@ export const MOCK_ALERTS: Alert[] = [
     whatToDo: ['No need to leave your home.', 'Check for cracks in walls before going back inside.', 'Follow updates from Fako Watch.'],
     messageEn:
       'Fako Watch, 5 Dec: Noticeable shaking felt in Molyko. Level 3 of 5. 72% sure. No need to leave your house. We are watching the mountain.',
-    messagePidgin:
-      'Fako Watch, 5 Dec: Ground shake small for Molyko. Level 3 for 5. 72% sure. No need comot for house. We dey watch di mountain.',
+    messageFr:
+      'Fako Watch, 5 déc. : secousses perceptibles ressenties à Molyko. Niveau 3 sur 5. Fiable à 72 %. Inutile de quitter votre maison. Nous surveillons la montagne.',
   },
   {
     id: 'alert_all_clear_dec3',
@@ -88,7 +88,7 @@ export const MOCK_ALERTS: Alert[] = [
     whatIsHappening: 'The mountain is calm again. Instruments show normal background activity in all zones.',
     whatToDo: ['Go back to your normal activities.', 'Keep your phone charged in case of a new alert.'],
     messageEn: 'Fako Watch, 3 Dec: All clear. The mountain is calm. Level 1 of 5. 92% sure. No action needed.',
-    messagePidgin: 'Fako Watch, 3 Dec: Everything don calm. Level 1 for 5. 92% sure. No wahala.',
+    messageFr: 'Fako Watch, 3 déc. : fin d’alerte. La montagne est calme. Niveau 1 sur 5. Fiable à 92 %. Aucune action nécessaire.',
   },
 ];
 
@@ -104,8 +104,8 @@ export const MOCK_WEEKLY_REPORTS: WeeklyReport[] = [
     whatToDo: ['No action needed.', 'Keep following weekly updates.'],
     summaryEn:
       'Fako Watch, week of 1 Dec: The mountain was mostly calm. 3 small tremors, none felt in town. Activity Level 2 of 5. 90% sure. No action needed.',
-    summaryPidgin:
-      'Fako Watch, dis week: Di mountain dey calm. 3 small tremor, nobody feel for town. Level 2 for 5. 90% sure. No wahala.',
+    summaryFr:
+      'Fako Watch, semaine du 1er déc. : la montagne est restée plutôt calme. 3 petites secousses, aucune ressentie en ville. Niveau d’activité 2 sur 5. Fiable à 90 %. Aucune action nécessaire.',
   },
 ];
 
