@@ -38,10 +38,15 @@
     FakoLive.role().then(function (r) { S.role = r; notify(); });
     refresh();
     FakoApi.live(['simulation_runs', 'device_commands', 'sensors'], refresh, 250);
-    // Elapsed time, "waiting for Wokwi" countdown, device age. In low-bandwidth mode, also poll while a run is active.
+    // Elapsed time, "waiting for Wokwi" countdown, device age. While a run is active, also re-read every 3 s when
+    // there is no live socket (low-bandwidth mode, or Realtime dropped on a bad network), so the timeline never freezes.
+    var lastPoll = 0;
     setInterval(function () {
-      if (isActive(S.run)) { if (FakoApi.lowBandwidth()) refresh(); notify(); }
-    }, FakoApi.lowBandwidth() ? 5000 : 1000);
+      if (!isActive(S.run)) return;
+      var socketDown = FakoApi.lowBandwidth() || FakoApi.connection.realtime !== 'SUBSCRIBED';
+      if (socketDown && Date.now() - lastPoll >= 3000) { lastPoll = Date.now(); refresh(); }
+      notify();
+    }, 1000);
     setInterval(notify, 15000);
   }
 
@@ -128,7 +133,8 @@
     '<sc-if value="{{isReplay}}">',
     '<div style="display: flex; flex-direction: column; gap: 6px">',
     '<sc-for list="{{xbEvents}}" as="x"><button onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>',
-    '<div style="font-size: 12px; line-height: 1.45; color: #5E524B; padding: 8px 10px; border-radius: 10px; background: #E8EEF6">Real archived picks (Wiens &amp; Nyblade 2005, doi:10.7914/SN/XB_2005), re-timed to now; amplitudes unchanged. These are micro-earthquakes nobody felt, so the honest outcome is an instrument-only event and <strong>no alert</strong>. Use “Synthetic event” to show the full alert chain.</div>',
+    '<sc-if value="{{noReplayData}}"><div role="alert" style="padding: 10px 12px; border-radius: 12px; background: #FFF1D6; color: #7A4A00; font-size: 12px">No real replay events in the database (seismic_replay_events). Load them with <code>bun scripts/seed_replay_events.ts</code>.</div></sc-if>',
+    '<div style="font-size: 12px; line-height: 1.45; color: #5E524B; padding: 8px 10px; border-radius: 10px; background: #E8EEF6">Real archived picks (Wiens &amp; Nyblade 2005, doi:10.7914/SN/XB_2005), read from Supabase (seismic_replay_events) and re-timed to now; amplitudes unchanged. Only 3 XB stations recorded Mount Cameroon, so a replay has 3 picks. These are micro-earthquakes nobody felt, so the honest outcome is an instrument-only event and <strong>no alert</strong>. Use “Synthetic event” to show the full alert chain.</div>',
     '</div>',
     '</sc-if>',
 
@@ -324,6 +330,7 @@
           showForm: !!cfg && !!S.form && staff && !active,
           f: f,
           isReplay: f.scenario === 'replay_xb', isSynth: f.scenario === 'synthetic',
+          noReplayData: f.scenario === 'replay_xb' && !!cfg && !(cfg.xbEvents && cfg.xbEvents.length),
           replayStyle: seg(f.scenario === 'replay_xb'), synthStyle: seg(f.scenario === 'synthetic'),
           pickReplay: function () { self.set({ scenario: 'replay_xb' }); },
           pickSynth: function () { self.set({ scenario: 'synthetic' }); },

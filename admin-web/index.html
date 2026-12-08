@@ -433,8 +433,11 @@ class Component extends DCLogic {
     this.load();
     A.live(['seismic_readings', 'seismoscope_readings', 'reports', 'events', 'sensors', 'alerts', 'simulation_runs'], () => this.load(), 300);
     setInterval(() => this.forceUpdate(), 5000); // keeps "fresh" highlights and ages current
-    // Low-bandwidth mode has no Realtime socket: while a simulation runs, the same data is re-read every 5 s (text only).
-    setInterval(() => { if (A.lowBandwidth() && FakoSim.isActive(FakoSim.store.run)) this.load(); }, 5000);
+    // No live socket (low-bandwidth mode, or Realtime dropped on a bad network): while a simulation runs, the same data
+    // is re-read every 5 s, so the inbox, map and gauge keep moving.
+    setInterval(() => {
+      if (FakoSim.isActive(FakoSim.store.run) && (A.lowBandwidth() || A.connection.realtime !== 'SUBSCRIBED')) this.load();
+    }, 5000);
     L.on('openSimPanel', () => this.setState({ simOpen: true }));
   }
 
