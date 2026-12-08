@@ -7,6 +7,7 @@ import { RegisterDeviceRequest } from '../_shared/mobile/contract.ts';
 import { requireCitizen } from '../_shared/mobile/auth.ts';
 import { rateLimit } from '../_shared/mobile/limits.ts';
 import { isExpoToken } from '../_shared/push.ts';
+import { testNumbers } from '../_shared/smsadapter.ts';
 
 serve(async (req) => {
   if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
@@ -20,8 +21,10 @@ serve(async (req) => {
   }
 
   // One row per token: a phone that changes account moves its token to the new account.
+  // is_test: the account's phone is a test number (SMS_TEST_NUMBERS / SMS_DEMO_NUMBERS). Exercise (simulation)
+  // danger alerts reach only these devices.
   const { data, error } = await db().from('devices').upsert({
-    user_id: c.userId, push_token: b.pushToken, provider: b.provider, platform: b.platform,
+    user_id: c.userId, push_token: b.pushToken, provider: b.provider, platform: b.platform, is_test: testNumbers().has(c.e164),
     language: b.language ?? c.language,
     neighbourhood: b.neighbourhood !== undefined ? b.neighbourhood : c.homeNeighbourhood,
     app_version: b.appVersion ?? null, active: true, failure_count: 0, last_error: null,

@@ -18,6 +18,14 @@ export interface PushMessage {
  * Android channel 'fako-critical' with that sound. iOS "critical" needs an Apple entitlement, so time-sensitive.
  */
 export function pushStyle(data: Record<string, unknown>): Pick<PushMessage, 'sound' | 'channelId' | 'interruptionLevel'> {
+  // Danger alerts (AI-recommended, sent by a person): the app's 'danger_alerts' channel (alarm usage, emergency.wav)
+  // opens the red full-screen alert. alarm=false (push only, no alarm) and the "all clear" cancel use the normal channel.
+  if (data.type === 'danger_alert') {
+    return data.alarm === false
+      ? { sound: 'default', channelId: 'fako-alerts', interruptionLevel: 'time-sensitive' }
+      : { sound: 'emergency.wav', channelId: 'danger_alerts', interruptionLevel: 'time-sensitive' };
+  }
+  if (data.type === 'danger_alert_cancel') return { sound: 'default', channelId: 'fako-alerts', interruptionLevel: 'time-sensitive' };
   return data.critical === true
     ? { sound: 'emergency.wav', channelId: 'fako-critical', interruptionLevel: 'time-sensitive' }
     : { sound: 'default', channelId: 'fako-alerts', interruptionLevel: 'active' };

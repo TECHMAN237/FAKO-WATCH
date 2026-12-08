@@ -1,17 +1,40 @@
 // POST /send-alert { alertId } — delivers a queued alert: SMS by zone and language (adapter, test numbers only
 // unless ALERTS_LIVE=true), app inbox fan-out, delivery logged in alerts and outbox. Called by the alerts trigger.
+// POST /send-alert { recommendationId, messages?, zones?, channels?, confirm? } — admin/analyst "Send alert" on an
+// AI recommendation (Alerts page): a danger alert (app alarm push, optional SMS). Event must be analyst-confirmed;
+// a real (non-exercise) alert also needs ALERTS_LIVE=true and confirm "SEND"; simulations go to test devices only.
 import { serve, json, readJson, HttpError, env } from '../_shared/http.ts';
-import { db, requireInternalOrUser, rpc } from '../_shared/db.ts';
+import { db, requireInternalOrUser, requireUser, rpc } from '../_shared/db.ts';
 import { alertMessage } from '../_shared/alerts.ts';
 import { sendSms } from '../_shared/smsadapter.ts';
 import { appFanOut } from '../_shared/appfanout.ts';
 import { sendExerciseAlert } from '../_shared/exercise.ts';
+import { fieldErrors, z } from '../_shared/schemas.ts';
+import { sendRecommendation } from '../_shared/recommend.ts';
 
 type Recipient = { id: string; phone: string; phone_masked: string; language: string; role: string; test_number: boolean };
 
+const EnFr = (max: number) => z.object({ en: z.string().trim().min(3).max(max), fr: z.string().trim().min(3).max(max) });
+const SendRecommendation = z.object({
+  recommendationId: z.string().uuid(),
+  messages: z.object({
+    title: EnFr(120).optional(), body: EnFr(500).optional(), sms: EnFr(160).optional(),
+    safety_tips: z.object({ en: z.array(z.string().trim().min(3).max(160)).min(1).max(5), fr: z.array(z.string().trim().min(3).max(160)).min(1).max(5) }).optional(),
+  }).strict().optional(),
+  zones: z.array(z.string().min(2).max(40)).min(1).max(12).optional(),
+  channels: z.array(z.enum(['danger', 'push', 'sms'])).min(1).max(3).optional(),
+  confirm: z.string().max(10).optional(),
+}).strict();
+
 serve(async (req) => {
+  const b = (await readJson(req) ?? {}) as { alertId?: string; recommendationId?: string };
+  if (typeof b.recommendationId === 'string') {
+    const staff = await requireUser(req, ['admin', 'analyst']);
+    const parsed = SendRecommendation.safeParse(b);
+    if (!parsed.success) throw new HttpError(400, 'validation_failed', fieldErrors(parsed.error));
+    return json(await sendRecommendation(parsed.data, { id: staff.id, email: staff.email, role: staff.role }), 201);
+  }
   await requireInternalOrUser(req, ['admin', 'analyst']);
-  const b = await readJson(req) as { alertId?: string };
   if (!b.alertId) throw new HttpError(400, 'validation_failed', [{ field: 'alertId', message: 'required' }]);
 
   // Claim the alert: only one sender ever processes it.
