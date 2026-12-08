@@ -128,10 +128,17 @@
     return el;
   }
   function setAttrs(el, attrs) { Object.keys(attrs).forEach(function (k) { if (el.getAttribute(k) !== String(attrs[k])) el.setAttribute(k, attrs[k]); }); }
+  // Google calls gm_authFailure when it refuses the key (API not enabled, referrer not allowed, invalid key…):
+  // every map then goes back to the schematic SVG instead of showing Google's "Oops! Something went wrong" box.
+  var mapsRefused = false;
+  window.gm_authFailure = function () { mapsRefused = true; emit('mapsRefused'); };
   if (window.customElements && !customElements.get('fako-map')) {
     customElements.define('fako-map', class extends HTMLElement {
       static get observedAttributes() { return ['data']; }
-      connectedCallback() { this.build(); this.draw(); this.tryGoogle(); }
+      connectedCallback() {
+        this.build(); this.draw(); this.tryGoogle();
+        if (!this.refusedHook) { var self = this; this.refusedHook = true; on('mapsRefused', function () { self.fallbackToSvg(); }); }
+      }
       attributeChangedCallback() { if (this.root) this.draw(); }
       // Google Maps + deck.gl when a key is configured and not in low-bandwidth mode; the SVG stays as the fallback.
       tryGoogle() {
@@ -143,8 +150,21 @@
           .catch(function (e) { self.setBadge('Schematic map · ' + (/key/i.test(e.message) ? 'no Google Maps key' : 'Google Maps unavailable')); });
       }
       setBadge(t) { if (this.badge) this.badge.textContent = t; }
+      fallbackToSvg() {
+        if (this.mode !== 'google') return;
+        this.mode = 'svg';
+        try { this.overlay.setMap(null); } catch (e) { /* the overlay may never have attached */ }
+        if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
+        if (this.gHost) this.gHost.remove();
+        this.gmap = null; this.overlay = null; this.gHost = null;
+        this.svg.style.display = '';
+        this.setBadge('Schematic map · Google Maps refused the key');
+        this.draw();
+      }
       initGoogle(google, deck) {
+        if (mapsRefused) { this.setBadge('Schematic map · Google Maps refused the key'); return; }
         var host = document.createElement('div');
+        this.gHost = host;
         host.style.cssText = 'width:100%;aspect-ratio:600/440;min-height:300px;border-radius:inherit';
         this.appendChild(host); // light DOM, shown through the shadow <slot>
         this.gmap = new google.maps.Map(host, {
@@ -159,6 +179,10 @@
         this.svg.style.display = 'none';
         this.setBadge('Google Maps · deck.gl');
         this.drawGoogle();
+        // Backup for refusals that do not call gm_authFailure: Google then draws its own error box in the map.
+        [1500, 4000, 8000].forEach(function (ms) {
+          setTimeout(function () { if (self.gHost && self.gHost.querySelector('.gm-err-container, .gm-err-message')) self.fallbackToSvg(); }, ms);
+        });
       }
       drawGoogle() {
         var d = this.data || {}, D = this.deckNs, self = this, now = Date.now();
