@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fako Watch – Data inbox</title>
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
 <style>
 body{margin:0;background:#FBF6F1}
 a{color:#B23F0A}a:hover{color:#8A2F06}
 button{font-family:inherit;cursor:pointer}
+button[disabled]{cursor:not-allowed;opacity:.6}
 </style>
 </head>
 <body>
@@ -17,7 +19,10 @@ button{font-family:inherit;cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script src="assets/auth-config.js"></script>
 <script src="assets/auth.js"></script>
+<script src="assets/fako-api.js"></script>
 <script src="assets/fako-runtime.js"></script>
+<script src="assets/fako-live.js"></script>
+<script src="assets/sim-panel.js"></script>
 <script type="text/x-dc-template" id="tpl-ReportDetail">
 
 <article aria-label="Report detail" style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; width: 100%; box-sizing: border-box; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
@@ -26,6 +31,8 @@ button{font-family:inherit;cursor:pointer}
 <h2 style="margin: 0; font-size: 18px; font-weight: 800">Report {{r.id}}</h2>
 <span style="{{statusStyle}}">{{r.status}}</span>
 <span style="padding: 3px 8px; border-radius: 999px; background: #F4ECE5; font-size: 11px; font-weight: 700; color: #4A3D36">{{r.channel}}</span>
+<span style="{{r.provStyle}}">{{r.provLabel}}</span>
+<sc-if value="{{r.sim}}"><span style="{{simTag}}">SIM</span></sc-if>
 </div>
 <sc-if value="{{hasClose}}" hint-placeholder-val="{{ false }}">
 <button onClick="{{close}}" aria-label="Close report" style="width: 40px; height: 40px; border-radius: 12px; border: 1px solid #E3D6CB; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
@@ -46,7 +53,7 @@ button{font-family:inherit;cursor:pointer}
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">1</span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Where did you feel it?</span><span style="font-size: 14px; font-weight: 700">{{r.place}}</span><span style="font-size: 12px; color: #5E524B">{{r.gps}}</span></div></div>
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Shaking level</span><div style="display: flex; align-items: center; gap: 8px"><span style="{{levelStyle}}">{{r.level}}</span><span style="font-size: 12px; color: #5E524B">{{r.mmi}}</span></div></div></div>
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">3</span><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Tell us more</span><span style="font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: #FBF6F1; font-style: italic">“{{r.text}}”</span>
-<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 11px; font-weight: 700; color: #9E3808">AI-extracted:</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Duration {{r.duration}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Sound: {{r.sound}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Signs: {{r.signs}}</span></div></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 11px; font-weight: 700; color: #9E3808">{{r.tagsSource}}:</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Duration {{r.duration}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Sound: {{r.sound}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Signs: {{r.signs}}</span></div></div></div>
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">4</span><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Evidence</span>
 <div style="display: flex; gap: 8px; flex-wrap: wrap">
 <sc-for list="{{evidence}}" as="e" hint-placeholder-count="1"><div style="width: 92px; height: 64px; border-radius: 10px; background: #D2C2A6; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 700; color: #2A1D17"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v12H4zM9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"></path></svg>{{e}}</div></sc-for>
@@ -66,41 +73,33 @@ button{font-family:inherit;cursor:pointer}
 </div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<button style="flex: 1 1 100px; min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Approve</button>
-<button style="flex: 1 1 100px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Mark duplicate</button>
-<button style="flex: 1 1 80px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #A3271B; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Reject</button>
-<button style="flex: 1 1 100%; min-height: 44px; border: 0; border-radius: 12px; background: #2A1D17; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Reply to reporter by SMS</button>
+<button onClick="{{accept}}" disabled="{{busy}}" style="flex: 1 1 100px; min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Approve</button>
+<button onClick="{{duplicate}}" disabled="{{busy}}" style="flex: 1 1 100px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Mark duplicate</button>
+<button onClick="{{reject}}" disabled="{{busy}}" style="flex: 1 1 80px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #A3271B; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Reject</button>
 </div>
 </article>
 </script>
 <script>__dcRegister('ReportDetail', document.getElementById('tpl-ReportDetail').textContent, (function () {
 class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { busy: false }; }
   renderVals() {
-    const sample = {
-      id: 'R-2041', time: '18:14:41', felt: '7 Dec 2026 · 18:14', channel: 'SMS', place: 'Molyko, Buea',
-      gps: 'From SMS keyword “MOLYKO”', level: 'Strong', mmi: '≈ MMI V',
-      text: 'Felt strong shaking for about 10 seconds in Molyko. I also heard a loud rumble.',
-      duration: '10 s', sound: 'Rumble', signs: 'None', evidence: [], reporter: 'Zali Steeve', initials: 'ZS',
-      phone: '+237 6•• •• 34 56 · verified', trusted: true, history: '12 reports, 92% matched', status: 'Linked',
-      checks: [
-        { ok: true, t: 'Linked to EV-1207-01 · 4.2 km from epicenter' },
-        { ok: true, t: 'Expected level here: Strong · matches' },
-        { ok: true, t: '4 stations triggered within 60 s' },
-        { ok: true, t: 'No other report from this number in 10 min' }
-      ]
-    };
-    const r = this.props.report ?? sample;
+    const r = this.props.report || {};
     const chip = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; ';
-    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Review: 'background: #FFF1D6; color: #7A4A00', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B' };
-    const lv = { Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
+    const lv = { None: 'background: #EEE9E4; color: #4F453F', Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
     const checks = (r.checks || []).map((c) => ({ ...c, flag: !c.ok, style: 'display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.4; ' + (c.ok ? 'background: #F2F8F3; color: #1F3B27' : 'background: #FFF1D6; color: #6E4300') }));
+    const act = (a) => () => {
+      if (!this.props.onAction || this.state.busy) return;
+      this.setState({ busy: true });
+      Promise.resolve(this.props.onAction(a)).finally(() => this.setState({ busy: false }));
+    };
     return {
-      r, checks,
+      r, checks, simTag: FakoLive.SIM_TAG_STYLE,
       evidence: r.evidence || [], noEvidence: !(r.evidence && r.evidence.length),
-      statusStyle: chip + (st[r.status] || st.Linked),
+      statusStyle: FakoLive.statusStyle(r.statusKey),
       levelStyle: chip + (lv[r.level] || lv.Moderate),
       hasClose: !!this.props.onClose,
-      close: () => { if (this.props.onClose) this.props.onClose(); }
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      busy: this.state.busy, accept: act('accept'), duplicate: act('duplicate'), reject: act('reject')
     };
   }
 }
@@ -115,7 +114,7 @@ return Component; })());</script>
 <a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
 </sc-for>
 <div style="flex: 1"></div>
-<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="{{dotStyle}}"></span>{{connLabel}}</div>
 <div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="{{userEmail}}">{{initials}}</div>
 <button type="button" onClick="{{signOut}}" title="Sign out of Fako Watch" style="width: 72px; padding: 8px 0 2px; border: 0; border-radius: 12px; background: transparent; color: #D9C9BE; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9C9BE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H9"></path></svg>Sign out</button>
 </nav>
@@ -140,84 +139,98 @@ class Component extends DCLogic {
         style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
       };
     });
-    return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut() };
+    const lb = FakoApi.lowBandwidth();
+    const live = FakoApi.connection.realtime === 'SUBSCRIBED';
+    return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut(),
+      connLabel: lb ? 'Polling' : live ? 'Live' : 'Connecting',
+      dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + (lb ? '#E0A100' : live ? '#4CC27A' : '#9C918A') };
   }
 }
 
 return Component; })());</script>
 <script type="text/x-dc-template" id="tpl-Root">
 
-<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div class="{{rootClass}}" style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
 <div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="inbox" hint-size="88px,900px"></dc-import></div>
 <main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<dc-import name="SimBanner"></dc-import>
 
 <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
 <div>
 <div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Stations · Seismoscopes · Eyewitness reports</div>
-<h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Data inbox</h1>
+<h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800; display: flex; align-items: center; gap: 10px">Data inbox<sc-if value="{{isLive}}"><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; color: #A3271B; letter-spacing: 0.06em"><span class="fako-live-dot"></span>LIVE</span></sc-if></h1>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
 <label style="position: absolute; width: 1px; height: 1px; overflow: hidden" for="inbox-search">Search</label>
-<input id="inbox-search" placeholder="Search place, sensor or report ID" style="width: 260px; max-width: 100%; min-height: 40px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 13px; background: #FFFFFF">
-<button style="min-height: 40px; border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 12px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #2A1D17">Export CSV</button>
-<button style="min-height: 40px; border: 0; background: #2A1D17; border-radius: 12px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #FFFFFF">Upload file</button>
+<input id="inbox-search" value="{{q}}" onChange="{{onSearch}}" placeholder="Search place, sensor or report ID" style="width: 260px; max-width: 100%; min-height: 40px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 13px; background: #FFFFFF">
+<button onClick="{{exportCsv}}" style="min-height: 40px; border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 12px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #2A1D17">Export CSV</button>
 </div>
 </header>
 
+<div style="display: contents"><sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if></div>
+
 <div style="display: flex; flex-wrap: wrap; gap: 12px">
-<div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #6B5A50; font-weight: 600">Station readings · 15 min</div><div style="font-size: 24px; font-weight: 800">4 <span style="font-size: 13px; color: #6B5A50; font-weight: 600">of 5 stations</span></div></div>
-<div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #6B5A50; font-weight: 600">Seismoscope readings</div><div style="font-size: 24px; font-weight: 800">2 <span style="font-size: 13px; color: #6B5A50; font-weight: 600">SC02 offline</span></div></div>
-<div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #6B5A50; font-weight: 600">Eyewitness reports</div><div style="font-size: 24px; font-weight: 800">8 <span style="font-size: 13px; color: #6B5A50; font-weight: 600">App 5 · SMS 2 · USSD 1</span></div></div>
-<div style="flex: 1 1 180px; background: #FFF1D6; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #7A4A00; font-weight: 700">Need review</div><div style="font-size: 24px; font-weight: 800; color: #6E4300">3 <span style="font-size: 13px; font-weight: 600">2 flagged · 1 duplicate</span></div></div>
+<div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #6B5A50; font-weight: 600">Station readings · {{periodLabel}}</div><div style="font-size: 24px; font-weight: 800">{{k.picks}} <span style="font-size: 13px; color: #6B5A50; font-weight: 600">from {{k.stations}} station(s)</span></div></div>
+<div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #6B5A50; font-weight: 600">Seismoscope readings</div><div style="font-size: 24px; font-weight: 800">{{k.scopes}} <span style="font-size: 13px; color: #6B5A50; font-weight: 600">{{k.scopeDetail}}</span></div></div>
+<div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #6B5A50; font-weight: 600">Eyewitness reports</div><div style="font-size: 24px; font-weight: 800">{{k.reports}} <span style="font-size: 13px; color: #6B5A50; font-weight: 600">{{k.channels}}</span></div></div>
+<div style="flex: 1 1 180px; background: #FFF1D6; border-radius: 16px; padding: 14px 16px"><div style="font-size: 12px; color: #7A4A00; font-weight: 700">Need review</div><div style="font-size: 24px; font-weight: 800; color: #6E4300">{{k.review}} <span style="font-size: 13px; font-weight: 600">{{k.reviewDetail}}</span></div></div>
 </div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
 <div role="tablist" aria-label="Source" style="display: flex; flex-wrap: wrap; gap: 6px">
-<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button role="tab" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}} · {{t.count}}</button></sc-for>
+<sc-for list="{{tabs}}" as="t"><button role="tab" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}} · {{t.count}}</button></sc-for>
 </div>
 <div role="group" aria-label="Period" style="display: inline-flex; background: #F4ECE5; border-radius: 12px; padding: 3px">
 <button onClick="{{showRecent}}" style="{{recentStyle}}">Recent</button>
 <button onClick="{{showHistory}}" style="{{historyStyle}}">History</button>
 </div>
-<sc-if value="{{isHistory}}" hint-placeholder-val="{{ false }}">
-<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">From <input type="date" value="2026-12-01" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
-<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">To <input type="date" value="2026-12-07" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
+<sc-if value="{{isHistory}}">
+<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">From <input type="date" value="{{histFrom}}" onChange="{{setFrom}}" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
+<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">To <input type="date" value="{{histTo}}" onChange="{{setTo}}" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
 </sc-if>
-<sc-if value="{{isRecent}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #6B5A50">7 Dec 2026 · 18:13 – 18:20 · auto-refresh</span></sc-if>
+<sc-if value="{{isRecent}}"><span style="font-size: 12px; color: #6B5A50">Last 6 hours · new rows appear at the top as they reach the database · last sync {{lastSync}}</span></sc-if>
 </div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
 <section aria-label="Incoming data" style="flex: 2 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 8px; box-sizing: border-box; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<sc-if value="{{noRows}}"><div style="padding: 18px; font-size: 13px; color: #5E524B">{{emptyText}}</div></sc-if>
+<sc-if value="{{lowOn}}">
+<ol style="margin: 0; padding: 10px 10px 10px 28px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45">
+<sc-for list="{{rows}}" as="r"><li>{{r.time}} · {{r.srcLabel}} · {{r.from}} · {{r.reading}} · {{r.detail}} · {{r.status}} · {{r.provLabel}}<sc-if value="{{r.sim}}"> · SIM</sc-if></li></sc-for>
+</ol>
+</sc-if>
+<sc-if value="{{lowOff}}">
 <div style="overflow-x: auto">
-<table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px">
+<table style="width: 100%; min-width: 820px; border-collapse: collapse; font-size: 13px">
 <thead><tr style="text-align: left; color: #6B5A50; font-size: 12px">
 <th style="padding: 12px 10px; font-weight: 700">Time</th><th style="padding: 12px 10px; font-weight: 700">Source</th><th style="padding: 12px 10px; font-weight: 700">From</th><th style="padding: 12px 10px; font-weight: 700">Reading / answer</th><th style="padding: 12px 10px; font-weight: 700">Detail</th><th style="padding: 12px 10px; font-weight: 700">Status</th><th style="padding: 12px 10px; font-weight: 700"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Action</span></th>
 </tr></thead>
 <tbody>
-<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
-<tr style="{{r.rowStyle}}">
+<sc-for list="{{rows}}" as="r">
+<tr class="{{r.cls}}" style="{{r.rowStyle}}">
 <td style="padding: 11px 10px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.time}}</td>
-<td style="padding: 11px 10px"><span style="{{r.chipStyle}}">{{r.srcLabel}}</span></td>
+<td style="padding: 11px 10px"><div style="display: flex; flex-wrap: wrap; gap: 4px"><span style="{{r.chipStyle}}">{{r.srcLabel}}</span><span style="{{r.provStyle}}">{{r.provLabel}}</span><sc-if value="{{r.sim}}"><span style="{{simTag}}">SIM</span></sc-if></div></td>
 <td style="padding: 11px 10px; font-weight: 700">{{r.from}}</td>
 <td style="padding: 11px 10px"><span style="{{r.readStyle}}">{{r.reading}}</span></td>
 <td style="padding: 11px 10px; color: #5E524B">{{r.detail}}</td>
 <td style="padding: 11px 10px"><span style="{{r.statusStyle}}">{{r.status}}</span></td>
 <td style="padding: 11px 10px; text-align: right; white-space: nowrap">
-<sc-if value="{{r.isReport}}" hint-placeholder-val="{{ true }}"><button onClick="{{r.open}}" style="border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 700; color: #9E3808">View details</button></sc-if>
-<sc-if value="{{r.isSensor}}" hint-placeholder-val="{{ false }}"><a href="sensors.html" style="font-size: 12px; font-weight: 700">Sensor</a></sc-if>
+<sc-if value="{{r.isReport}}"><button onClick="{{r.open}}" style="border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 700; color: #9E3808">View details</button></sc-if>
+<sc-if value="{{r.isSensor}}"><a href="sensors.html" style="font-size: 12px; font-weight: 700">Sensor</a></sc-if>
 </td>
 </tr>
 </sc-for>
 </tbody>
 </table>
 </div>
+</sc-if>
 </section>
 
 <aside aria-label="Selected report" style="flex: 1 1 380px; max-width: 480px; min-width: 0">
-<sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
-<dc-import name="ReportDetail" report="{{sel}}" hint-size="100%,1100px"></dc-import>
+<sc-if value="{{hasSel}}">
+<dc-import name="ReportDetail" report="{{sel}}" on-close="{{closeSel}}" on-action="{{reviewSel}}" hint-size="100%,1100px"></dc-import>
 </sc-if>
-<sc-if value="{{noSel}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{noSel}}">
 <div style="background: #FFFFFF; border: 1px dashed #E3D6CB; border-radius: 20px; padding: 28px; font-size: 14px; color: #5E524B; line-height: 1.5">Select “View details” on a report to see the answers to the app’s questions, the reporter and the automatic checks.</div>
 </sc-if>
 </aside>
@@ -226,69 +239,131 @@ return Component; })());</script>
 </div>
 </script>
 <script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+const A = FakoApi, L = FakoLive;
+const CHIP = L.CHIP;
+const SRC = { station: ['Station', 'background: #2A1D17; color: #FFFFFF'], seismoscope: ['Seismoscope', 'background: #DDF0EE; color: #0E5A53'], report: ['Report', 'background: #FDE7DA; color: #9E3808'] };
+const LV = { none: 'background: #EEE9E4; color: #4F453F', light: 'background: #E7F4EA; color: #1E6B34', moderate: 'background: #FFF1D6; color: #7A4A00', strong: 'background: #C9480E; color: #FFFFFF', severe: 'background: #A3271B; color: #FFFFFF' };
+const ymd = (ms) => new Date(ms + 3600000).toISOString().slice(0, 10);
+
+function rowOf(x, fresh, selId) {
+  const p = L.prov(x.provenance);
+  let from, reading, detail, status;
+  if (x.kind === 'station') {
+    from = x.sensorCode; reading = 'P ' + A.time(x.pArrival, true) + (x.sArrival ? ' · S ' + A.time(x.sArrival, true) : ' · S —');
+    detail = [x.amplitude != null ? Number(x.amplitude).toLocaleString('en') + ' ' + (x.amplitudeUnit || '') : null, x.pgvCmS != null ? 'PGV ' + Number(x.pgvCmS).toPrecision(2) + ' cm/s' : null, x.dominantFreqHz ? x.dominantFreqHz + ' Hz' : null].filter(Boolean).join(' · ');
+    status = x.eventCode ? 'linked' : x.associated === false ? 'noise' : 'pending';
+  } else if (x.kind === 'seismoscope') {
+    from = x.sensorCode; reading = 'Peak ' + Number(x.peakDisplacementMm).toFixed(2) + ' mm';
+    detail = ['Direction ' + (x.direction || '—'), x.buffered ? 'from the offline queue' : null].filter(Boolean).join(' · ');
+    status = x.eventCode ? 'linked' : 'pending';
+  } else {
+    from = x.zoneName || x.zoneId || 'Unknown place'; reading = L.cap(x.shaking);
+    detail = [L.cap(x.channel), x.reporterMasked, x.flags && x.flags.length ? x.flags.join(', ').replace(/_/g, ' ') : null, x.freeText].filter(Boolean).join(' · ');
+    status = x.status;
+  }
+  return {
+    id: x.id, src: x.kind, raw: x, time: A.time(x.time, true), from, reading, detail: detail + (x.eventCode ? ' · ' + x.eventCode : ''),
+    status: L.cap(status), statusKey: status, statusStyle: L.statusStyle(status), srcLabel: SRC[x.kind][0], chipStyle: CHIP + SRC[x.kind][1],
+    provLabel: p.label, provStyle: p.style, sim: p.sim, cls: fresh ? 'fako-fresh' : '',
+    readStyle: x.kind === 'report' ? CHIP + (LV[x.shaking] || LV.moderate) : 'font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap',
+    isReport: x.kind === 'report', isSensor: x.kind !== 'report',
+    rowStyle: 'border-top: 1px solid #F1E7DE; background: ' + (x.id === selId ? '#FFF3EA' : 'transparent')
+  };
+}
+
+function detailOf(r) {
+  const p = L.prov(r.provenance);
+  const who = r.reporter || {};
+  const name = who.displayName || who.masked || 'Unknown reporter';
+  return {
+    id: String(r.id).slice(0, 8), raw: r, statusKey: r.status, status: L.cap(r.status), channel: String(r.channel).toUpperCase(),
+    provLabel: p.label, provStyle: p.style, sim: p.sim,
+    place: r.zoneName || r.zoneId || 'Unknown place',
+    gps: r.locationSource === 'gps' ? 'GPS ' + Number(r.lat).toFixed(3) + '°N ' + Number(r.lon).toFixed(3) + '°E' : r.locationSource === 'zone' ? 'Zone centre (approximate)' : 'No location',
+    level: L.cap(r.shaking), mmi: 'MMI ' + A.mmi(r.mmi), text: r.freeText || r.rawText || '(no description)',
+    tagsSource: r.tagsSource === 'gemini' ? 'AI-extracted' : r.tagsSource === 'regex' ? 'Extracted' : 'From the form',
+    duration: r.durationS ? r.durationS + ' s' : '—', sound: (r.sounds || []).join(', ') || 'None',
+    signs: (r.visibleSigns || []).join(', ').replace(/_/g, ' ') || 'None', evidence: (r.evidencePaths || []).map((_, i) => 'File ' + (i + 1)),
+    reporter: name, initials: name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?',
+    phone: (who.masked || '') + ' · ' + (who.verified ? 'verified (' + who.verification + ')' : 'not verified'), trusted: !!who.trustedObserver,
+    history: (who.reportsCount || 0) + ' reports, ' + (who.matchedCount || 0) + ' matched · trust ' + who.trustScore,
+    felt: A.dateTime(r.feltAt), time: A.time(r.receivedAt, true), checks: (r.checks || []).map((c) => ({ ok: c.ok, t: c.text }))
+  };
+}
+
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { tab: 'all', mode: 'recent', sel: 'R-2041' }; }
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'all', mode: 'recent', histFrom: ymd(Date.now() - 7 * 86400000), histTo: ymd(Date.now()), q: '', inbox: [], sel: null, loadError: '', lastSync: '', loaded: false };
+    this.fresh = L.freshTracker(6000);
+    this.loading = null; this.again = false;
+    FakoSim.start(this);
+    this.load();
+    A.live(['seismic_readings', 'seismoscope_readings', 'reports', 'events'], () => { this.load(); if (this.state.sel) this.reloadSel(); }, 300);
+    setInterval(() => this.forceUpdate(), 5000);
+  }
+  load() {
+    if (this.loading) { this.again = true; return this.loading; }
+    const now = Date.now(), recent = this.state.mode === 'recent';
+    const from = recent ? new Date(now - 6 * 3600000).toISOString() : new Date(Date.parse(this.state.histFrom + 'T00:00:00+01:00')).toISOString();
+    const to = recent ? new Date(now + 3600000).toISOString() : new Date(Date.parse(this.state.histTo + 'T23:59:59+01:00')).toISOString();
+    this.loading = A.rpc('get_inbox', { p_source: 'all', p_mode: 'all', p_from: from, p_to: to, p_limit: 400 })
+      .then((inbox) => { this.fresh.update((inbox || []).map((x) => x.id)); this.setState({ inbox: inbox || [], loaded: true, loadError: '', lastSync: A.time(new Date().toISOString(), true) }); })
+      .catch((e) => this.setState({ loadError: 'Could not load the inbox: ' + e.message }))
+      .finally(() => { this.loading = null; if (this.again) { this.again = false; this.load(); } });
+    return this.loading;
+  }
+  open(id) { return A.rpc('get_report', { p_id: id }).then((r) => this.setState({ sel: detailOf(r) })).catch((e) => A.toast(e.message, 'error')); }
+  reloadSel() { if (this.state.sel) this.open(this.state.sel.raw.id); }
   renderVals() {
-    const ok = (t) => ({ ok: true, t });
-    const no = (t) => ({ ok: false, t });
-    const mk = (id, time, felt, channel, place, gps, level, mmi, text, duration, sound, signs, evidence, reporter, initials, phone, trusted, history, status, checks) => ({ id, time, felt, channel, place, gps, level, mmi, text, duration, sound, signs, evidence, reporter, initials, phone, trusted, history, status, checks });
-    const R = {
-      'R-2041': mk('R-2041', '18:14:41', '7 Dec 2026 · 18:14', 'SMS', 'Molyko, Buea', 'From SMS keyword “MOLYKO”', 'Strong', '≈ MMI V', 'Felt strong shaking for about 10 seconds in Molyko. I also heard a loud rumble.', '10 s', 'Rumble', 'None', [], 'Zali Steeve', 'ZS', '+237 6•• •• 34 56 · verified', true, '12 reports, 92% matched', 'Linked', [ok('Linked to EV-1207-01 · 4.2 km from epicenter'), ok('Expected level here: Strong · matches'), ok('4 stations triggered within 60 s'), ok('No other report from this number in 10 min')]),
-      'R-2042': mk('R-2042', '18:14:55', '7 Dec 2026 · 18:14', 'App', 'Muea', 'GPS 4.171°N 9.286°E', 'Strong', '≈ MMI V', 'Strong shaking, objects fell from the shelves. Rumbling sound.', '8 s', 'Rumble', 'None', ['Photo'], 'Ngwa Brenda', 'NB', '+237 6•• •• 71 02 · verified', false, '3 reports, 100% matched', 'Linked', [ok('Linked to EV-1207-01 · 5.1 km from epicenter'), ok('Expected level here: Strong · matches'), ok('Photo checked: indoor objects fallen'), ok('No duplicate')]),
-      'R-2043': mk('R-2043', '18:15:02', '7 Dec 2026 · 18:14', 'App', 'Buea Town', 'GPS 4.152°N 9.241°E', 'Moderate', '≈ MMI IV', 'Windows rattled and the door shook a little.', '5 s', 'None', 'None', [], 'Anonymous', 'AN', 'Number hidden · verified', false, 'First report', 'Linked', [ok('Linked to EV-1207-01 · 3.6 km from epicenter'), ok('Expected level here: Moderate–Strong · matches'), ok('No duplicate')]),
-      'R-2044': mk('R-2044', '18:15:10', '7 Dec 2026 · 18:14', 'USSD', 'Bokwango', 'USSD menu · zone 4', 'Strong', '≈ MMI V', 'No free text (USSD) · selected sound: boom', '—', 'Boom', 'None', [], 'Etonde Paul', 'EP', '+237 6•• •• 09 88 · verified', true, '27 reports, 89% matched', 'Linked', [ok('Linked to EV-1207-01 · 3.1 km from epicenter'), ok('Expected level here: Strong · matches'), ok('No duplicate')]),
-      'R-2045': mk('R-2045', '18:15:30', '7 Dec 2026 · 18:15', 'App', 'Limbe', 'GPS 4.016°N 9.204°E', 'Severe', '≈ MMI VI–VII', 'Everything is shaking, people are running outside!!', '20 s', 'Boom', 'None', ['Video'], 'Mbah Kevin', 'MK', '+237 6•• •• 55 13 · verified', false, 'First report', 'Review', [ok('Candidate for EV-1207-01 · 17 km from epicenter'), no('Expected level here: Light–Moderate · reported Severe'), no('Duration 20 s, instruments show 8 s'), ok('No duplicate')]),
-      'R-2046': mk('R-2046', '18:16:12', '7 Dec 2026 · 18:14', 'SMS', 'Molyko, Buea', 'From SMS keyword “MOLYKO”', 'Strong', '≈ MMI V', 'SHAKE STRONG MOLYKO', '—', '—', 'None', [], 'Zali Steeve', 'ZS', '+237 6•• •• 34 56 · verified', true, '12 reports, 92% matched', 'Duplicate', [no('Same number as R-2041, 91 s apart'), ok('Linked to EV-1207-01'), ok('Counted once in the confidence score')]),
-      'R-2047': mk('R-2047', '18:17:30', '7 Dec 2026 · 18:15', 'App', 'Mutengene', 'GPS 4.091°N 9.312°E', 'Light', '≈ MMI III', 'Light shaking, I barely noticed it.', '3 s', 'None', 'None', [], 'Fon Grace', 'FG', '+237 6•• •• 81 30 · verified', true, '8 reports, 100% matched', 'Linked', [ok('Linked to EV-1207-01 · 12 km from epicenter'), ok('Expected level here: Light · matches')]),
-      'R-2048': mk('R-2048', '18:18:20', '7 Dec 2026 · 18:15', 'App', 'Tiko', 'GPS 4.075°N 9.360°E', 'Moderate', '≈ MMI IV', 'Light tremor and a smell like gas near the creek.', '4 s', 'None', 'Gas smell', ['Photo'], 'Ekane Joy', 'EJ', '+237 6•• •• 20 47 · verified', true, '6 reports, 83% matched', 'Review', [ok('Linked to EV-1207-01 · 15 km from epicenter'), ok('Expected level here: Light–Moderate · matches'), no('Volcanic sign reported (gas) · sent to analyst')]),
-      'R-1988': mk('R-1988', '5 Dec 14:03', '5 Dec 2026 · 14:02', 'App', 'Bokwango', 'GPS 4.170°N 9.223°E', 'Light', '≈ MMI III', 'Light shaking, the bed moved a little.', '3 s', 'None', 'None', [], 'Fon Grace', 'FG', '+237 6•• •• 81 30 · verified', true, '8 reports, 100% matched', 'Linked', [ok('Linked to EV-1205-02 · 3.0 km from epicenter'), ok('Expected level here: Light · matches')]),
-      'R-1970': mk('R-1970', '3 Dec 22:47', '3 Dec 2026 · 22:45', 'SMS', 'Tiko', 'From SMS keyword “TIKO”', 'Moderate', '≈ MMI IV', 'SHAKING TIKO MARKET', '—', '—', 'None', [], 'Unknown number', '?', '+237 6•• •• 00 11 · not verified', false, 'First report', 'Rejected', [no('No instrument trigger within 60 s and 15 km'), no('Only report in the zone')])
-    };
-    const rep = (id, detail) => ({ src: 'report', id, time: R[id].time, from: R[id].place, reading: R[id].level, detail, status: R[id].status });
-    const sen = (src, time, from, reading, detail, status) => ({ src, time, from, reading, detail, status });
-    const recent = [
-      sen('station', '18:14:03', 'FKO-ST02', 'P 18:14:03.2 · S 18:14:05.0', '8 420 counts · 4.2 Hz', 'Linked'),
-      sen('station', '18:14:04', 'FKO-ST03', 'P 18:14:03.9 · S 18:14:06.1', '6 910 counts · 3.9 Hz', 'Linked'),
-      sen('scope', '18:14:05', 'FKO-SC01', 'Peak 1.8 mm', 'Direction NE · Buea flank', 'Linked'),
-      sen('station', '18:14:06', 'FKO-ST01', 'P 18:14:05.8 · S 18:14:09.0', '5 230 counts · 4.0 Hz', 'Linked'),
-      sen('station', '18:14:06', 'FKO-ST04', 'P 18:14:06.4 · S —', '3 880 counts · 4.4 Hz', 'Linked'),
-      sen('scope', '18:14:07', 'FKO-SC03', 'Peak 1.1 mm', 'Direction E · Mutengene road', 'Linked'),
-      rep('R-2041', 'SMS · rumble · 10 s'), rep('R-2042', 'App · objects fell · photo'), rep('R-2043', 'App · windows rattled'),
-      rep('R-2044', 'USSD · boom'), rep('R-2045', 'App · above expected level · video'), rep('R-2046', 'SMS · same number as R-2041'),
-      rep('R-2047', 'App · barely noticed'), rep('R-2048', 'App · gas smell · photo')
-    ];
-    const history = [
-      rep('R-1988', 'App · light shaking'),
-      sen('station', '5 Dec 14:02', 'FKO-ST04', 'P 14:02:11.6 · S 14:02:13.0', '2 110 counts · 5.1 Hz', 'Linked'),
-      sen('scope', '5 Dec 14:02', 'FKO-SC01', 'Peak 0.4 mm', 'Direction N', 'Linked'),
-      rep('R-1970', 'SMS · no instrument trigger'),
-      sen('station', '1 Dec 09:15', 'FKO-ST05', 'Trigger only', 'No felt reports · wind noise', 'Noise')
-    ];
-    const chip = 'padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; ';
-    const srcs = { station: ['Station', 'background: #2A1D17; color: #FFFFFF'], scope: ['Seismoscope', 'background: #DDF0EE; color: #0E5A53'], report: ['Report', 'background: #FDE7DA; color: #9E3808'] };
-    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Review: 'background: #FFF1D6; color: #7A4A00', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B', Noise: 'background: #EEE9E4; color: #4F453F' };
-    const lv = { Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
-    const base = this.state.mode === 'recent' ? recent : history;
-    const rows = base.filter((r) => this.state.tab === 'all' || r.src === this.state.tab).map((r) => {
-      const on = r.id && r.id === this.state.sel;
-      return { ...r, srcLabel: srcs[r.src][0], chipStyle: chip + srcs[r.src][1], statusStyle: chip + st[r.status],
-        readStyle: r.src === 'report' ? chip + lv[r.reading] : 'font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap',
-        isReport: r.src === 'report', isSensor: r.src !== 'report', open: () => this.setState({ sel: r.id }),
-        rowStyle: 'border-top: 1px solid #F1E7DE; background: ' + (on ? '#FFF3EA' : 'transparent') };
-    });
-    const defs = [['all', 'All'], ['station', 'Stations'], ['scope', 'Seismoscopes'], ['report', 'Reports']];
+    const s = this.state, lb = A.lowBandwidth();
+    const selId = s.sel ? s.sel.raw.id : null;
+    const all = s.inbox.map((x) => rowOf(x, this.fresh.isFresh(x.id), selId));
+    const q = s.q.trim().toLowerCase();
+    const rows = all.filter((r) => (s.tab === 'all' || r.src === s.tab) && (!q || (r.from + ' ' + r.id + ' ' + r.detail + ' ' + r.provLabel).toLowerCase().indexOf(q) >= 0))
+      .map((r) => ({ ...r, open: () => this.open(r.id) }));
+    const defs = [['all', 'All'], ['station', 'Stations'], ['seismoscope', 'Seismoscopes'], ['report', 'Reports']];
     const tabs = defs.map(([id, label]) => {
-      const on = this.state.tab === id;
-      return { label, count: base.filter((r) => id === 'all' || r.src === id).length, pick: () => this.setState({ tab: id }),
+      const on = s.tab === id;
+      return { label, count: all.filter((r) => id === 'all' || r.src === id).length, pick: () => this.setState({ tab: id }),
         style: 'border: 1px solid ' + (on ? '#2A1D17' : '#E3D6CB') + '; background: ' + (on ? '#2A1D17' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#2A1D17') + '; border-radius: 999px; padding: 8px 12px; font-size: 12px; font-weight: 700' };
     });
     const seg = (on) => 'border: 0; border-radius: 9px; padding: 7px 14px; font-size: 12px; font-weight: 700; background: ' + (on ? '#FFFFFF' : 'transparent') + '; color: #2A1D17; box-shadow: ' + (on ? '0 1px 3px rgba(42,29,23,0.15)' : 'none');
+    const picks = s.inbox.filter((x) => x.kind === 'station'), scopes = s.inbox.filter((x) => x.kind === 'seismoscope'), reps = s.inbox.filter((x) => x.kind === 'report');
+    const by = (arr, f) => arr.reduce((m, x) => { m[f(x)] = (m[f(x)] || 0) + 1; return m; }, {});
+    const ch = by(reps, (x) => x.channel);
+    const scopeSrc = by(scopes, (x) => L.prov(x.provenance).label);
+    const review = reps.filter((x) => x.status === 'review').length, dup = reps.filter((x) => x.status === 'duplicate').length;
+    const k = !s.loaded ? { picks: '…', stations: '…', scopes: '…', scopeDetail: '', reports: '…', channels: '', review: '…', reviewDetail: '' } : {
+      picks: picks.length, stations: new Set(picks.map((x) => x.sensorCode)).size,
+      scopes: scopes.length, scopeDetail: Object.keys(scopeSrc).map((p) => p + ' ' + scopeSrc[p]).join(' · ') || 'none',
+      reports: reps.length, channels: Object.keys(ch).map((c) => L.cap(c) + ' ' + ch[c]).join(' · ') || 'none',
+      review: review + dup, reviewDetail: review + ' to review · ' + dup + ' duplicate'
+    };
+    const csv = () => {
+      const head = ['time', 'source', 'from', 'reading', 'detail', 'status', 'provenance', 'id'];
+      const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const lines = [head.join(',')].concat(rows.map((r) => [r.raw.time, r.src, r.from, r.reading, r.detail, r.statusKey, r.raw.provenance, r.id].map(esc).join(',')));
+      const b = new Blob([lines.join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'fako-inbox-' + ymd(Date.now()) + '.csv'; a.click();
+    };
     return {
-      tabs, rows,
-      isRecent: this.state.mode === 'recent', isHistory: this.state.mode === 'history',
-      showRecent: () => this.setState({ mode: 'recent', sel: 'R-2041' }), showHistory: () => this.setState({ mode: 'history', sel: 'R-1988' }),
-      recentStyle: seg(this.state.mode === 'recent'), historyStyle: seg(this.state.mode === 'history'),
-      hasSel: !!this.state.sel, noSel: !this.state.sel, sel: this.state.sel ? R[this.state.sel] : null
+      rootClass: lb ? 'fako-low' : '', simTag: L.SIM_TAG_STYLE, isLive: A.connection.realtime === 'SUBSCRIBED', loadError: s.loadError, lastSync: s.lastSync,
+      q: s.q, onSearch: (e) => this.setState({ q: e.target.value }), exportCsv: csv,
+      k, tabs, rows, noRows: rows.length === 0, emptyText: !s.loaded ? 'Loading live data…' : s.mode === 'recent' ? 'Nothing in the last 6 hours. Start a simulation from the Monitor page, or wait for the sensors.' : 'Nothing in this period.',
+      periodLabel: s.mode === 'recent' ? '6 h' : 'period',
+      isRecent: s.mode === 'recent', isHistory: s.mode === 'history',
+      showRecent: () => { this.setState({ mode: 'recent' }); setTimeout(() => this.load()); },
+      showHistory: () => { this.setState({ mode: 'history' }); setTimeout(() => this.load()); },
+      recentStyle: seg(s.mode === 'recent'), historyStyle: seg(s.mode === 'history'),
+      histFrom: s.histFrom, histTo: s.histTo,
+      setFrom: (e) => { this.setState({ histFrom: e.target.value }); setTimeout(() => this.load()); },
+      setTo: (e) => { this.setState({ histTo: e.target.value }); setTimeout(() => this.load()); },
+      lowOn: lb, lowOff: !lb,
+      hasSel: !!s.sel, noSel: !s.sel, sel: s.sel, closeSel: () => this.setState({ sel: null }),
+      reviewSel: (action) => A.rpc('review_report', { p_id: s.sel.raw.id, p_action: action, p_note: null })
+        .then((r) => { A.toast(action === 'accept' ? 'Report accepted' : action === 'reject' ? 'Report rejected' : 'Report marked as duplicate'); this.setState({ sel: detailOf(r) }); this.load(); })
+        .catch((e) => A.toast(e.message, 'error'))
     };
   }
 }

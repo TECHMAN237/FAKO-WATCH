@@ -6,13 +6,13 @@ export const ROOT = join(import.meta.dir, '..');
 export const SUPABASE_URL = 'https://zxcqrrzeygbhdfaqflrj.supabase.co';
 export const PUBLISHABLE_KEY = 'sb_publishable_I8ATTe7QCoQm-c7t4Uv3MA_s82pKDUI'; // public by design
 export const FN = `${SUPABASE_URL}/functions/v1`;
-export const KEYS_FILE = join(ROOT, 'scripts', '.device_keys.json');
+export const KEYS_FILE = process.env.FAKO_DEVICE_KEYS_FILE || join(ROOT, 'scripts', '.device_keys.json');
 
 export function loadEnv(): Record<string, string> {
   const out: Record<string, string> = {};
   const file = join(ROOT, '.env.local');
-  if (!existsSync(file)) return out;
-  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+  // Environment variables still apply when the file is missing (CI, a git worktree without .env.local).
+  for (const line of existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/) : []) {
     const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)=(.*)$/);
     if (m && m[2].trim() !== '') out[m[1]] = m[2].trim();
   }

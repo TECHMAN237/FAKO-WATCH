@@ -1,0 +1,56 @@
+// Starts a simulation run through the real backend (simulation-start), exactly like the dashboard's "Run simulation"
+// button, then prints the run's steps as the backend writes them. Signs in with FAKO_ADMIN_EMAIL / FAKO_ADMIN_PASSWORD.
+// Usage:
+//   bun scripts/run_simulation.ts [--scenario synthetic|replay_xb] [--preset east_flank|summit|north_west] [--level 3]
+//                                 [--lat 4.19 --lon 9.21] [--xb xb_evt_20060215T003653] [--reports 20] [--fakes 0.15]
+//                                 [--no-wokwi] [--no-virtual] [--no-reports] [--check]
+//   bun scripts/run_simulation.ts --reset [--run <id>]     deletes simulation data (all runs, or one)
+// --check exits 1 unless the run finishes with a confirmed event (synthetic) or an event at all (replay).
+import { adminToken, arg, FN, flag, log, PUBLISHABLE_KEY, sleep, SUPABASE_URL } from './lib.ts';
+
+async function fn(name: string, body: unknown, method = 'POST') {
+  const res = await fetch(`${FN}/${name}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await adminToken()}` }, body: method === 'GET' ? undefined : JSON.stringify(body) });
+  const text = await res.text();
+  let json: any = null; try { json = JSON.parse(text); } catch { /* text */ }
+  if (!res.ok) throw new Error(`${name} → ${res.status}: ${json?.error?.message ?? text.slice(0, 200)}`);
+  return json;
+}
+
+async function getRun(id: string) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/simulation_runs?id=eq.${id}&select=*`, { headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${await adminToken()}` } });
+  const rows = await res.json();
+  return rows[0];
+}
+
+if (flag('reset')) {
+  const run = arg('run');
+  log('reset:', JSON.stringify(await fn('simulation-reset', run ? { runId: run } : { all: true })));
+  process.exit(0);
+}
+
+const body = {
+  scenario: arg('scenario', 'synthetic'), preset: arg('preset', 'east_flank'), level: Number(arg('level', '3')),
+  ...(arg('lat') && arg('lon') ? { epicenter: { lat: Number(arg('lat')), lon: Number(arg('lon')) } } : {}),
+  ...(arg('xb') ? { xbEventRef: arg('xb') } : {}),
+  includeWokwi: !flag('no-wokwi'), allowVirtual: !flag('no-virtual'), includeReports: !flag('no-reports'),
+  nReports: Number(arg('reports', '20')), fakeRatio: Number(arg('fakes', '0.15')),
+};
+const started = await fn('simulation-start', body);
+log(`started ${started.code} (${started.runId}) · origin ${started.originTime} · ${started.stations} stations, ${started.reports} reports` +
+  (started.wokwi ? ` · Wokwi ${started.wokwi.device} fires ${started.wokwi.fireAt} at ${started.wokwi.amplitudeG} g` : ''));
+
+let seen = 0, run: any = null;
+const t0 = Date.now();
+while (Date.now() - t0 < 180_000) {
+  run = await getRun(started.runId);
+  for (const s of (run?.steps ?? []).slice(seen)) log(`${s.state === 'ok' ? '✓' : s.state === 'warn' ? '!' : s.state === 'fail' ? '✕' : '…'} ${s.label}`);
+  seen = run?.steps?.length ?? seen;
+  if (run && ['done', 'failed'].includes(run.status)) break;
+  await sleep(1000);
+}
+log(`run ${run?.status} · summary ${JSON.stringify(run?.summary)}`);
+if (flag('check')) {
+  const ok = run?.status === 'done' && (body.scenario === 'replay_xb' ? !!run.summary?.eventId : run.summary?.status === 'confirmed');
+  log(ok ? 'CHECK PASS' : 'CHECK FAIL');
+  process.exit(ok ? 0 : 1);
+}

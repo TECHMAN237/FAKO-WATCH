@@ -11,6 +11,7 @@
 body{margin:0;background:#FBF6F1}
 a{color:#B23F0A}a:hover{color:#8A2F06}
 button{font-family:inherit;cursor:pointer}
+button[disabled]{cursor:not-allowed;opacity:.6}
 </style>
 </head>
 <body>
@@ -18,7 +19,10 @@ button{font-family:inherit;cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script src="assets/auth-config.js"></script>
 <script src="assets/auth.js"></script>
+<script src="assets/fako-api.js"></script>
 <script src="assets/fako-runtime.js"></script>
+<script src="assets/fako-live.js"></script>
+<script src="assets/sim-panel.js"></script>
 <script type="text/x-dc-template" id="tpl-ReportDetail">
 
 <article aria-label="Report detail" style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; width: 100%; box-sizing: border-box; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
@@ -27,6 +31,8 @@ button{font-family:inherit;cursor:pointer}
 <h2 style="margin: 0; font-size: 18px; font-weight: 800">Report {{r.id}}</h2>
 <span style="{{statusStyle}}">{{r.status}}</span>
 <span style="padding: 3px 8px; border-radius: 999px; background: #F4ECE5; font-size: 11px; font-weight: 700; color: #4A3D36">{{r.channel}}</span>
+<span style="{{r.provStyle}}">{{r.provLabel}}</span>
+<sc-if value="{{r.sim}}"><span style="{{simTag}}">SIM</span></sc-if>
 </div>
 <sc-if value="{{hasClose}}" hint-placeholder-val="{{ false }}">
 <button onClick="{{close}}" aria-label="Close report" style="width: 40px; height: 40px; border-radius: 12px; border: 1px solid #E3D6CB; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
@@ -47,7 +53,7 @@ button{font-family:inherit;cursor:pointer}
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">1</span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Where did you feel it?</span><span style="font-size: 14px; font-weight: 700">{{r.place}}</span><span style="font-size: 12px; color: #5E524B">{{r.gps}}</span></div></div>
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Shaking level</span><div style="display: flex; align-items: center; gap: 8px"><span style="{{levelStyle}}">{{r.level}}</span><span style="font-size: 12px; color: #5E524B">{{r.mmi}}</span></div></div></div>
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">3</span><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Tell us more</span><span style="font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: #FBF6F1; font-style: italic">“{{r.text}}”</span>
-<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 11px; font-weight: 700; color: #9E3808">AI-extracted:</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Duration {{r.duration}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Sound: {{r.sound}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Signs: {{r.signs}}</span></div></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 11px; font-weight: 700; color: #9E3808">{{r.tagsSource}}:</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Duration {{r.duration}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Sound: {{r.sound}}</span><span style="padding: 3px 8px; border-radius: 8px; background: #F4ECE5; font-size: 12px; font-weight: 600">Signs: {{r.signs}}</span></div></div></div>
 <div style="display: flex; gap: 10px"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FDE7DA; color: #9E3808; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">4</span><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; color: #6B5A50; font-weight: 600">Evidence</span>
 <div style="display: flex; gap: 8px; flex-wrap: wrap">
 <sc-for list="{{evidence}}" as="e" hint-placeholder-count="1"><div style="width: 92px; height: 64px; border-radius: 10px; background: #D2C2A6; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 700; color: #2A1D17"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v12H4zM9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"></path></svg>{{e}}</div></sc-for>
@@ -67,41 +73,33 @@ button{font-family:inherit;cursor:pointer}
 </div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<button style="flex: 1 1 100px; min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Approve</button>
-<button style="flex: 1 1 100px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Mark duplicate</button>
-<button style="flex: 1 1 80px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #A3271B; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Reject</button>
-<button style="flex: 1 1 100%; min-height: 44px; border: 0; border-radius: 12px; background: #2A1D17; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Reply to reporter by SMS</button>
+<button onClick="{{accept}}" disabled="{{busy}}" style="flex: 1 1 100px; min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Approve</button>
+<button onClick="{{duplicate}}" disabled="{{busy}}" style="flex: 1 1 100px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Mark duplicate</button>
+<button onClick="{{reject}}" disabled="{{busy}}" style="flex: 1 1 80px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #A3271B; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Reject</button>
 </div>
 </article>
 </script>
 <script>__dcRegister('ReportDetail', document.getElementById('tpl-ReportDetail').textContent, (function () {
 class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { busy: false }; }
   renderVals() {
-    const sample = {
-      id: 'R-2041', time: '18:14:41', felt: '7 Dec 2026 · 18:14', channel: 'SMS', place: 'Molyko, Buea',
-      gps: 'From SMS keyword “MOLYKO”', level: 'Strong', mmi: '≈ MMI V',
-      text: 'Felt strong shaking for about 10 seconds in Molyko. I also heard a loud rumble.',
-      duration: '10 s', sound: 'Rumble', signs: 'None', evidence: [], reporter: 'Zali Steeve', initials: 'ZS',
-      phone: '+237 6•• •• 34 56 · verified', trusted: true, history: '12 reports, 92% matched', status: 'Linked',
-      checks: [
-        { ok: true, t: 'Linked to EV-1207-01 · 4.2 km from epicenter' },
-        { ok: true, t: 'Expected level here: Strong · matches' },
-        { ok: true, t: '4 stations triggered within 60 s' },
-        { ok: true, t: 'No other report from this number in 10 min' }
-      ]
-    };
-    const r = this.props.report ?? sample;
+    const r = this.props.report || {};
     const chip = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; ';
-    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Review: 'background: #FFF1D6; color: #7A4A00', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B' };
-    const lv = { Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
+    const lv = { None: 'background: #EEE9E4; color: #4F453F', Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
     const checks = (r.checks || []).map((c) => ({ ...c, flag: !c.ok, style: 'display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.4; ' + (c.ok ? 'background: #F2F8F3; color: #1F3B27' : 'background: #FFF1D6; color: #6E4300') }));
+    const act = (a) => () => {
+      if (!this.props.onAction || this.state.busy) return;
+      this.setState({ busy: true });
+      Promise.resolve(this.props.onAction(a)).finally(() => this.setState({ busy: false }));
+    };
     return {
-      r, checks,
+      r, checks, simTag: FakoLive.SIM_TAG_STYLE,
       evidence: r.evidence || [], noEvidence: !(r.evidence && r.evidence.length),
-      statusStyle: chip + (st[r.status] || st.Linked),
+      statusStyle: FakoLive.statusStyle(r.statusKey),
       levelStyle: chip + (lv[r.level] || lv.Moderate),
       hasClose: !!this.props.onClose,
-      close: () => { if (this.props.onClose) this.props.onClose(); }
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      busy: this.state.busy, accept: act('accept'), duplicate: act('duplicate'), reject: act('reject')
     };
   }
 }
@@ -116,7 +114,7 @@ return Component; })());</script>
 <a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
 </sc-for>
 <div style="flex: 1"></div>
-<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="{{dotStyle}}"></span>{{connLabel}}</div>
 <div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="{{userEmail}}">{{initials}}</div>
 <button type="button" onClick="{{signOut}}" title="Sign out of Fako Watch" style="width: 72px; padding: 8px 0 2px; border: 0; border-radius: 12px; background: transparent; color: #D9C9BE; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9C9BE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H9"></path></svg>Sign out</button>
 </nav>
@@ -141,18 +139,24 @@ class Component extends DCLogic {
         style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
       };
     });
-    return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut() };
+    const lb = FakoApi.lowBandwidth();
+    const live = FakoApi.connection.realtime === 'SUBSCRIBED';
+    return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut(),
+      connLabel: lb ? 'Polling' : live ? 'Live' : 'Connecting',
+      dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + (lb ? '#E0A100' : live ? '#4CC27A' : '#9C918A') };
   }
 }
 
 return Component; })());</script>
 <script type="text/x-dc-template" id="tpl-Root">
 
-<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div class="{{rootClass}}" style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
 
 <div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="monitor" hint-size="88px,900px"></dc-import></div>
 
 <main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+
+<dc-import name="SimBanner" on-monitor="{{true}}"></dc-import>
 
 <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; justify-content: space-between">
 <div>
@@ -160,23 +164,32 @@ return Component; })());</script>
 <h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Live monitor · Mount Cameroon</h1>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
-<a href="sensors.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2F8A4C"></span>Sensors 7/8 online</a>
-<a href="inbox.html" style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none">47 reports · 24h</a>
-<a href="inbox.html" style="padding: 8px 12px; border-radius: 999px; background: #FFF1D6; font-size: 13px; font-weight: 700; color: #7A4A00; text-decoration: none">5 pending review</a>
-<div role="group" aria-label="Language" style="display: inline-flex; border: 1px solid #EFE4DA; border-radius: 999px; overflow: hidden; background: #FFFFFF">
-<button style="border: 0; padding: 8px 12px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 700">EN</button>
-<button style="border: 0; padding: 8px 12px; background: #FFFFFF; color: #2A1D17; font-size: 12px; font-weight: 600">FR</button>
-<button style="border: 0; padding: 8px 12px; background: #FFFFFF; color: #2A1D17; font-size: 12px; font-weight: 600">Pidgin</button>
-</div>
+<a href="sensors.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none"><span style="{{sensorDot}}"></span>{{sensorsText}}</a>
+<a href="events.html" style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none">{{eventsText}}</a>
+<a href="inbox.html" style="{{reviewStyle}}">{{reviewText}}</a>
+<sc-if value="{{canSimulate}}"><button onClick="{{openSim}}" style="min-height: 38px; padding: 8px 14px; border: 0; border-radius: 999px; background: #F26A1B; color: #2A1D17; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg>Run simulation</button></sc-if>
 <button onClick="{{toggleLow}}" style="{{lowStyle}}">{{lowLabel}}</button>
 </div>
 </header>
 
+<div style="display: contents"><sc-if value="{{loadError}}"><div role="alert" style="padding: 12px 14px; border-radius: 14px; background: #FBE4E1; color: #A3271B; font-size: 13px; font-weight: 600">{{loadError}}</div></sc-if></div>
+
+<sc-if value="{{lowOn}}">
+<section aria-label="Live data (low bandwidth)" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; font-weight: 700; color: #8A3A10">Low-bandwidth mode · no map, no animations · refreshed every 60 s · last sync {{lastSync}}</div>
+<div style="font-size: 14px; line-height: 1.5">{{lowSummary}}</div>
+<ol style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45">
+<sc-for list="{{rows}}" as="r"><li>{{r.time}} · {{r.srcLabel}} · {{r.title}} · {{r.detail}} · {{r.status}} · {{r.provLabel}}<sc-if value="{{r.sim}}"> · SIM</sc-if></li></sc-for>
+</ol>
+</section>
+</sc-if>
+
+<sc-if value="{{lowOff}}">
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
 
 <section aria-label="Data inbox" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 800">Data inbox</h2>
+<h2 style="margin: 0; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px">Data inbox<sc-if value="{{isLive}}"><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; color: #A3271B; letter-spacing: 0.06em"><span class="fako-live-dot"></span>LIVE</span></sc-if></h2>
 <a href="inbox.html" style="font-size: 12px; font-weight: 700">Open full inbox</a>
 </div>
 <div role="tablist" aria-label="Source" style="display: flex; flex-wrap: wrap; gap: 6px">
@@ -189,26 +202,25 @@ return Component; })());</script>
 <button onClick="{{showRecent}}" style="{{recentStyle}}">Recent</button>
 <button onClick="{{showHistory}}" style="{{historyStyle}}">History</button>
 </div>
-<sc-if value="{{isHistory}}" hint-placeholder-val="{{ false }}">
-<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">From <input type="date" value="2026-12-01" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
-<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">To <input type="date" value="2026-12-07" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
+<sc-if value="{{isHistory}}">
+<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">From <input type="date" value="{{histFrom}}" onChange="{{setFrom}}" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
+<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6B5A50; font-weight: 600">To <input type="date" value="{{histTo}}" onChange="{{setTo}}" style="font-family: inherit; font-size: 12px; border: 1px solid #E3D6CB; border-radius: 8px; padding: 5px 6px"></label>
 </sc-if>
-<sc-if value="{{isRecent}}" hint-placeholder-val="{{ true }}">
-<span style="font-size: 12px; color: #6B5A50">Last 15 min · auto-refresh</span>
-</sc-if>
+<sc-if value="{{isRecent}}"><span style="font-size: 12px; color: #6B5A50">Last hour · updates as data arrives</span></sc-if>
 </div>
 <div style="display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 660px">
+<sc-if value="{{noRows}}"><div style="padding: 16px; border-radius: 14px; background: #FBF6F1; font-size: 13px; color: #5E524B">{{emptyText}}</div></sc-if>
 <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
-<div style="display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border: 1px solid #F1E7DE; border-radius: 14px; background: #FFFCF9">
-<div style="display: flex; align-items: center; gap: 8px; justify-content: space-between">
-<span style="{{r.chipStyle}}">{{r.srcLabel}}</span>
+<div class="{{r.cls}}" style="display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border: 1px solid #F1E7DE; border-radius: 14px; background: #FFFCF9">
+<div style="display: flex; align-items: center; gap: 6px; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap"><span style="{{r.chipStyle}}">{{r.srcLabel}}</span><span style="{{r.provStyle}}">{{r.provLabel}}</span><sc-if value="{{r.sim}}"><span style="{{simTag}}">SIM</span></sc-if></div>
 <span style="font-size: 12px; color: #6B5A50; font-variant-numeric: tabular-nums; font-weight: 600">{{r.time}}</span>
 </div>
 <div style="font-size: 14px; font-weight: 700">{{r.title}}</div>
 <div style="font-size: 12px; color: #6B5A50">{{r.detail}}</div>
 <div style="display: flex; align-items: center; gap: 8px; justify-content: space-between">
 <span style="{{r.statusStyle}}">{{r.status}}</span>
-<sc-if value="{{r.isReport}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{r.isReport}}">
 <button onClick="{{r.open}}" style="border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 700; color: #9E3808">View details</button>
 </sc-if>
 </div>
@@ -220,140 +232,89 @@ return Component; })());</script>
 <section aria-label="Map" style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Event map</h2>
-<div style="display: flex; flex-wrap: wrap; gap: 6px">
-<span style="padding: 6px 10px; border-radius: 999px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 600">Stations</span>
-<span style="padding: 6px 10px; border-radius: 999px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 600">Seismoscopes</span>
-<span style="padding: 6px 10px; border-radius: 999px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 600">Reports heatmap</span>
-<span style="padding: 6px 10px; border-radius: 999px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 600">Event zones</span>
+<span style="font-size: 12px; color: #6B5A50">{{mapCaption}}</span>
 </div>
-</div>
-<sc-if value="{{lowOff}}" hint-placeholder-val="{{ true }}">
 <div style="position: relative; border-radius: 16px; overflow: hidden; background: #E9F0EA">
-<svg viewBox="0 0 600 440" style="display: block; width: 100%; height: auto" role="img" aria-label="Map of Mount Cameroon with sensors, event zone and eyewitness heatmap">
-<defs>
-<radialGradient id="heat" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#E5361B" stop-opacity="0.75"></stop><stop offset="55%" stop-color="#F26A1B" stop-opacity="0.35"></stop><stop offset="100%" stop-color="#F7B267" stop-opacity="0"></stop></radialGradient>
-</defs>
-<rect width="600" height="440" fill="#EAF0E6"></rect>
-<path d="M0 250 C 60 280 120 320 170 360 C 210 392 240 410 270 418 C 300 426 330 432 360 440 L0 440 Z" fill="#CFE3EE"></path>
-<path d="M470 440 C 490 400 520 380 560 372 C 580 368 600 366 600 366 L600 440 Z" fill="#CFE3EE"></path>
-<ellipse cx="228" cy="176" rx="210" ry="150" fill="#E4E2CF"></ellipse>
-<ellipse cx="228" cy="172" rx="160" ry="112" fill="#DCD3BC"></ellipse>
-<ellipse cx="226" cy="170" rx="110" ry="76" fill="#D2C2A6"></ellipse>
-<ellipse cx="226" cy="170" rx="62" ry="42" fill="#C6AE8E"></ellipse>
-<ellipse cx="227" cy="172" rx="22" ry="15" fill="#B89878"></ellipse>
-<path d="M219 168 l8 -10 l8 10" fill="none" stroke="#6B4A33" stroke-width="2"></path>
-<text x="240" y="160" font-size="12" font-weight="700" fill="#4A3329" font-family="Inter, sans-serif">Fako summit · 4 040 m</text>
-<circle cx="320" cy="233" r="70" fill="url(#heat)"></circle>
-<circle cx="387" cy="213" r="52" fill="url(#heat)"></circle>
-<circle cx="345" cy="250" r="44" fill="url(#heat)"></circle>
-<circle cx="267" cy="408" r="26" fill="url(#heat)" opacity="0.6"></circle>
-<circle cx="293" cy="200" r="36" fill="#F26A1B" fill-opacity="0.16" stroke="#C9480E" stroke-width="2" stroke-dasharray="6 5"></circle>
-<circle cx="293" cy="200" r="7" fill="#C9480E" stroke="#FFFFFF" stroke-width="3"></circle>
-<rect x="196" y="98" width="170" height="40" rx="10" fill="#2A1D17"></rect>
-<text x="208" y="115" font-size="12" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">EV-1207-01 · Level 4</text>
-<text x="208" y="130" font-size="11" fill="#F7C4A3" font-family="Inter, sans-serif">85% confidence · ±3 km</text>
-<path d="M281 138 L293 190" stroke="#2A1D17" stroke-width="1.5"></path>
-<g fill="#2F8A4C" stroke="#FFFFFF" stroke-width="2">
-<path d="M190 112 l9 15 h-18 z"></path><path d="M330 162 l9 15 h-18 z"></path><path d="M250 252 l9 15 h-18 z"></path><path d="M150 202 l9 15 h-18 z"></path><path d="M420 242 l9 15 h-18 z"></path>
-<circle cx="360" cy="222" r="8" fill="#14857A"></circle><circle cx="300" cy="302" r="8" fill="#14857A"></circle>
-</g>
-<circle cx="140" cy="108" r="8" fill="#9C918A" stroke="#FFFFFF" stroke-width="2"></circle>
-<text x="152" y="104" font-size="11" fill="#5E524B" font-family="Inter, sans-serif">SC02 offline</text>
-<g font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#2A1D17">
-<circle cx="320" cy="233" r="3"></circle><text x="326" y="246">Buea</text>
-<circle cx="387" cy="213" r="3"></circle><text x="393" y="210">Muea</text>
-<circle cx="440" cy="147" r="3"></circle><text x="446" y="151">Ekona</text>
-<circle cx="413" cy="320" r="3"></circle><text x="419" y="324">Mutengene</text>
-<circle cx="480" cy="340" r="3"></circle><text x="486" y="344">Tiko</text>
-<circle cx="267" cy="408" r="3"></circle><text x="273" y="404">Limbe</text>
-</g>
-<text x="40" y="420" font-size="11" fill="#3E6A85" font-style="italic" font-family="Inter, sans-serif">Atlantic Ocean</text>
-</svg>
-<span style="position: absolute; top: 10px; right: 10px; padding: 5px 9px; border-radius: 8px; background: rgba(255,255,255,0.92); font-size: 11px; font-weight: 600; color: #5E524B">Google Maps layer · deck.gl heatmap</span>
+<fako-map data="{{mapJson}}"></fako-map>
 </div>
-</sc-if>
-<sc-if value="{{lowOn}}" hint-placeholder-val="{{ false }}">
-<div style="border-radius: 16px; background: #FFF6EE; border: 1px dashed #E8C9B2; padding: 18px; display: flex; flex-direction: column; gap: 10px">
-<div style="font-size: 13px; font-weight: 700; color: #8A3A10">Low-bandwidth mode · map tiles paused · last sync 18:20</div>
-<div style="font-size: 14px; line-height: 1.5">EV-1207-01 · Level 4 – Strong · east flank, 4.18°N 9.22°E (±3 km). Most affected: Buea, Muea, Molyko. 7/8 sensors online; FKO-SC02 offline (north-west flank).</div>
-</div>
-</sc-if>
 <div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #5E524B; font-weight: 500">
 <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#2F8A4C"></path></svg>Station online</span>
 <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #14857A"></span>Seismoscope</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #9C918A"></span>Offline</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="12" aria-hidden="true"><path d="M7 1 l6 10 h-12 z" fill="#5B7DB1"></path></svg>Archived XB station</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #9C918A"></span>Offline or stale</span>
 <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #F7B267, #E5361B)"></span>Report density</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px dashed #C9480E"></span>Epicenter ± uncertainty</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px dashed #C9480E"></span>Epicentre ± uncertainty</span>
 </div>
 </section>
 
 <section aria-label="AI analysis" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"></path><path d="M19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"></path></svg>AI analysis</h2>
-<a href="events.html" style="font-size: 12px; font-weight: 700">EV-1207-01</a>
+<sc-if value="{{hasEvent}}"><a href="{{eventHref}}" style="font-size: 12px; font-weight: 700">{{ev.code}}</a></sc-if>
 </div>
 <div role="tablist" aria-label="AI panel" style="display: flex; background: #F4ECE5; border-radius: 12px; padding: 3px">
 <button role="tab" onClick="{{showAnalysis}}" style="{{analysisTabStyle}}">Analysis</button>
 <button role="tab" onClick="{{showAsk}}" style="{{askTabStyle}}">Ask the AI</button>
 </div>
 
-<sc-if value="{{isAnalysis}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{isAnalysis}}">
+<sc-if value="{{eventLoading}}"><div style="padding: 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; color: #5E524B; display: flex; align-items: center; gap: 8px"><span class="fako-spin"></span>Loading the latest event…</div></sc-if>
+<sc-if value="{{noEvent}}"><div style="padding: 14px; border-radius: 14px; background: #FBF6F1; font-size: 13px; line-height: 1.5; color: #5E524B">No event in the last 24 hours. Events appear here as soon as the fusion engine creates them.</div></sc-if>
+<sc-if value="{{hasEvent}}">
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: #FFF3EA">
-<svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="85% confidence"><circle cx="42" cy="42" r="34" fill="none" stroke="#F6DCCB" stroke-width="9"></circle><circle cx="42" cy="42" r="34" fill="none" stroke="#F26A1B" stroke-width="9" stroke-linecap="round" stroke-dasharray="181.6 213.6" transform="rotate(-90 42 42)"></circle><text x="42" y="47" text-anchor="middle" font-size="19" font-weight="800" fill="#2A1D17" font-family="Inter, sans-serif">85%</text></svg>
+<svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="{{ev.confidence}}% confidence"><circle cx="42" cy="42" r="34" fill="none" stroke="#F6DCCB" stroke-width="9"></circle><circle class="fako-gauge" cx="42" cy="42" r="34" fill="none" stroke="#F26A1B" stroke-width="9" stroke-linecap="round" style="{{gaugeStyle}}" transform="rotate(-90 42 42)"></circle><text x="42" y="47" text-anchor="middle" font-size="19" font-weight="800" fill="#2A1D17" font-family="Inter, sans-serif">{{ev.confidence}}%</text></svg>
 <div style="display: flex; flex-direction: column; gap: 4px">
-<span style="align-self: flex-start; padding: 4px 9px; border-radius: 999px; background: #E7F4EA; color: #1E6B34; font-size: 12px; font-weight: 700">Real tremor · confirmed</span>
-<div style="font-size: 18px; font-weight: 800; color: #B23F0A">Level 4 – Strong</div>
-<div style="font-size: 12px; color: #5E524B; line-height: 1.45">East flank · 4.18°N 9.22°E · ±3 km<br>7 Dec 2026 · 18:14:01</div>
+<div style="display: flex; gap: 5px; flex-wrap: wrap"><span style="{{evStatusStyle}}">{{evStatusText}}</span><sc-if value="{{evSim}}"><span style="{{simTag}}">SIM</span></sc-if></div>
+<div style="{{levelTextStyle}}">Level {{ev.level}} – {{levelName}}</div>
+<div style="font-size: 12px; color: #5E524B; line-height: 1.45">{{evWhere}}<br>{{evWhen}}</div>
 </div>
 </div>
-<p style="margin: 0; font-size: 13px; line-height: 1.55">4 of 5 stations recorded P-waves within 3 seconds, and seismoscopes SC01 and SC03 confirm north-east ground motion. 23 eyewitness reports from Buea, Muea and Molyko answered “Strong” or “Moderate”, consistent with the estimated distance. No ash or lava reported; 1 gas smell report near Tiko is held for review.</p>
+<sc-if value="{{hasSummary}}"><p class="fako-grow" style="margin: 0; font-size: 13px; line-height: 1.55">{{ev.aiSummary}}</p></sc-if>
+<sc-if value="{{noSummary}}"><p style="margin: 0; font-size: 13px; color: #6B5A50; display: flex; align-items: center; gap: 8px"><span class="fako-spin"></span>Waiting for the AI summary (explain-event)…</p></sc-if>
 <div style="display: flex; flex-direction: column; gap: 9px">
 <div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Confidence breakdown</div>
-<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>Seismic stations</span><span>38 / 40</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div style="width: 95%; height: 8px; border-radius: 4px; background: #2A1D17"></div></div></div>
-<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>Seismoscopes</span><span>22 / 30</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div style="width: 73%; height: 8px; border-radius: 4px; background: #14857A"></div></div></div>
-<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>Eyewitness reports</span><span>25 / 30</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div style="width: 83%; height: 8px; border-radius: 4px; background: #F26A1B"></div></div></div>
+<sc-for list="{{bars}}" as="b"><div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>{{b.label}}</span><span>{{b.value}}</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div class="fako-bar" style="{{b.style}}"></div></div></div></sc-for>
+<sc-if value="{{capText}}"><div style="font-size: 12px; color: #7A4A00">{{capText}}</div></sc-if>
 </div>
+<sc-if value="{{hasFlags}}">
 <div style="display: flex; flex-direction: column; gap: 8px">
 <div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Flags for the analyst</div>
-<div style="padding: 10px 12px; border-radius: 12px; background: #FFF1D6; color: #6E4300; font-size: 12px; line-height: 1.45"><strong>Limbe report answered “Severe”</strong>, above the expected level at 17 km. Held for review.</div>
-<div style="padding: 10px 12px; border-radius: 12px; background: #F4ECE5; color: #4A3D36; font-size: 12px; line-height: 1.45"><strong>FKO-SC02 offline</strong> for 2 h: the north-west flank is not covered.</div>
+<sc-for list="{{flags}}" as="fl"><div style="padding: 10px 12px; border-radius: 12px; background: #FFF1D6; color: #6E4300; font-size: 12px; line-height: 1.45">{{fl}}</div></sc-for>
 </div>
+</sc-if>
 <div style="display: flex; flex-direction: column; gap: 6px">
-<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Map extract (JSON)</span><button style="border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #2A1D17">Export</button></div>
-<pre style="margin: 0; padding: 12px; border-radius: 12px; background: #2A1D17; color: #F9E3D3; font-size: 11.5px; line-height: 1.5; font-family: ui-monospace, Menlo, monospace; white-space: pre; overflow-x: auto">{"event_id":"EV-1207-01",
- "lat":4.18,"lon":9.22,"radius_km":3,
- "level":4,"confidence":85,
- "status":"confirmed",
- "sources":{"stations":4,
-   "seismoscopes":2,"reports":23}}</pre>
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Map extract (JSON)</span><button onClick="{{exportJson}}" style="border: 1px solid #E3D6CB; background: #FFFFFF; border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #2A1D17">Export</button></div>
+<pre style="margin: 0; padding: 12px; border-radius: 12px; background: #2A1D17; color: #F9E3D3; font-size: 11.5px; line-height: 1.5; font-family: ui-monospace, Menlo, monospace; white-space: pre; overflow-x: auto">{{extract}}</pre>
 </div>
-<div style="font-size: 11px; color: #6B5A50">Computed by the fusion engine · explained by the AI agent</div>
+<div style="font-size: 11px; color: #6B5A50">Computed by the fusion engine · explained by the AI ({{ev.aiSource}})</div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<button style="flex: 1 1 120px; min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-size: 14px; font-weight: 700">Confirm event</button>
-<button style="flex: 1 1 100px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700">Mark as noise</button>
-<a href="alerts.html" style="flex: 1 1 100%; min-height: 44px; box-sizing: border-box; border-radius: 12px; background: #2A1D17; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">Prepare public alert</a>
+<button onClick="{{confirmEvent}}" disabled="{{busy}}" style="flex: 1 1 120px; min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; font-size: 14px; font-weight: 700">Confirm event</button>
+<button onClick="{{markNoise}}" disabled="{{busy}}" style="flex: 1 1 100px; min-height: 44px; border: 1.5px solid #E3D6CB; border-radius: 12px; background: #FFFFFF; color: #2A1D17; font-size: 14px; font-weight: 700">Mark as noise</button>
+<a href="alerts.html" style="flex: 1 1 100%; min-height: 44px; box-sizing: border-box; border-radius: 12px; background: #2A1D17; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">{{alertLinkText}}</a>
 </div>
 </div>
 </sc-if>
+</sc-if>
 
-<sc-if value="{{isAsk}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{isAsk}}">
 <div style="display: flex; flex-direction: column; gap: 12px">
-<div style="font-size: 12px; color: #5E524B; line-height: 1.45">Ask about EV-1207-01 or any data in the inbox. Answers come from the fusion engine results and cite their sources.</div>
+<div style="font-size: 12px; color: #5E524B; line-height: 1.45">{{askIntro}}</div>
 <div style="display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto">
 <sc-for list="{{msgs}}" as="m" hint-placeholder-count="2">
 <div style="{{m.wrap}}">
 <div style="{{m.bubble}}">{{m.text}}</div>
-<sc-if value="{{m.isAi}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{m.canRate}}">
 <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #6B5A50">
-<span>Helpful?</span>
-<button aria-label="Helpful" style="width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2" aria-hidden="true"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.2 2.6L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 6.8A2 2 0 0 1 17.8 20H7"></path></svg></button>
-<button aria-label="Not helpful, send feedback" style="width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2" aria-hidden="true"><path d="M7 14V4H4v10zM7 14l4 7c1.5 0 2.5-1 2.2-2.6L12.6 15H19a2 2 0 0 0 2-2.3l-1.2-6.8A2 2 0 0 0 17.8 4H7"></path></svg></button>
-<button style="border: 0; background: transparent; color: #9E3808; font-size: 11px; font-weight: 700; padding: 4px">Correct this answer</button>
+<span>{{m.rated}}</span>
+<button onClick="{{m.up}}" aria-label="Helpful" style="width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2" aria-hidden="true"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.2 2.6L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 6.8A2 2 0 0 1 17.8 20H7"></path></svg></button>
+<button onClick="{{m.down}}" aria-label="Not helpful, send feedback" style="width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A1D17" stroke-width="2" aria-hidden="true"><path d="M7 14V4H4v10zM7 14l4 7c1.5 0 2.5-1 2.2-2.6L12.6 15H19a2 2 0 0 0 2-2.3l-1.2-6.8A2 2 0 0 0 17.8 4H7"></path></svg></button>
+<button onClick="{{m.correct}}" style="border: 0; background: transparent; color: #9E3808; font-size: 11px; font-weight: 700; padding: 4px">Correct this answer</button>
 </div>
 </sc-if>
 </div>
 </sc-for>
+<sc-if value="{{asking}}"><div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6B5A50"><span class="fako-spin"></span>Asking the AI…</div></sc-if>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 6px">
 <sc-for list="{{suggestions}}" as="s" hint-placeholder-count="4">
@@ -363,7 +324,7 @@ return Component; })());</script>
 <div style="display: flex; gap: 8px">
 <label style="position: absolute; width: 1px; height: 1px; overflow: hidden" for="ask-input">Question for the AI</label>
 <input id="ask-input" value="{{draft}}" onChange="{{onDraft}}" onKeyDown="{{onKey}}" placeholder="Ask a question about the data…" style="flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 12px; padding: 0 12px; font-family: inherit; font-size: 13px">
-<button onClick="{{send}}" style="min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; padding: 0 16px; font-size: 13px; font-weight: 700">Send</button>
+<button onClick="{{send}}" disabled="{{asking}}" style="min-height: 44px; border: 0; border-radius: 12px; background: #C9480E; color: #FFFFFF; padding: 0 16px; font-size: 13px; font-weight: 700">Send</button>
 </div>
 </div>
 </sc-if>
@@ -372,127 +333,329 @@ return Component; })());</script>
 
 <section aria-label="Timeline" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 800">Source alignment · 18:13:30 – 18:20</h2>
-<span style="font-size: 12px; color: #6B5A50">All three sources line up within 40 s of the origin time</span>
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Source alignment · {{tl.range}}</h2>
+<span style="font-size: 12px; color: #6B5A50">{{tl.caption}}</span>
 </div>
 <div style="overflow-x: auto"><div style="min-width: 640px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; align-items: center; gap: 12px"><span style="width: 120px; flex: none; font-size: 13px; font-weight: 700">Stations</span><div style="position: relative; flex: 1; height: 26px; background: #FBF6F1; border-radius: 8px">
-<span style="position: absolute; left: 7.9%; top: -4px; width: 2px; height: 34px; background: #C9480E"></span>
-<span style="position: absolute; left: 8.5%; top: 7px; width: 12px; height: 12px; border-radius: 3px; background: #2A1D17"></span><span style="position: absolute; left: 9.6%; top: 7px; width: 12px; height: 12px; border-radius: 3px; background: #2A1D17"></span><span style="position: absolute; left: 10.7%; top: 7px; width: 12px; height: 12px; border-radius: 3px; background: #2A1D17"></span><span style="position: absolute; left: 11.8%; top: 7px; width: 12px; height: 12px; border-radius: 3px; background: #2A1D17"></span></div></div>
-<div style="display: flex; align-items: center; gap: 12px"><span style="width: 120px; flex: none; font-size: 13px; font-weight: 700">Seismoscopes</span><div style="position: relative; flex: 1; height: 26px; background: #FBF6F1; border-radius: 8px">
-<span style="position: absolute; left: 7.9%; top: -4px; width: 2px; height: 34px; background: #C9480E"></span>
-<span style="position: absolute; left: 9.2%; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: #14857A"></span><span style="position: absolute; left: 10.4%; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: #14857A"></span></div></div>
-<div style="display: flex; align-items: center; gap: 12px"><span style="width: 120px; flex: none; font-size: 13px; font-weight: 700">Reports</span><div style="position: relative; flex: 1; height: 26px; background: #FBF6F1; border-radius: 8px">
-<span style="position: absolute; left: 7.9%; top: -4px; width: 2px; height: 34px; background: #C9480E"></span>
-<span style="position: absolute; left: 18.2%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F26A1B"></span><span style="position: absolute; left: 21.8%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F26A1B"></span><span style="position: absolute; left: 23.6%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F26A1B"></span><span style="position: absolute; left: 25.6%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F26A1B"></span><span style="position: absolute; left: 30.8%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E0A100"></span><span style="position: absolute; left: 34.6%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F26A1B"></span><span style="position: absolute; left: 41.5%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #9C918A"></span><span style="position: absolute; left: 48.7%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F26A1B"></span><span style="position: absolute; left: 61.5%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F26A1B"></span><span style="position: absolute; left: 74.4%; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E0A100"></span></div></div>
+<sc-for list="{{tl.lanes}}" as="lane">
+<div style="display: flex; align-items: center; gap: 12px"><span style="width: 120px; flex: none; font-size: 13px; font-weight: 700">{{lane.label}} · {{lane.count}}</span><div style="position: relative; flex: 1; height: 26px; background: #FBF6F1; border-radius: 8px">
+<sc-if value="{{tl.hasOrigin}}"><span class="fako-grow" title="Origin time" style="{{tl.originStyle}}"></span></sc-if>
+<sc-for list="{{lane.items}}" as="it"><span title="{{it.title}}" class="{{it.cls}}" style="{{it.style}}"></span></sc-for>
+</div></div>
+</sc-for>
 <div style="display: flex; gap: 12px"><span style="width: 120px; flex: none"></span><div style="position: relative; flex: 1; height: 16px; font-size: 11px; color: #6B5A50; font-weight: 600">
-<span style="position: absolute; left: 7.7%">18:14</span><span style="position: absolute; left: 23.1%">18:15</span><span style="position: absolute; left: 38.5%">18:16</span><span style="position: absolute; left: 53.8%">18:17</span><span style="position: absolute; left: 69.2%">18:18</span><span style="position: absolute; left: 84.6%">18:19</span></div></div>
+<sc-for list="{{tl.ticks}}" as="tk"><span style="{{tk.style}}">{{tk.label}}</span></sc-for>
+</div></div>
 </div></div>
 </section>
+</sc-if>
 </main>
 
-<sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+<div style="display: contents"><sc-if value="{{hasSel}}">
 <div style="position: fixed; inset: 0; z-index: 50; background: rgba(42,29,23,0.45); display: flex; justify-content: flex-end; padding: 20px; box-sizing: border-box; overflow-y: auto">
 <div style="width: 460px; max-width: 100%; align-self: flex-start">
-<dc-import name="ReportDetail" report="{{sel}}" on-close="{{closeSel}}" hint-size="100%,1100px"></dc-import>
+<dc-import name="ReportDetail" report="{{sel}}" on-close="{{closeSel}}" on-action="{{reviewSel}}" hint-size="100%,1100px"></dc-import>
 </div>
 </div>
-</sc-if>
+</sc-if></div>
+
+<dc-import name="SimPanel" open="{{simOpen}}" on-close="{{closeSim}}"></dc-import>
 </div>
 </script>
 <script>__dcRegister('Root', document.getElementById('tpl-Root').textContent, (function () {
+const A = FakoApi, L = FakoLive;
+const SRC = {
+  station: { label: 'Station', style: L.CHIP + 'background: #2A1D17; color: #FFFFFF' },
+  seismoscope: { label: 'Seismoscope', style: L.CHIP + 'background: #DDF0EE; color: #0E5A53' },
+  report: { label: 'Report', style: L.CHIP + 'background: #FDE7DA; color: #9E3808' }
+};
+const SEG = (on) => 'flex: 1; border: 0; border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 700; background: ' + (on ? '#FFFFFF' : 'transparent') + '; color: #2A1D17; box-shadow: ' + (on ? '0 1px 3px rgba(42,29,23,0.15)' : 'none');
+const ymd = (ms) => new Date(ms + 3600000).toISOString().slice(0, 10);
+
+/** One inbox row (get_inbox) → card fields. */
+function rowOf(x, fresh) {
+  const p = L.prov(x.provenance);
+  let title, detail, status;
+  if (x.kind === 'station') {
+    title = x.sensorCode + ' · P-wave' + (x.sArrival ? ' + S' : '');
+    detail = [x.amplitude != null ? 'Amp ' + Number(x.amplitude).toLocaleString('en') + ' ' + (x.amplitudeUnit || '') : null,
+      x.pgvCmS != null ? 'PGV ' + Number(x.pgvCmS).toPrecision(2) + ' cm/s' : null, x.dominantFreqHz ? x.dominantFreqHz + ' Hz' : null, x.buffered ? 'buffered' : null].filter(Boolean).join(' · ');
+    status = x.eventCode ? 'linked' : x.associated === false ? 'noise' : 'pending';
+  } else if (x.kind === 'seismoscope') {
+    title = x.sensorCode + ' · Peak ' + Number(x.peakDisplacementMm).toFixed(2) + ' mm';
+    detail = ['Direction ' + (x.direction || '—'), '±' + x.timeUncertaintyS + ' s', x.buffered ? 'sent from the offline queue' : null].filter(Boolean).join(' · ');
+    status = x.eventCode ? 'linked' : 'pending';
+  } else {
+    title = (x.zoneName || x.zoneId || 'Unknown place') + ' · ' + L.cap(x.shaking);
+    detail = [L.cap(x.channel), x.flags && x.flags.length ? x.flags.join(', ').replace(/_/g, ' ') : null, x.freeText || null].filter(Boolean).join(' · ');
+    status = x.status;
+  }
+  return {
+    id: x.id, src: x.kind, time: A.time(x.time, true), title, detail: detail + (x.eventCode ? ' · ' + x.eventCode : ''),
+    status: L.cap(status), statusStyle: L.statusStyle(status), srcLabel: SRC[x.kind].label, chipStyle: SRC[x.kind].style,
+    provLabel: p.label, provStyle: p.style, sim: p.sim, isReport: x.kind === 'report', cls: fresh ? 'fako-fresh' : '', raw: x
+  };
+}
+
+/** get_report → ReportDetail fields. */
+function detailOf(r) {
+  const p = L.prov(r.provenance);
+  const who = r.reporter || {};
+  const name = who.displayName || who.masked || 'Unknown reporter';
+  return {
+    id: String(r.id).slice(0, 8), raw: r, statusKey: r.status, status: L.cap(r.status), channel: String(r.channel).toUpperCase(),
+    provLabel: p.label, provStyle: p.style, sim: p.sim,
+    place: r.zoneName || r.zoneId || 'Unknown place',
+    gps: r.locationSource === 'gps' ? 'GPS ' + Number(r.lat).toFixed(3) + '°N ' + Number(r.lon).toFixed(3) + '°E' : r.locationSource === 'zone' ? 'Zone centre (approximate)' : 'No location',
+    level: L.cap(r.shaking), mmi: 'MMI ' + A.mmi(r.mmi), text: r.freeText || r.rawText || '(no description)',
+    tagsSource: r.tagsSource === 'gemini' ? 'AI-extracted' : r.tagsSource === 'regex' ? 'Extracted' : 'From the form',
+    duration: r.durationS ? r.durationS + ' s' : '—', sound: (r.sounds || []).join(', ') || 'None',
+    signs: (r.visibleSigns || []).join(', ').replace(/_/g, ' ') || 'None', evidence: (r.evidencePaths || []).map((_, i) => 'File ' + (i + 1)),
+    reporter: name, initials: name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?',
+    phone: (who.masked || '') + ' · ' + (who.verified ? 'verified (' + who.verification + ')' : 'not verified'), trusted: !!who.trustedObserver,
+    history: (who.reportsCount || 0) + ' reports, ' + (who.matchedCount || 0) + ' matched · trust ' + who.trustScore,
+    felt: A.dateTime(r.feltAt), time: A.time(r.receivedAt, true), checks: (r.checks || []).map((c) => ({ ok: c.ok, t: c.text }))
+  };
+}
+
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { tab: 'all', mode: 'recent', low: false, sel: null, aiTab: 'analysis', draft: '',
-      msgs: [{ who: 'ai', text: 'Hi! Ask me about EV-1207-01 or any data in the inbox. I answer from the fusion engine results, not guesses.' }] };
+    this.state = { tab: 'all', mode: 'recent', histFrom: ymd(Date.now() - 7 * 86400000), histTo: ymd(Date.now()),
+      inbox: [], summary: null, sensors: [], map: null, event: null, eventMeta: null, sel: null, aiTab: 'analysis', draft: '',
+      msgs: [], asking: false, threadId: null, simOpen: /[?&]sim=1/.test(location.search), loadError: '', lastSync: '', pulses: {}, busy: false, role: '',
+      loaded: { inbox: false, summary: false, event: false } };
+    this.fresh = L.freshTracker(6000);
+    this.loading = null; this.again = false;
+    L.role().then((role) => this.setState({ role }));
+    FakoSim.start(this);
+    this.load();
+    A.live(['seismic_readings', 'seismoscope_readings', 'reports', 'events', 'sensors', 'alerts', 'simulation_runs'], () => this.load(), 300);
+    setInterval(() => this.forceUpdate(), 5000); // keeps "fresh" highlights and ages current
   }
-  reports() {
-    const ok = (t) => ({ ok: true, t });
-    const no = (t) => ({ ok: false, t });
+
+  async currentEventId() {
+    const run = FakoSim.store.run;
+    if (run && Date.now() - Date.parse(run.created_at) < 30 * 60000) {
+      if (run.event_id) return run.event_id;
+      const r = await FakoAuth.client().from('events').select('id, station_count, seismoscope_count, linked_report_count').eq('run_id', run.id);
+      const best = (r.data || []).sort((a, b) => (b.station_count + b.seismoscope_count + b.linked_report_count) - (a.station_count + a.seismoscope_count + a.linked_report_count))[0];
+      if (best) return best.id;
+      if (FakoSim.isActive(run)) return null;
+    }
+    const evs = await A.rpc('get_events', { p_from: new Date(Date.now() - 86400000).toISOString(), p_to: new Date(Date.now() + 3600000).toISOString(), p_status: null, p_limit: 10 });
+    const e = (evs || []).find((x) => x.status !== 'noise' && x.status !== 'rejected');
+    return e ? e.id : null;
+  }
+
+  load() {
+    if (this.loading) { this.again = true; return this.loading; }
+    const now = Date.now();
+    const recent = this.state.mode === 'recent';
+    const from = recent ? new Date(now - 3600000).toISOString() : new Date(Date.parse(this.state.histFrom + 'T00:00:00+01:00')).toISOString();
+    const to = recent ? new Date(now + 3600000).toISOString() : new Date(Date.parse(this.state.histTo + 'T23:59:59+01:00')).toISOString();
+    const lb = A.lowBandwidth();
+    // Every call starts at once and each panel updates as soon as its own data arrives (slow links: ~2 s per call).
+    const parts = [
+      A.rpc('get_inbox', { p_source: 'all', p_mode: 'all', p_from: from, p_to: to, p_limit: 150 }).then((inbox) => {
+        const freshIds = this.fresh.update((inbox || []).map((x) => x.id));
+        const pulses = Object.assign({}, this.state.pulses);
+        (inbox || []).filter((x) => freshIds.indexOf(x.id) >= 0 && x.kind !== 'report').forEach((x) => { pulses[x.sensorCode] = x.id; });
+        this.setState({ inbox: inbox || [], pulses, loaded: { ...this.state.loaded, inbox: true } });
+      }),
+      A.rpc('get_summary').then((summary) => this.setState({ summary, loaded: { ...this.state.loaded, summary: true } })),
+      A.rpc('get_sensors').then((sensors) => this.setState({ sensors: (sensors && sensors.sensors) || [] })),
+      this.currentEventId().then((eventId) => Promise.all([
+        eventId ? A.rpc('get_event', { p_id: eventId }) : null,
+        eventId ? FakoAuth.client().from('events').select('run_id, simulated').eq('id', eventId).maybeSingle().then((r) => r.data) : null
+      ])).then(([event, meta]) => this.setState({ event, eventMeta: meta, loaded: { ...this.state.loaded, event: true } })),
+      lb ? Promise.resolve() : A.rpc('get_map_layer', { p_event_id: null, p_from: new Date(now - 3600000).toISOString(), p_to: new Date(now + 3600000).toISOString() })
+        .then((map) => this.setState({ map }))
+    ];
+    this.loading = Promise.allSettled(parts).then((res) => {
+      const failed = res.filter((r) => r.status === 'rejected');
+      this.setState({ loadError: failed.length ? 'Could not load part of the live data: ' + failed[0].reason.message : '', lastSync: A.time(new Date().toISOString(), true) });
+    }).finally(() => {
+      this.loading = null;
+      if (this.again) { this.again = false; this.load(); }
+    });
+    return this.loading;
+  }
+
+  ask(q) {
+    const ev = this.state.event;
+    this.setState({ aiTab: 'ask', draft: '', asking: true, msgs: this.state.msgs.concat([{ who: 'me', text: q }]) });
+    A.fn('ask-ai', { question: q, eventId: ev ? ev.id : null, threadId: this.state.threadId }).then((r) => {
+      this.setState({ threadId: r.threadId || this.state.threadId, msgs: this.state.msgs.concat([{ who: 'ai', text: r.answer, id: r.messageId }]) });
+    }).catch((e) => {
+      this.setState({ msgs: this.state.msgs.concat([{ who: 'ai', text: 'The AI could not answer: ' + e.message }]) });
+    }).finally(() => this.setState({ asking: false }));
+  }
+
+  timeline(rows, ev) {
+    const pts = rows.map((r) => ({ t: Date.parse(r.raw.time), r }));
+    let t0, t1;
+    if (ev) { t0 = Date.parse(ev.originTime) - 15000; t1 = Math.max(t0 + 135000, ...pts.filter((p) => p.t >= t0).map((p) => p.t + 10000)); }
+    else { t1 = Math.max(Date.now(), ...pts.map((p) => p.t)) + 5000; t0 = t1 - 180000; }
+    t1 = Math.min(t1, t0 + 15 * 60000);
+    const span = t1 - t0;
+    const pct = (t) => Math.max(0, Math.min(99, (t - t0) / span * 100));
+    const color = (r) => r.src !== 'report' ? (r.src === 'station' ? '#2A1D17' : '#14857A') : ({ Linked: '#F26A1B', Review: '#E0A100', Duplicate: '#9C918A', Rejected: '#9C918A', Pending: '#F7B267' }[r.status] || '#F7B267');
+    const lane = (src, label, shape) => {
+      const items = pts.filter((p) => p.r.src === src && p.t >= t0 && p.t <= t1).map((p) => ({
+        title: p.r.time + ' · ' + p.r.title + ' · ' + p.r.provLabel, cls: p.r.cls ? 'fako-grow' : '',
+        style: 'position: absolute; left: ' + pct(p.t).toFixed(2) + '%; top: ' + (shape === 'sq' ? 7 : 8) + 'px; width: ' + (shape === 'sq' ? 12 : 10) + 'px; height: ' + (shape === 'sq' ? 12 : 10) + 'px; border-radius: ' + (shape === 'sq' ? '3px' : '50%') + '; background: ' + color(p.r) + (p.r.sim ? '; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3px #F7935B' : '')
+      }));
+      return { label, items, count: items.length };
+    };
+    const step = span <= 240000 ? 30000 : span <= 600000 ? 60000 : 120000;
+    const ticks = [];
+    for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) ticks.push({ label: A.time(new Date(t).toISOString(), step < 60000), style: 'position: absolute; left: ' + pct(t).toFixed(2) + '%' });
+    const origin = ev ? Date.parse(ev.originTime) : null;
+    const inside = pts.filter((p) => p.t >= t0 && p.t <= t1);
+    const spread = origin && inside.length ? Math.round(Math.max(...inside.map((p) => Math.abs(p.t - origin))) / 1000) : null;
     return {
-      'R-2041': { id: 'R-2041', time: '18:14:41', felt: '7 Dec 2026 · 18:14', channel: 'SMS', place: 'Molyko, Buea', gps: 'From SMS keyword “MOLYKO”', level: 'Strong', mmi: '≈ MMI V', text: 'Felt strong shaking for about 10 seconds in Molyko. I also heard a loud rumble.', duration: '10 s', sound: 'Rumble', signs: 'None', evidence: [], reporter: 'Zali Steeve', initials: 'ZS', phone: '+237 6•• •• 34 56 · verified', trusted: true, history: '12 reports, 92% matched', status: 'Linked', checks: [ok('Linked to EV-1207-01 · 4.2 km from epicenter'), ok('Expected level here: Strong · matches'), ok('4 stations triggered within 60 s'), ok('No other report from this number in 10 min')] },
-      'R-2042': { id: 'R-2042', time: '18:14:55', felt: '7 Dec 2026 · 18:14', channel: 'App', place: 'Muea', gps: 'GPS 4.171°N 9.286°E', level: 'Strong', mmi: '≈ MMI V', text: 'Strong shaking, objects fell from the shelves. Rumbling sound.', duration: '8 s', sound: 'Rumble', signs: 'None', evidence: ['Photo'], reporter: 'Ngwa Brenda', initials: 'NB', phone: '+237 6•• •• 71 02 · verified', trusted: false, history: '3 reports, 100% matched', status: 'Linked', checks: [ok('Linked to EV-1207-01 · 5.1 km from epicenter'), ok('Expected level here: Strong · matches'), ok('Photo checked: indoor objects fallen'), ok('No duplicate')] },
-      'R-2045': { id: 'R-2045', time: '18:15:30', felt: '7 Dec 2026 · 18:15', channel: 'App', place: 'Limbe', gps: 'GPS 4.016°N 9.204°E', level: 'Severe', mmi: '≈ MMI VI–VII', text: 'Everything is shaking, people are running outside!!', duration: '20 s', sound: 'Boom', signs: 'None', evidence: ['Video'], reporter: 'Mbah Kevin', initials: 'MK', phone: '+237 6•• •• 55 13 · verified', trusted: false, history: 'First report', status: 'Review', checks: [ok('Candidate for EV-1207-01 · 17 km from epicenter'), no('Expected level here: Light–Moderate · reported Severe'), no('Duration 20 s, instruments show 8 s'), ok('No duplicate')] },
-      'R-2046': { id: 'R-2046', time: '18:16:12', felt: '7 Dec 2026 · 18:14', channel: 'SMS', place: 'Molyko, Buea', gps: 'From SMS keyword “MOLYKO”', level: 'Strong', mmi: '≈ MMI V', text: 'SHAKE STRONG MOLYKO', duration: '—', sound: '—', signs: 'None', evidence: [], reporter: 'Zali Steeve', initials: 'ZS', phone: '+237 6•• •• 34 56 · verified', trusted: true, history: '12 reports, 92% matched', status: 'Duplicate', checks: [no('Same number as R-2041, 91 s apart'), ok('Linked to EV-1207-01'), ok('Counted once in the confidence score')] },
-      'R-2048': { id: 'R-2048', time: '18:18:20', felt: '7 Dec 2026 · 18:15', channel: 'App', place: 'Tiko', gps: 'GPS 4.075°N 9.360°E', level: 'Moderate', mmi: '≈ MMI IV', text: 'Light tremor and a smell like gas near the creek.', duration: '4 s', sound: 'None', signs: 'Gas smell', evidence: ['Photo'], reporter: 'Ekane Joy', initials: 'EJ', phone: '+237 6•• •• 20 47 · verified', trusted: true, history: '6 reports, 83% matched', status: 'Review', checks: [ok('Linked to EV-1207-01 · 15 km from epicenter'), ok('Expected level here: Light–Moderate · matches'), no('Volcanic sign reported (gas) · sent to analyst')] },
-      'R-1988': { id: 'R-1988', time: '5 Dec 14:03', felt: '5 Dec 2026 · 14:02', channel: 'App', place: 'Bokwango', gps: 'GPS 4.170°N 9.223°E', level: 'Light', mmi: '≈ MMI III', text: 'Light shaking, the bed moved a little.', duration: '3 s', sound: 'None', signs: 'None', evidence: [], reporter: 'Fon Grace', initials: 'FG', phone: '+237 6•• •• 81 30 · verified', trusted: true, history: '8 reports, 100% matched', status: 'Linked', checks: [ok('Linked to EV-1205-02 · 3.0 km from epicenter'), ok('Expected level here: Light · matches')] },
-      'R-1970': { id: 'R-1970', time: '3 Dec 22:47', felt: '3 Dec 2026 · 22:45', channel: 'SMS', place: 'Tiko', gps: 'From SMS keyword “TIKO”', level: 'Moderate', mmi: '≈ MMI IV', text: 'SHAKING TIKO MARKET', duration: '—', sound: '—', signs: 'None', evidence: [], reporter: 'Unknown number', initials: '?', phone: '+237 6•• •• 00 11 · not verified', trusted: false, history: 'First report', status: 'Rejected', checks: [no('No instrument trigger within 60 s and 15 km'), no('Only report in the zone')] }
+      range: A.time(new Date(t0).toISOString(), true) + ' – ' + A.time(new Date(t1).toISOString(), true),
+      caption: ev ? (inside.length ? inside.length + ' readings and reports, all within ' + spread + ' s of the origin time' : 'Origin ' + A.time(ev.originTime, true)) : 'Last 3 minutes · no event yet',
+      lanes: [lane('station', 'Stations', 'sq'), lane('seismoscope', 'Seismoscopes', 'dot'), lane('report', 'Reports', 'dot')],
+      ticks, hasOrigin: !!origin,
+      originStyle: origin ? 'position: absolute; left: ' + pct(origin).toFixed(2) + '%; top: -4px; width: 2px; height: 34px; background: #C9480E' : ''
     };
   }
+
   renderVals() {
-    const R = this.reports();
-    const rep = (id, detail) => ({ src: 'report', id, time: R[id].time, title: R[id].place + ' · ' + R[id].level, detail, status: R[id].status });
-    const recent = [
-      { src: 'station', time: '18:14:03', title: 'FKO-ST02 · P-wave', detail: 'Amp 8 420 counts · 4.2 Hz', status: 'Linked' },
-      { src: 'station', time: '18:14:04', title: 'FKO-ST03 · P-wave', detail: 'Amp 6 910 counts · 3.9 Hz', status: 'Linked' },
-      { src: 'scope', time: '18:14:05', title: 'FKO-SC01 · Peak 1.8 mm', detail: 'Direction NE · Buea flank', status: 'Linked' },
-      { src: 'station', time: '18:14:06', title: 'FKO-ST01 · P-wave', detail: 'Amp 5 230 counts · 4.0 Hz', status: 'Linked' },
-      { src: 'scope', time: '18:14:07', title: 'FKO-SC03 · Peak 1.1 mm', detail: 'Direction E · Mutengene road', status: 'Linked' },
-      rep('R-2041', 'SMS · rumble · 10 s'), rep('R-2042', 'App · objects fell · photo'),
-      rep('R-2045', 'App · above expected level · video'), rep('R-2046', 'SMS · same number as R-2041'),
-      rep('R-2048', 'App · gas smell reported · photo')
-    ];
-    const history = [
-      rep('R-1988', 'App · light shaking'),
-      { src: 'station', time: '5 Dec 14:02', title: 'FKO-ST04 · P-wave', detail: 'Amp 2 110 counts · 5.1 Hz', status: 'Linked' },
-      { src: 'scope', time: '5 Dec 14:02', title: 'FKO-SC01 · Peak 0.4 mm', detail: 'Direction N', status: 'Linked' },
-      rep('R-1970', 'SMS · no instrument trigger'),
-      { src: 'station', time: '1 Dec 09:15', title: 'FKO-ST05 · Trigger', detail: 'No felt reports', status: 'Noise' }
-    ];
-    const chip = 'padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; ';
-    const srcs = {
-      station: { label: 'Station', style: chip + 'background: #2A1D17; color: #FFFFFF' },
-      scope: { label: 'Seismoscope', style: chip + 'background: #DDF0EE; color: #0E5A53' },
-      report: { label: 'Report', style: chip + 'background: #FDE7DA; color: #9E3808' }
-    };
-    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Review: 'background: #FFF1D6; color: #7A4A00', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B', Noise: 'background: #EEE9E4; color: #4F453F' };
-    const base = this.state.mode === 'recent' ? recent : history;
-    const rows = base.filter((r) => this.state.tab === 'all' || r.src === this.state.tab).map((r) => ({
-      ...r, srcLabel: srcs[r.src].label, chipStyle: srcs[r.src].style, statusStyle: chip + st[r.status],
-      isReport: r.src === 'report', open: () => this.setState({ sel: r.id })
-    }));
-    const defs = [['all', 'All'], ['station', 'Stations'], ['scope', 'Seismoscopes'], ['report', 'Reports']];
+    const s = this.state;
+    const lb = A.lowBandwidth();
+    const all = s.inbox.map((x) => rowOf(x, this.fresh.isFresh(x.id)));
+    const rows = all.filter((r) => s.tab === 'all' || r.src === s.tab);
+    const defs = [['all', 'All'], ['station', 'Stations'], ['seismoscope', 'Seismoscopes'], ['report', 'Reports']];
     const tabs = defs.map(([id, label]) => {
-      const on = this.state.tab === id;
-      return { label, count: base.filter((r) => id === 'all' || r.src === id).length, pick: () => this.setState({ tab: id }),
+      const on = s.tab === id;
+      return { label, count: all.filter((r) => id === 'all' || r.src === id).length, pick: () => this.setState({ tab: id }),
         style: 'border: 1px solid ' + (on ? '#2A1D17' : '#E3D6CB') + '; background: ' + (on ? '#2A1D17' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#2A1D17') + '; border-radius: 999px; padding: 7px 11px; font-size: 12px; font-weight: 700' };
     });
-    const seg = (on) => 'flex: 1; border: 0; border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 700; background: ' + (on ? '#FFFFFF' : 'transparent') + '; color: #2A1D17; box-shadow: ' + (on ? '0 1px 3px rgba(42,29,23,0.15)' : 'none');
-    const answers = {
-      'Why 85% and not higher?': 'Seismoscopes score 22/30 because FKO-SC02 (north-west flank) is offline, so the event is seen from one side only. Stations (38/40) and reports (25/30) agree strongly. With SC02 back online, a similar event would score about 92%.',
-      'Which reports disagree with the instruments?': '2 reports: R-2045 Limbe answered “Severe” at 17 km where Light–Moderate is expected, and R-2048 Tiko mentions a gas smell. Both are held for review in the Inbox; R-2046 is a duplicate and counted once.',
-      'Compare with the 5 Dec event': 'EV-1205-02 (5 Dec, 14:02) was Level 3 at 4.20°N 9.16°E: 3 stations, 1 seismoscope, 9 reports. Tonight’s event is about 6 km further east, with roughly twice the amplitude and 2.5× more reports.',
-      'Is this a sign of an eruption?': 'Not on its own. One Level 4 tremor is not an eruption signal. I flag a possible swarm when the event rate goes above 3× the 7-day baseline; it is 1.4× now. No ash, lava or rockfall reports so far.'
+    const sum = s.summary || { sensors: {} };
+    const sens = sum.sensors || {};
+    const total = (sens.online || 0) + (sens.stale || 0) + (sens.offline || 0);
+    const ev = s.event;
+    const meta = s.eventMeta || {};
+    const evSim = !!(meta.simulated || meta.run_id);
+    const br = (ev && ev.confidenceBreakdown) || {};
+    // Maximum per source = the fusion weight (confStations / confSeismoscopes / confEyewitnessMax; defaults 40 / 30 / 30).
+    const bars = ev ? [
+      ['Seismic stations', br.stations || 0, 40, '#2A1D17'], ['Seismoscopes', br.seismoscopes || 0, 30, '#14857A'], ['Eyewitness reports', br.eyewitness || 0, 30, '#F26A1B']
+    ].map(([label, v, def, c]) => { const max = Math.max(v, def); return { label, value: v + ' / ' + max, style: 'height: 8px; border-radius: 4px; background: ' + c + '; width: ' + Math.round(v / max * 100) + '%' }; }) : [];
+    if (ev && br.penalty) bars.push({ label: 'Penalty (implausible reports)', value: '−' + br.penalty, style: 'height: 8px; border-radius: 4px; background: #A3271B; width: ' + Math.round(br.penalty / 10 * 100) + '%' });
+    const flags = [];
+    if (ev) {
+      // The AI's flags when it produced some (they already cover coverage and outliers); otherwise derived from the event.
+      (ev.aiFlags || []).forEach((f) => flags.push(typeof f === 'string' ? f : f.text || JSON.stringify(f)));
+      if (!flags.length) {
+        if (ev.provisional) flags.push('Provisional: ' + (ev.offlineNearby || []).join(', ') + ' not online near the epicentre.');
+        (ev.reports || []).filter((r) => r.status === 'review').slice(0, 3).forEach((r) => flags.push('Report from ' + (r.zoneId || '?') + ' answered “' + r.shaking + '”' + (r.expectedLevel != null ? ', expected level ' + r.expectedLevel : '') + ': held for review.'));
+      }
+    }
+    const sensorsForMap = s.sensors.map((x) => ({ code: x.code, type: x.type, lat: x.latitude, lon: x.longitude, status: x.status, provenance: x.provenance }));
+    const dev = FakoSim.store.device;
+    if (dev) sensorsForMap.forEach((x) => { if (x.code === dev.code) x.firmware = dev.firmware; });
+    const planned = s.simOpen ? FakoSim.plannedEpicenter() : null;
+    const mapData = {
+      sensors: sensorsForMap,
+      zones: (s.map && s.map.zones || []).map((z) => ({ id: z.id, name: z.name, lat: z.latitude, lon: z.longitude })),
+      reports: (s.map && s.map.reports || []).map((r) => ({ id: r.id, lat: r.latitude, lon: r.longitude, weight: r.weight, flagged: r.flagged || r.status === 'duplicate' || r.status === 'rejected' })),
+      event: ev && ev.epicentre ? { code: ev.code, lat: ev.epicentre.latitude, lon: ev.epicentre.longitude, radiusKm: ev.uncertaintyRadiusKm, level: ev.level, confidence: ev.confidence, status: ev.status, simulated: evSim } : null,
+      planned, pulses: s.pulses, clickable: !!(s.simOpen && FakoSim.store.form && FakoSim.store.form.scenario === 'synthetic'), low: lb
     };
-    const ask = (q) => this.setState({ aiTab: 'ask', draft: '', msgs: this.state.msgs.concat([{ who: 'me', text: q }, { who: 'ai', text: answers[q] || 'Based on the data linked to EV-1207-01 (4 stations, 2 seismoscopes, 23 reports), I can answer this from the fusion engine results. In this prototype, connect the AI agent to give a full answer.' }]) });
-    const msgs = this.state.msgs.map((m) => ({
-      ...m, isAi: m.who === 'ai',
+    const extract = ev ? JSON.stringify({ event_id: ev.code, lat: ev.epicentre && ev.epicentre.latitude, lon: ev.epicentre && ev.epicentre.longitude, radius_km: ev.uncertaintyRadiusKm,
+      level: ev.level, confidence: ev.confidence, status: ev.status, simulated: evSim, sources: { stations: ev.stationCount, seismoscopes: ev.seismoscopeCount, reports: ev.linkedReportCount } }, null, 1) : '';
+    const act = (fn, label) => () => {
+      if (!ev || s.busy) return;
+      this.setState({ busy: true });
+      A.rpc(fn, { p_id: ev.id }).then(() => { A.toast(label); this.load(); }).catch((e) => A.toast(e.message, 'error')).finally(() => this.setState({ busy: false }));
+    };
+    const msgs = (s.msgs.length ? s.msgs : [{ who: 'ai', text: ev ? 'Ask me about ' + ev.code + ' or any data in the inbox. I answer from the fusion engine results.' : 'Ask me about the events and data of the last days.' }]).map((m, i) => ({
+      ...m, canRate: m.who === 'ai' && !!m.id, rated: m.rated ? 'Thanks: feedback saved' : 'Helpful?',
+      up: () => this.rate(i, 'up'), down: () => this.rate(i, 'down'), correct: () => this.rate(i, 'down', true),
       wrap: 'display: flex; flex-direction: column; gap: 4px; align-items: ' + (m.who === 'ai' ? 'flex-start' : 'flex-end'),
-      bubble: 'max-width: 92%; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.5; ' + (m.who === 'ai' ? 'background: #FBF6F1; border: 1px solid #F1E7DE; color: #2A1D17' : 'background: #2A1D17; color: #FFFFFF')
+      bubble: 'max-width: 92%; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; ' + (m.who === 'ai' ? 'background: #FBF6F1; border: 1px solid #F1E7DE; color: #2A1D17' : 'background: #2A1D17; color: #FFFFFF')
     }));
-    const low = this.state.low;
+    const suggestions = (ev ? ['Why this confidence score?', 'Which reports disagree with the instruments?', 'Which places felt it most?', 'Is this a sign of an eruption?'] : ['How many events in the last 7 days?', 'Which sensors are offline?'])
+      .map((q) => ({ q, ask: () => this.ask(q) }));
+    const staff = s.role === 'admin' || s.role === 'analyst';
     return {
-      tabs, rows, msgs,
-      suggestions: Object.keys(answers).map((q) => ({ q, ask: () => ask(q) })),
-      draft: this.state.draft,
-      onDraft: (e) => this.setState({ draft: e.target.value }),
-      onKey: (e) => { if (e.key === 'Enter' && this.state.draft.trim()) ask(this.state.draft.trim()); },
-      send: () => { if (this.state.draft.trim()) ask(this.state.draft.trim()); },
-      isAnalysis: this.state.aiTab === 'analysis', isAsk: this.state.aiTab === 'ask',
+      rootClass: lb ? 'fako-low' : '', simTag: L.SIM_TAG_STYLE,
+      sensorsText: s.loaded.summary ? 'Sensors ' + (sens.online || 0) + '/' + total + ' online' : 'Sensors …',
+      sensorDot: 'width: 8px; height: 8px; border-radius: 50%; background: ' + ((sens.online || 0) === total && total ? '#2F8A4C' : '#E0A100'),
+      eventsText: s.loaded.summary ? (sum.events24h || 0) + ' events · 24h' : 'Events …',
+      reviewText: s.loaded.summary ? (sum.pendingReview || 0) + ' pending review' : 'Review …',
+      reviewStyle: 'padding: 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; ' + ((sum.pendingReview || 0) > 0 ? 'background: #FFF1D6; color: #7A4A00' : 'background: #FFFFFF; border: 1px solid #EFE4DA; color: #2A1D17'),
+      canSimulate: staff, openSim: () => this.setState({ simOpen: true }), simOpen: s.simOpen, closeSim: () => this.setState({ simOpen: false }),
+      loadError: s.loadError, lastSync: s.lastSync,
+      isLive: A.connection.realtime === 'SUBSCRIBED',
+      tabs, rows, noRows: rows.length === 0,
+      emptyText: !s.loaded.inbox ? 'Loading live data…' : s.mode === 'recent' ? 'No data in the last hour. Start a simulation, or wait for the sensors.' : 'No data in this period.',
+      isRecent: s.mode === 'recent', isHistory: s.mode === 'history',
+      showRecent: () => { this.setState({ mode: 'recent' }); setTimeout(() => this.load()); },
+      showHistory: () => { this.setState({ mode: 'history' }); setTimeout(() => this.load()); },
+      recentStyle: SEG(s.mode === 'recent'), historyStyle: SEG(s.mode === 'history'),
+      histFrom: s.histFrom, histTo: s.histTo,
+      setFrom: (e) => { this.setState({ histFrom: e.target.value }); setTimeout(() => this.load()); },
+      setTo: (e) => { this.setState({ histTo: e.target.value }); setTimeout(() => this.load()); },
+      mapJson: JSON.stringify(mapData),
+      mapCaption: mapData.clickable ? 'Click the map to choose the epicentre' : (ev ? ev.code + (evSim ? ' (simulation)' : '') : 'No event in the last 24 h'),
+      hasEvent: !!ev, noEvent: !ev && s.loaded.event, eventLoading: !ev && !s.loaded.event, ev: ev || {}, eventHref: ev ? 'events.html?id=' + ev.id : '#',
+      evSim, levelName: ev ? A.levelName(ev.level) : '',
+      levelTextStyle: 'font-size: 18px; font-weight: 800; color: ' + (ev ? A.levelColor(ev.level) : '#2A1D17'),
+      evStatusText: ev ? L.cap(ev.status) + ' · ' + L.cap(ev.classification || '') : '', evStatusStyle: L.statusStyle(ev ? ev.status : ''),
+      evWhere: ev && ev.epicentre ? ev.epicentre.latitude.toFixed(3) + '°N ' + ev.epicentre.longitude.toFixed(3) + '°E · ±' + ev.uncertaintyRadiusKm + ' km · ' + (ev.locationMethod || '').replace('_', ' ') : 'No location yet',
+      evWhen: ev ? A.dateTime(ev.originTime) + ' · ' + ev.stationCount + ' stations, ' + ev.seismoscopeCount + ' seismoscopes, ' + ev.linkedReportCount + ' reports' : '',
+      gaugeStyle: 'stroke-dasharray: ' + (ev ? (ev.confidence / 100 * 213.6).toFixed(1) : 0) + ' 213.6',
+      hasSummary: !!(ev && ev.aiSummary), noSummary: !!(ev && !ev.aiSummary),
+      bars, capText: ev && br.cap ? 'Capped at ' + br.cap + '%: ' + br.capReason : '',
+      flags, hasFlags: flags.length > 0, extract,
+      exportJson: () => { const b = new Blob([extract], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (ev ? ev.code : 'event') + '.json'; a.click(); },
+      busy: s.busy, confirmEvent: act('confirm_event', 'Event confirmed'), markNoise: act('mark_noise', 'Event marked as noise'),
+      alertLinkText: evSim ? 'Prepare exercise alert' : 'Prepare public alert',
+      isAnalysis: s.aiTab === 'analysis', isAsk: s.aiTab === 'ask',
       showAnalysis: () => this.setState({ aiTab: 'analysis' }), showAsk: () => this.setState({ aiTab: 'ask' }),
-      analysisTabStyle: seg(this.state.aiTab === 'analysis'), askTabStyle: seg(this.state.aiTab === 'ask'),
-      isRecent: this.state.mode === 'recent', isHistory: this.state.mode === 'history',
-      showRecent: () => this.setState({ mode: 'recent' }), showHistory: () => this.setState({ mode: 'history' }),
-      recentStyle: seg(this.state.mode === 'recent'), historyStyle: seg(this.state.mode === 'history'),
-      hasSel: !!this.state.sel, sel: this.state.sel ? R[this.state.sel] : null,
-      closeSel: () => this.setState({ sel: null }),
-      lowOn: low, lowOff: !low, toggleLow: () => this.setState({ low: !low }),
-      lowLabel: low ? 'Low-bandwidth ON' : 'Low-bandwidth OFF',
-      lowStyle: 'min-height: 36px; padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid ' + (low ? '#C9480E' : '#E3D6CB') + '; background: ' + (low ? '#C9480E' : '#FFFFFF') + '; color: ' + (low ? '#FFFFFF' : '#2A1D17')
+      analysisTabStyle: SEG(s.aiTab === 'analysis'), askTabStyle: SEG(s.aiTab === 'ask'),
+      askIntro: ev ? 'Ask about ' + ev.code + ' or any data in the inbox. Answers come from the fusion engine results and cite their sources.' : 'Ask about recent events. Answers come from the database.',
+      msgs, suggestions, asking: s.asking, draft: s.draft,
+      onDraft: (e) => { this.state.draft = e.target.value; },
+      onKey: (e) => { if (e.key === 'Enter' && e.target.value.trim()) this.ask(e.target.value.trim()); },
+      send: () => { const v = (document.getElementById('ask-input') || {}).value || this.state.draft; if (v && v.trim()) this.ask(v.trim()); },
+      tl: this.timeline(all, ev),
+      hasSel: !!s.sel, sel: s.sel, closeSel: () => this.setState({ sel: null }),
+      reviewSel: (action) => A.rpc('review_report', { p_id: s.sel.raw.id, p_action: action, p_note: null })
+        .then((r) => { A.toast(action === 'accept' ? 'Report accepted' : action === 'reject' ? 'Report rejected' : 'Report marked as duplicate'); this.setState({ sel: detailOf(r) }); this.load(); })
+        .catch((e) => A.toast(e.message, 'error')),
+      lowOn: lb, lowOff: !lb, toggleLow: () => A.setLowBandwidth(!lb),
+      lowSummary: ev ? ev.code + (evSim ? ' (SIMULATION)' : '') + ' · Level ' + ev.level + ' – ' + A.levelName(ev.level) + ' · ' + ev.confidence + '% · ' + ev.status + ' · ' + (ev.epicentre ? ev.epicentre.latitude.toFixed(2) + '°N ' + ev.epicentre.longitude.toFixed(2) + '°E (±' + ev.uncertaintyRadiusKm + ' km)' : '') + '. ' + (ev.aiSummary || '') + ' Sensors ' + (sens.online || 0) + '/' + total + ' online.'
+        : 'No event in the last 24 hours. Sensors ' + (sens.online || 0) + '/' + total + ' online.',
+      lowLabel: lb ? 'Low-bandwidth ON' : 'Low-bandwidth OFF',
+      lowStyle: 'min-height: 36px; padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid ' + (lb ? '#C9480E' : '#E3D6CB') + '; background: ' + (lb ? '#C9480E' : '#FFFFFF') + '; color: ' + (lb ? '#FFFFFF' : '#2A1D17'),
+      openReport: null
     };
   }
+
+  rate(i, fb, correct) {
+    const m = this.state.msgs[i];
+    if (!m || !m.id) return;
+    const correction = correct ? window.prompt('What should the answer say?') : null;
+    if (correct && !correction) return;
+    A.rpc('ai_feedback', { p_message_id: m.id, p_feedback: fb, p_correction: correction })
+      .then(() => { const msgs = this.state.msgs.slice(); msgs[i] = { ...m, rated: true }; this.setState({ msgs }); })
+      .catch((e) => A.toast(e.message, 'error'));
+  }
 }
+
+// Inbox rows open the report detail.
+const base = Component.prototype.renderVals;
+Component.prototype.renderVals = function () {
+  const v = base.call(this);
+  v.rows = v.rows.map((r) => ({ ...r, open: () => A.rpc('get_report', { p_id: r.id }).then((rep) => this.setState({ sel: detailOf(rep) })).catch((e) => A.toast(e.message, 'error')) }));
+  return v;
+};
 
 return Component; })());</script>
 <script>FakoAuth.requireSession().then(function () { __dcMount('Root'); });</script>
