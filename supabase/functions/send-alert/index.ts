@@ -37,7 +37,7 @@ serve(async (req) => {
   let delivered = 0, blocked = 0, failed = 0;
   if ((a.channels as string[]).includes('sms')) {
     for (const r of recipients) {
-      const lang = (languages.includes(r.language) ? r.language : 'en') as 'en' | 'fr';
+      const lang = ((languages as string[]).includes(r.language) ? r.language : 'en') as 'en' | 'fr';
       const body = kind === 'alert' && r.role === 'responder' ? responderText[lang] : messages[lang];
       const s = await sendSms(r.phone, body, { reason: r.role === 'responder' ? 'responder' : 'alert', alertId: a.id, language: lang, provenance: a.provenance });
       if (s.status === 'sent' || s.status === 'mocked') delivered++; else if (s.status === 'blocked_not_test') blocked++; else failed++;
