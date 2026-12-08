@@ -120,10 +120,16 @@ return Component; })());</script>
 <div style="padding: 12px; border-radius: 14px; background: #FBF6F1"><div style="font-size: 11px; font-weight: 700; color: #6B5A50; text-transform: uppercase">Sources</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">{{ev.sourcesLine}}</div></div>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: #F7F3FF">
-<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap"><h3 style="margin: 0; font-size: 15px; font-weight: 800">AI explanation</h3><span style="font-size: 12px; color: #5E524B">{{ev.aiSource}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #F7F3FF">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap"><h3 style="margin: 0; font-size: 15px; font-weight: 800">AI analysis</h3><span style="font-size: 12px; color: #5E524B" title="{{ev.aiRejected}}">{{ev.aiSource}}</span></div>
+<sc-if value="{{ev.aiHeadline}}"><div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span style="{{ev.aiVerdictStyle}}">{{ev.aiVerdict}}</span><strong style="font-size: 15px">{{ev.aiHeadline}}</strong></div></sc-if>
 <p style="margin: 0; font-size: 14px; line-height: 1.5">{{ev.aiSummary}}</p>
-<sc-for list="{{ev.aiFlags}}" as="f"><div style="font-size: 13px; color: #4F3B8F">• {{f.text}}</div></sc-for>
+<sc-if value="{{ev.hasEvidence}}"><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 800; color: #4F3B8F; text-transform: uppercase">Key evidence</span><sc-for list="{{ev.aiEvidence}}" as="k"><div style="font-size: 13px">• {{k.text}} <span style="color: #6B5A50">{{k.refs}}</span></div></sc-for></div></sc-if>
+<sc-for list="{{ev.aiFlags}}" as="f"><div style="{{f.style}}"><strong>{{f.severity}}</strong> · {{f.text}} <span style="opacity: .8">{{f.refs}}</span></div></sc-for>
+<sc-if value="{{ev.hasActions}}"><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 800; color: #4F3B8F; text-transform: uppercase">Recommended actions</span><sc-for list="{{ev.aiActions}}" as="a"><div style="font-size: 13px">☐ {{a.text}}</div></sc-for></div></sc-if>
+<sc-if value="{{ev.aiQuality}}"><div style="font-size: 12px; color: #5E524B"><strong>Data quality:</strong> {{ev.aiQuality}}</div></sc-if>
+<sc-if value="{{ev.aiPublic}}"><div style="font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #FFFFFF"><strong>For the public:</strong> {{ev.aiPublic}}</div></sc-if>
+<div style="font-size: 11px; color: #6B5A50">The AI only explains the engine's numbers. Any answer with a number, level or ID that differs from the engine is rejected and replaced by a template.</div>
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 8px">
@@ -175,6 +181,8 @@ return Component; })());</script>
 <div style="padding: 12px 14px; border-radius: 12px; background: #F7F3FF; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 8px">
 <div>{{answer.text}}</div>
 <div style="font-size: 12px; color: #5E524B">Sources: {{answer.sources}} · {{answer.source}}</div>
+<sc-if value="{{answer.note}}"><div style="font-size: 12px; color: #5E524B"><strong>How solid:</strong> {{answer.note}}</div></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{answer.followUps}}" as="q"><button type="button" onClick="{{q.ask}}" style="min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid #D6CCF5; background: #FFFFFF; color: #3D2E91; font-size: 12px; font-weight: 700">{{q.text}}</button></sc-for></div>
 <div style="display: flex; gap: 8px; align-items: center; font-size: 12px"><span>Was this useful?</span><button type="button" onClick="{{answer.up}}" aria-pressed="{{answer.isUp}}" style="min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; font-weight: 700">Yes</button><button type="button" onClick="{{answer.down}}" aria-pressed="{{answer.isDown}}" style="min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #E3D6CB; background: #FFFFFF; font-weight: 700">No</button><span style="color: #1E6B34">{{answer.thanks}}</span></div>
 </div>
 </sc-if>
@@ -292,9 +300,22 @@ class Component extends DCLogic {
           { label: 'Eyewitness +' + (b.eyewitness || 0), style: CHIP + 'background: #FFF1D6; color: #7A4A00' },
           { label: 'Penalty −' + (b.penalty || 0), style: CHIP + 'background: #F4ECE5; color: #4F453F' }
         ].concat(b.cap ? [{ label: 'Capped at ' + b.cap + ': ' + b.capReason, style: CHIP + 'background: #FDECEA; color: #A12A1B' }] : []),
-        aiSummary: d.aiSummary || 'No explanation yet. Use “Refresh AI explanation”.',
-        aiSource: d.aiSource ? (d.aiSource.indexOf('template') === 0 ? 'Template (AI unavailable)' : 'Gemini · ' + d.aiSource) : '',
-        aiFlags: (d.aiFlags || []).map((t) => ({ text: t })),
+        aiSummary: (d.aiAnalysis && d.aiAnalysis.summary) || d.aiSummary || 'No explanation yet. Use “Refresh AI explanation”.',
+        aiSource: d.aiSource ? (d.aiSource.indexOf('template') === 0 ? 'Template from the engine values' + (d.aiSource.indexOf('rejected') > 0 ? ' (AI answer rejected)' : ' (AI unavailable)') : 'Gemini · ' + d.aiSource) : '',
+        aiRejected: (d.aiAnalysis && d.aiAnalysis.rejected) || '',
+        aiVerdict: d.aiAnalysis ? ({ real_tremor: 'Real tremor', likely_tremor: 'Likely tremor', unverified: 'Unverified', noise: 'Noise' }[d.aiAnalysis.verdict] || d.aiAnalysis.verdict) : '',
+        aiVerdictStyle: CHIP + (d.aiAnalysis && d.aiAnalysis.verdict === 'real_tremor' ? 'background: #E7F4EA; color: #1E6B34' : d.aiAnalysis && d.aiAnalysis.verdict === 'likely_tremor' ? 'background: #FFF1D6; color: #7A4A00' : 'background: #EEE9E4; color: #4F453F'),
+        aiHeadline: d.aiAnalysis ? d.aiAnalysis.headline : '',
+        hasEvidence: !!(d.aiAnalysis && d.aiAnalysis.key_evidence && d.aiAnalysis.key_evidence.length),
+        aiEvidence: ((d.aiAnalysis && d.aiAnalysis.key_evidence) || []).map((k) => ({ text: k.text, refs: k.refs && k.refs.length ? '[' + k.refs.join(', ') + ']' : '' })),
+        aiFlags: d.aiAnalysis && d.aiAnalysis.flags
+          ? d.aiAnalysis.flags.map((f) => ({ severity: f.severity, text: f.text, refs: f.refs && f.refs.length ? '[' + f.refs.join(', ') + ']' : '',
+              style: 'font-size: 13px; padding: 6px 10px; border-radius: 10px; ' + (f.severity === 'critical' ? 'background: #FDECEA; color: #A12A1B' : f.severity === 'warning' ? 'background: #FFF1D6; color: #7A4A00' : 'background: #EEF2FF; color: #3D2E91') }))
+          : (d.aiFlags || []).map((t) => ({ severity: 'note', text: t, refs: '', style: 'font-size: 13px; color: #4F3B8F' })),
+        hasActions: !!(d.aiAnalysis && d.aiAnalysis.recommended_actions && d.aiAnalysis.recommended_actions.length),
+        aiActions: ((d.aiAnalysis && d.aiAnalysis.recommended_actions) || []).map((t) => ({ text: t })),
+        aiQuality: d.aiAnalysis ? d.aiAnalysis.data_quality_note : '',
+        aiPublic: d.aiAnalysis ? d.aiAnalysis.public_summary : '',
         hasStations: (d.stations || []).length > 0, noStations: (d.stations || []).length === 0,
         stations: (d.stations || []).map((x) => ({
           id: x.code, dist: x.distanceKm != null ? x.distanceKm.toFixed(1) + ' km' : '—', p: A.time(x.pArrival, true) + '.' + String(new Date(x.pArrival).getUTCMilliseconds()).padStart(3, '0').slice(0, 1),
@@ -329,7 +350,9 @@ class Component extends DCLogic {
       liveStyle: CHIP + (s.live === 'SUBSCRIBED' ? 'background: #E7F4EA; color: #1E6B34' : 'background: #FFF1D6; color: #7A4A00'),
       busy: s.busy, question: s.question, onQuestion: (e) => this.setState({ question: e.target.value }),
       asking: s.asking, askLabel: s.asking ? 'Thinking…' : 'Ask', ask: () => this.ask(),
-      answer: a ? { text: a.answer, source: a.source, sources: (a.sources || []).map((x) => x.code).join(', ') || '—',
+      answer: a ? { text: a.answer, source: a.source && a.source.indexOf('template') === 0 ? 'template from the engine values' : 'Gemini · ' + a.source,
+        sources: (a.sources || []).map((x) => x.code).join(', ') || '—', note: a.confidenceNote || '',
+        followUps: (a.followUps || []).map((q) => ({ text: q, ask: () => { this.setState({ question: q }); setTimeout(() => this.ask(), 0); } })),
         up: () => this.feedback('up'), down: () => this.feedback('down'), isUp: String(a.feedback === 'up'), isDown: String(a.feedback === 'down'),
         thanks: a.feedback ? 'Thanks, noted.' : '' } : null,
       confirm: () => this.act('Event confirmed', () => A.rpc('confirm_event', { p_id: s.sel, p_level: null })),

@@ -133,7 +133,9 @@ return Component; })());</script>
 <label style="display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 700">Level
 <select value="{{level}}" onChange="{{onLevel}}" style="min-height: 38px; border: 1px solid #E3D6CB; border-radius: 10px; padding: 0 10px; font-family: inherit; font-size: 13px"><option value="3">3 – Noticeable</option><option value="4">4 – Strong</option><option value="5">5 – Dangerous</option></select></label>
 <button type="button" onClick="{{resetMsg}}" style="min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #E3D6CB; background: #FFFFFF; font-size: 12px; font-weight: 700">Reset text</button>
+<button type="button" onClick="{{aiDraft}}" disabled="{{drafting}}" title="DRAFT_PUBLIC_ALERT: calm EN/FR text from the event; you still review and send it" style="min-height: 38px; padding: 0 12px; border-radius: 10px; border: 0; background: #3D2E91; color: #FFFFFF; font-size: 12px; font-weight: 700">{{aiDraftLabel}}</button>
 </div>
+<sc-if value="{{aiNote}}"><div style="font-size: 12px; padding: 8px 10px; border-radius: 10px; background: #F7F3FF; color: #3D2E91">{{aiNote}}</div></sc-if>
 <div style="display: flex; flex-wrap: wrap; gap: 16px">
 <label style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #6B5A50">Message ({{langName}})
 <textarea rows="6" value="{{msg}}" onChange="{{onMsg}}" style="font-family: inherit; font-size: 14px; line-height: 1.5; color: #2A1D17; border: 1px solid #E3D6CB; border-radius: 12px; padding: 12px; resize: vertical"></textarea>
@@ -315,7 +317,19 @@ class Component extends DCLogic {
       langs: [['en', 'EN'], ['fr', 'FR']].map(([k, label]) => ({ label, on: String(s.lang === k), pick: () => this.setState({ lang: k }), style: segBtn(s.lang === k) })),
       langName: s.lang === 'fr' ? 'French' : 'English',
       level: String(s.level), onLevel: (e) => this.setState({ level: Number(e.target.value), edits: {} }),
-      resetMsg: () => this.setState({ edits: {} }),
+      resetMsg: () => this.setState({ edits: {}, aiNote: '' }),
+      drafting: !!s.drafting, aiDraftLabel: s.drafting ? 'Drafting…' : 'Draft with AI', aiNote: s.aiNote || '',
+      aiDraft: async () => {
+        if (!ev) return;
+        this.setState({ drafting: true });
+        try {
+          const r = await A.fn('draft-public-alert', { eventId: ev.id, zones: [...sel] });
+          const d = r.draft;
+          const src = r.source && r.source.indexOf('template') === 0 ? 'template from the engine values' + (r.rejected ? ' (AI answer rejected: ' + r.rejected + ')' : ' (AI unavailable)') : 'Gemini';
+          this.setState({ edits: { en: d.sms.en, fr: d.sms.fr }, aiNote: 'Draft by ' + src + (r.exercise ? ' · EXERCISE (simulation)' : '') + '. Title: ' + d.title.en + ' · Tips: ' + d.safety_tips.en.join(' ') + ' Review before sending: nothing is sent automatically.' });
+        } catch (e) { A.toast(e.message, 'error'); }
+        this.setState({ drafting: false });
+      },
       msg, onMsg: (e) => this.setState({ edits: { ...s.edits, [s.lang]: e.target.value } }),
       chars: msg.length, parts: seg.parts, partsNote: seg.gsm ? '' : ' · contains characters outside the SMS alphabet', partsStyle: 'font-weight: 600; color: ' + (seg.parts > 2 || !seg.gsm ? '#A12A1B' : '#6B5A50'),
       zones: s.zones.map((z) => {
