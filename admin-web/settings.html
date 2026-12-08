@@ -168,6 +168,7 @@ class Component extends DCLogic {
     const names = Object.fromEntries(s.zones.map((z) => [z.id, z.name]));
     const provider = c.smsProvider || 'mock';
     const lb = A.lowBandwidth();
+    const mapsRefused = A.mapsRefusedAt();
     return {
       integrations: [
         { name: 'Seismic station feed', detail: 'HTTPS ingest-station, one key per station · ' + online(stations) + ' of ' + stations.length + ' online · ' + readings(stations) + ' readings in 24 h · ' + lastSeen(stations), status: online(stations) ? 'Receiving' : 'Idle', style: online(stations) ? OK : SIM },
@@ -175,7 +176,7 @@ class Component extends DCLogic {
         { name: 'SMS gateway', detail: 'Provider: ' + provider + ' · keyword ' + (c.smsKeyword || 'FAKO') + ' · ' + (c.alertsLive ? 'LIVE: every subscriber can receive SMS' : 'test mode: only ' + (c.testNumbersConfigured || 0) + ' test number(s) can receive SMS'), status: provider === 'mock' ? 'Simulated' : c.alertsLive ? 'Live' : 'Test mode', style: provider === 'mock' ? SIM : c.alertsLive ? BAD : OK },
         { name: 'USSD menu', detail: 'ussd-webhook (zone → level → sound → signs → send), same format as USSD aggregators', status: 'Simulated', style: SIM },
         { name: 'AI agent', detail: 'Gemini ' + (c.aiModel || '') + ' · explains results, never computes them · template text when unavailable', status: c.aiConfigured ? 'Connected' : 'Templates only', style: c.aiConfigured ? OK : SIM },
-        { name: 'Google Maps + deck.gl', detail: 'Maps JavaScript API with a deck.gl HeatmapLayer · key in Supabase secrets', status: c.googleMapsKey ? 'Active' : 'No key', style: c.googleMapsKey ? OK : BAD },
+        { name: 'Google Maps + deck.gl', detail: 'Maps JavaScript API with a deck.gl HeatmapLayer · key in Supabase secrets' + (c.googleMapsKey && mapsRefused ? ' · Google refused this key ' + A.ago(mapsRefused) + ' (Maps JavaScript API not enabled, billing missing, or this site not an allowed referrer). The maps show OpenStreetMap until it is fixed.' : c.googleMapsKey ? '' : ' · the maps show OpenStreetMap'), status: !c.googleMapsKey ? 'No key' : mapsRefused ? 'Refused by Google' : 'Active', style: c.googleMapsKey && !mapsRefused ? OK : BAD },
         { name: 'Reporter verification', detail: c.reporterVerification === 'mock' ? 'Demo mode: app reports carry the phone number (no SMS code yet). SMS and USSD use the sender number.' : 'Phone numbers verified by SMS code', status: c.reporterVerification === 'mock' ? 'Demo' : 'Verified', style: c.reporterVerification === 'mock' ? SIM : OK }
       ],
       lb: String(lb), autoNote: navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || '')) ? 'A slow connection was detected.' : '',

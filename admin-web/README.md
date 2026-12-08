@@ -15,7 +15,7 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 | `inbox.html` | Full data inbox (stations, seismoscopes, reports) with report detail |
 | `events.html` | Correlated events: station arrivals, seismoscopes, answers by neighbourhood |
 | `sensors.html` | Sensor network health and coverage gap |
-| `alerts.html` | Alert thresholds, EN / FR / Pidgin composer, history |
+| `alerts.html` | Alert thresholds, EN / FR composer, history |
 | `settings.html` | Integrations, low-bandwidth options, team |
 
 ## How it is built
@@ -23,9 +23,35 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 - Each page holds its HTML template and its logic (`class Component`, `renderVals()` returns the data shown).
 - `assets/fako-runtime.js` is a tiny dependency-free runtime: `{{holes}}`, `<sc-for>`, `<sc-if>`, events and shared components (`Sidebar`, `ReportDetail`).
 - Data comes from Supabase only: database RPCs and Edge Functions through `assets/fako-api.js`, live updates through Realtime (or a 60 s poll in low-bandwidth mode). No page holds sample arrays any more.
-- `assets/fako-live.js`: provenance badges and SIM tags, fresh-row highlights, and `<fako-map>` (Google Maps + deck.gl `HeatmapLayer` when a key is configured in Supabase secrets and Google accepts it; OpenStreetMap tiles + the same deck.gl layers when there is no key or Google refuses it, e.g. `ApiNotActivatedMapError`; a schematic SVG only in low-bandwidth mode).
+- `assets/fako-live.js`: provenance badges and SIM tags, fresh-row highlights, and `<fako-map>` (see "The map" below).
 - "Ask the AI" calls the `ask-ai` Edge Function; answers cite event codes and can be rated.
 - The Inter font loads from Google Fonts when online; offline, the system font is used.
+
+## The map (`<fako-map>`, Monitor and Sensors)
+
+1. **OpenStreetMap** appears first, drawn by Leaflet: plain images and SVG, no WebGL, no key. If `tile.openstreetmap.org` keeps failing, CARTO's copy of OpenStreetMap takes over.
+2. **Google Maps** replaces it once Google accepts the browser key. Google is checked on a hidden map, so a refused key never shows Google's grey "Oops! Something went wrong" box, and the 2 MB deck.gl bundle (heatmap over Google) is only downloaded when Google works. A refusal is remembered for 10 minutes in the tab; a new tab checks again.
+3. **Schematic SVG** while loading, in low-bandwidth mode, or when no map library or tile server can be reached.
+
+The badge in the top-left corner says which map is shown and why (e.g. `OpenStreetMap · Google Maps refused the key`). Settings → Integrations shows "Refused by Google" when this browser saw a refusal.
+
+The page builds one map and keeps it across re-renders. (The runtime used to replace the `<fako-map>` element whenever a banner appeared above it. Each replacement built a new map, until Chrome dropped the oldest WebGL contexts and the map went blank.)
+
+Map libraries load from cdnjs, then jsDelivr, then unpkg, with the same SRI hash.
+
+### Turning on Google Maps
+
+Google currently refuses the key with `ApiNotActivatedMapError`: the Maps JavaScript API is not enabled in the key's Google Cloud project. In [Google Cloud Console](https://console.cloud.google.com/), in the project that owns the key:
+
+1. **Billing → Link a billing account.** Google requires one for Maps, even within the monthly free usage.
+2. **APIs & Services → Library → Maps JavaScript API → Enable.**
+3. **APIs & Services → Credentials → the key:**
+   - **Application restrictions → Websites**: `https://fako-watch-admin-web.vercel.app/*`, `http://localhost:8000/*`, and for Vercel previews `https://*-<your-vercel-team>.vercel.app/*`
+   - **API restrictions → Restrict key → Maps JavaScript API**
+4. The key stays in the Supabase secret `GOOGLE_MAPS_BROWSER_KEY`. Nothing to change in this folder.
+5. Open the dashboard in a **new tab**. The badge should read `Google Maps · deck.gl`.
+
+Other errors in the browser console: `RefererNotAllowedMapError` means step 3 is missing the address you are on. `BillingNotEnabledMapError` means step 1 is missing. `InvalidKeyMapError` means the secret holds a wrong key.
 
 ## Sign-in (Supabase Auth)
 
@@ -62,4 +88,3 @@ The panel follows `simulation_runs.steps` with Realtime. A SIMULATION banner sho
 ## To fill in
 
 - `[USSD CODE]`, `[AI PROVIDER]`, `[UNIVERSITY / INSTITUTE]` in `settings.html`
-- Have the Pidgin alert text checked by a native speaker

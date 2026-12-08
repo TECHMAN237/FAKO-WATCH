@@ -113,7 +113,7 @@ python scripts/replay_seismic.py --endpoint https://zxcqrrzeygbhdfaqflrj.supabas
 | Push | Alerts go to the app inbox (`app_messages`) | The mobile backend adds device registration and Expo push |
 | Reporter identity | `REPORTER_VERIFICATION=mock` (app sends its phone) | Phone sign-in with SMS code (mobile backend), then `REPORTER_VERIFICATION=otp` |
 | AI | Gemini `gemini-flash-lite-latest` (`gemini-2.5-flash` is no longer available to new keys) | — (templates are used when Gemini fails or an answer fails the checks) |
-| Maps | `GOOGLE_MAPS_BROWSER_KEY` secret, served by `get-config` | Restrict the key to the Vercel domain in Google Cloud |
+| Maps | `GOOGLE_MAPS_BROWSER_KEY` secret, served by `get-config`. Google currently refuses the key (`ApiNotActivatedMapError`), so the dashboard shows OpenStreetMap | In the key's Google Cloud project: link a billing account, enable **Maps JavaScript API**, and restrict the key to the dashboard's addresses (steps in `admin-web/README.md`) |
 
 ## Data rules
 
