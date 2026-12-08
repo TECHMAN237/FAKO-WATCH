@@ -504,7 +504,9 @@ class Component extends DCLogic {
             style: 'padding: 1px 7px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; ' + (same ? 'background: #E7F4EA; color: #1E6B34' : 'background: #FFF1D6; color: #7A4A00') + (t.template ? '; outline: 1px dashed #6B5A50' : '') };
         }),
         summary: last.summary || (r.conclusion && r.conclusion.aiSummary) || 'No AI summary yet.',
-        flags: (last.flags || (r.conclusion && r.conclusion.flags) || []).slice(0, 6), hasFlags: (last.flags || (r.conclusion && r.conclusion.flags) || []).length > 0,
+        // Analysis flags are objects ({ text, … }); the event's own flags are strings.
+        flags: (last.flags || (r.conclusion && r.conclusion.flags) || []).map((f) => (typeof f === 'string' ? f : (f && (f.text || f.label)) || '')).filter(Boolean).slice(0, 6),
+        hasFlags: (last.flags || (r.conclusion && r.conclusion.flags) || []).length > 0,
         templateNote: tpl ? tpl + ' of the last ' + an.length + ' analyses used the template (AI unavailable): they count, and are shown with a dashed outline.' : '',
         sources: [[r.sources && r.sources.stations, 'station(s)', ''],
           [r.sources && r.sources.seismoscopes, 'seismoscope(s)', ((r.sources && r.sources.seismoscopeProvenance) || []).filter(Boolean).join(' · ')],
@@ -727,7 +729,8 @@ class Component extends DCLogic {
         when: A.dateTime(a.createdAt), event: a.eventCode || 'Manual', kind: a.kind.replace('_', ' ') + ' L' + a.level,
         tag: a.demo ? 'DEMO' : isExercise(a) ? 'EXERCISE' : a.provenance === 'simulator' ? 'SIM' : '', critical: a.severity === 'critical',
         zones: zoneList(a.zones), channels: (a.channels || []).join(' · '), status: a.status.replace('_', ' '), statusStyle: CHIP + (ST[a.status] || ''),
-        delivered: a.status === 'sent' ? a.delivered + ' / ' + a.recipients + (a.smsDelivered ? ' · ' + a.smsDelivered + ' SMS confirmed' : '') + (a.smsFailed ? ' · ' + a.smsFailed + ' failed' : '') : '—',
+        // Online alerts show their per-channel line below; SMS-era alerts keep "delivered / recipients".
+        delivered: a.online ? '' : a.status === 'sent' ? a.delivered + ' / ' + a.recipients + (a.smsDelivered ? ' · ' + a.smsDelivered + ' SMS confirmed' : '') + (a.smsFailed ? ' · ' + a.smsFailed + ' failed' : '') : '—',
         by: byOf(a),
         danger: a.severity === 'danger',
         phones: a.deliveries ? channelStats(a.deliveries) : '',

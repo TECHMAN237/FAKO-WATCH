@@ -26,7 +26,9 @@
   /** Calls an Edge Function with the signed-in user's token. Errors: { error: { code, message } }. */
   async function fn(name, body, method) {
     var s = (await client().auth.getSession()).data.session;
-    var res = await fetch(FN + '/' + name, {
+    // forceFunctionRegion (query, so no extra CORS header): run the function in the database's region.
+    var region = cfg.functionsRegion ? '?forceFunctionRegion=' + encodeURIComponent(cfg.functionsRegion) : '';
+    var res = await fetch(FN + '/' + name + region, {
       method: method || 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s ? s.access_token : '') },
       body: method === 'GET' ? undefined : JSON.stringify(body || {})

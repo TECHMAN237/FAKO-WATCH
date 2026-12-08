@@ -402,16 +402,20 @@ function criteriaVals(c) {
   const ys = pts.map((v) => 16 - Math.max(0, Math.min(100, v)) / 100 * 14);
   const mark = (k) => (k.ok ? '✓ ' : '✗ ') + k.label;
   const checks = (c.checks || []);
+  // A pending recommendation stays "ready" even if the live numbers change later (a person decides); sent / dismissed show as such.
+  const st = c.recStatus;
+  const ready = st === 'pending' || (!st && c.ready);
+  const badge = st === 'sent' ? 'Alert sent' : st === 'dismissed' ? 'Recommendation dismissed' : ready ? 'Recommendation ready' : 'Recommendation: not yet';
   return {
     hasCriteria: true, noCriteria: false, critN: c.analyses,
     sparkPoints: xs.map((x, i) => x.toFixed(1) + ',' + ys[i].toFixed(1)).join(' '),
     sparkLastX: xs.length ? xs[xs.length - 1].toFixed(1) : 0, sparkLastY: ys.length ? ys[ys.length - 1].toFixed(1) : 0,
     sparkLabel: 'Confidence trend over the last analyses: ' + pts.map((v) => v + '%').join(', '),
-    recBadge: c.ready ? 'Recommendation ready' : 'Recommendation: not yet',
+    recBadge: badge,
     recBadgeStyle: 'padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; text-decoration: none; white-space: nowrap; ' +
-      (c.ready ? 'background: #E7F4EA; color: #1E6B34' : 'background: #F4ECE5; color: #6B5A50'),
+      (ready || st === 'sent' ? 'background: #E7F4EA; color: #1E6B34' : 'background: #F4ECE5; color: #6B5A50'),
     critChecks: checks.filter((k) => ['analyses', 'confidence', 'agreement'].includes(k.key)).map(mark).join(' · '),
-    critTitle: (c.ready ? 'Recommendation ready: open Alerts → Recommended alerts. ' : 'Recommendation criteria: ') + checks.map(mark).join(' · ')
+    critTitle: (ready ? 'Recommendation ready: open Alerts → Recommended alerts. ' : st ? 'Recommendation ' + st + '. ' : 'Recommendation criteria: ') + checks.map(mark).join(' · ')
   };
 }
 // The AI card's "AI analysis" / "Ask the AI" switch.
@@ -522,8 +526,10 @@ class Component extends DCLogic {
         eventId ? A.rpc('get_event', { p_id: eventId }) : null,
         eventId ? FakoAuth.client().from('events').select('run_id, simulated').eq('id', eventId).maybeSingle().then((r) => r.data) : null,
         // Recommendation criteria (deterministic, SQL recommendation_criteria): analyses count, trend, checklist.
-        eventId ? A.rpc('recommendation_criteria', { p_event: eventId }).catch(() => null) : null
-      ])).then(([event, meta, criteria]) => this.setState({ event, eventMeta: meta, criteria, loaded: { ...this.state.loaded, event: true } })),
+        eventId ? A.rpc('recommendation_criteria', { p_event: eventId }).catch(() => null) : null,
+        // Once created, a recommendation stays until a person decides: the badge follows its status, not only the live criteria.
+        eventId ? FakoAuth.client().from('alert_recommendations').select('status').eq('event_id', eventId).maybeSingle().then((r) => r.data, () => null) : null
+      ])).then(([event, meta, criteria, rec]) => this.setState({ event, eventMeta: meta, criteria: criteria ? { ...criteria, recStatus: rec ? rec.status : null } : null, loaded: { ...this.state.loaded, event: true } })),
       lb ? Promise.resolve() : A.rpc('get_map_layer', { p_event_id: null, p_from: new Date(now - 3600000).toISOString(), p_to: new Date(now + 3600000).toISOString() })
         .then((map) => this.setState({ map }))
     ];

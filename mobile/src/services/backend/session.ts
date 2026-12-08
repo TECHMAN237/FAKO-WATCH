@@ -1,4 +1,4 @@
-import { FUNCTIONS_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, fetchWithTimeout } from './config';
+import { FUNCTIONS_REGION, FUNCTIONS_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, fetchWithTimeout } from './config';
 
 /**
  * Supabase Auth session shared by every backend call (docs/mobile-api.md §1–§2).
@@ -176,6 +176,8 @@ export async function callFunction<T>(name: string, options: CallOptions = {}): 
           headers: {
             apikey: SUPABASE_PUBLISHABLE_KEY,
             'Content-Type': 'application/json',
+            // Run the function next to the database (danger alerts: faster HTTPS check and acks).
+            'x-region': FUNCTIONS_REGION,
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: method === 'POST' ? JSON.stringify(options.body ?? {}) : undefined,

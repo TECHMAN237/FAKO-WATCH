@@ -84,9 +84,9 @@ export interface SimParams {
 
 export const DEFAULT_PARAMS: SimParams = {
   scenario: 'synthetic', preset: 'east_flank', epicenter: null, depthKm: null, level: 3, xbEventRef: null,
-  // Reports arrive 15–30 s after the origin, then 5 late ones every 6 s (36–60 s): a default run (10 s lead) ends in
-  // about 85 s with fusion and the AI analyses.
-  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 30, lateReports: 5,
+  // Reports arrive 15–30 s after the origin, then 6 late ones every 6 s (36–66 s): a default run (10 s lead) ends in
+  // about 100 s with fusion and the AI analyses.
+  includeWokwi: true, includeReports: true, nReports: 20, fakeRatio: 0.15, allowVirtual: true, leadS: 10, reportWindowS: 30, lateReports: 6,
 };
 /** Late reports start this long after the report window and are this far apart (≥ the 5 s gap between AI analyses). */
 export const LATE_START_S = 6;

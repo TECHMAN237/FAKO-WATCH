@@ -11,8 +11,12 @@ import { rateLimit } from '../_shared/mobile/limits.ts';
 import { testNumbers } from '../_shared/smsadapter.ts';
 import { fieldErrors, z } from '../_shared/schemas.ts';
 
-// No body; only an optional client marker in the query string (validated, ignored otherwise).
-const Query = z.object({ reason: z.enum(['start', 'resume', 'reconnect', 'interval', 'manual']).optional() }).strict();
+// No body; only an optional client marker in the query string (validated, ignored otherwise). forceFunctionRegion is
+// Supabase's regional invocation (run next to the database).
+const Query = z.object({
+  reason: z.enum(['start', 'resume', 'reconnect', 'interval', 'manual']).optional(),
+  forceFunctionRegion: z.string().regex(/^[a-z]{2}-[a-z]+-\d$/).optional(),
+}).strict();
 
 serve(async (req) => {
   if (req.method !== 'GET') throw new HttpError(405, 'method_not_allowed');

@@ -11,6 +11,13 @@ export const SUPABASE_PUBLISHABLE_KEY =
 export const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
 export const REST_URL = `${SUPABASE_URL}/rest/v1`;
 
+/**
+ * Region the Edge Functions run in (Supabase regional invocation, `x-region` header): the database's region. Measured
+ * from Cameroon, default routing ran them in sa-east-1 (about 0.5 s per database call, 1.2–2 s per alerts-active
+ * check); pinned next to the database, about 0.5 s per call.
+ */
+export const FUNCTIONS_REGION = process.env.EXPO_PUBLIC_FUNCTIONS_REGION || 'eu-west-1';
+
 /** Abort a request that hangs (bad mobile network) so the offline queue can take over. */
 export async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 20_000): Promise<Response> {
   const controller = new AbortController();

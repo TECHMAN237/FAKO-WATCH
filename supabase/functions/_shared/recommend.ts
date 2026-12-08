@@ -188,9 +188,12 @@ async function activeAlertRule() {
 
 /** actor null = automatic mode (the system). */
 export async function sendRecommendation(input: SendInput, actor: Actor | null): Promise<Row> {
-  const { data: rec } = await db().from('alert_recommendations').select('*').eq('id', input.recommendationId).maybeSingle();
-  if (!rec) throw new HttpError(404, 'not_found', undefined, 'No such recommendation.');
-  const { data: ev } = await db().from('events').select('id, code, level, confidence, status, analyst_override, run_id, affected_zones, origin_time').eq('id', rec.event_id).single();
+  // One query for the recommendation and its event (the send path is latency-critical: "Send alert" → alarm).
+  const { data: rec } = await db().from('alert_recommendations')
+    .select('*, event:events(id, code, level, confidence, status, analyst_override, run_id, affected_zones, origin_time)')
+    .eq('id', input.recommendationId).maybeSingle();
+  if (!rec || !rec.event) throw new HttpError(404, 'not_found', undefined, 'No such recommendation.');
+  const ev = rec.event as Row;
   const exercise = !!(rec.is_exercise || ev.run_id);
   const refusal = checkSendAllowed({
     status: rec.status, system: actor === null, analystConfirmed: !!(ev.analyst_override && ev.status === 'confirmed'),
@@ -218,11 +221,14 @@ export async function sendRecommendation(input: SendInput, actor: Actor | null):
   if (chRefusal) throw new HttpError(chRefusal.status, chRefusal.code, undefined, chRefusal.message);
 
   const sent = await createDangerAlert({ ev, exercise, level: ev.level, zones, channels, messages, actor, recommendationId: rec.id });
+  // Delivered already (the fan-out committed); the bookkeeping runs in parallel.
   const now = new Date().toISOString();
-  await db().from('alert_recommendations').update({ status: 'sent', alert_id: sent.alertId, decided_by: actor?.id ?? null, decided_at: now, updated_at: now }).eq('id', rec.id);
-  await rpc('audit', { p_action: 'recommendation_sent', p_target_type: 'alert', p_target: sent.alertId, p_actor: actor?.id ?? null,
-    p_details: { recommendationId: rec.id, eventId: ev.id, eventCode: ev.code, exercise, zones, channels, mode: actor ? 'ai_recommended' : 'automatic', devices: sent.push.devices } }).catch(() => undefined);
-  await logSent(ev, exercise, actor, sent);
+  await Promise.all([
+    db().from('alert_recommendations').update({ status: 'sent', alert_id: sent.alertId, decided_by: actor?.id ?? null, decided_at: now, updated_at: now }).eq('id', rec.id),
+    rpc('audit', { p_action: 'recommendation_sent', p_target_type: 'alert', p_target: sent.alertId, p_actor: actor?.id ?? null,
+      p_details: { recommendationId: rec.id, eventId: ev.id, eventCode: ev.code, exercise, zones, channels, mode: actor ? 'ai_recommended' : 'automatic', devices: sent.push.devices } }).catch(() => undefined),
+    logSent(ev, exercise, actor, sent),
+  ]);
   return { ...sent, recommendationId: rec.id };
 }
 
@@ -240,19 +246,20 @@ async function createDangerAlert(c: CreateDanger) {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + EXPIRES_MS).toISOString();
   const sms = c.channels.includes('sms');
-  const { data: alert, error } = await db().from('alerts').insert({
-    event_id: c.ev.id, kind: 'alert', level: c.level, confidence: c.ev.confidence, zones: c.zones,
+  // The id is chosen here so the payload is built before the insert: insert + fan-out = two database calls.
+  const alertId = crypto.randomUUID();
+  const payload = buildDangerPayload({ alertId, level: c.level, exercise: c.exercise, eventId: c.ev.id, expiresAt, messages: c.messages });
+  const { error } = await db().from('alerts').insert({
+    id: alertId, event_id: c.ev.id, kind: 'alert', level: c.level, confidence: c.ev.confidence, zones: c.zones,
     channels: c.channels, messages: { en: c.messages.sms.en, fr: c.messages.sms.fr }, message: c.messages.sms.en,
     status: sms ? 'queued' : 'sent', sent_at: sms ? null : now.toISOString(), severity: 'danger', auto: c.actor === null,
     sent_by: c.actor?.id ?? null, approved_by: c.actor?.id ?? null, approved_at: c.actor ? now.toISOString() : null,
-    expires_at: expiresAt, recommendation_id: c.recommendationId, provenance: c.exercise ? 'simulator' : 'device',
-  }).select('*').single();
+    expires_at: expiresAt, recommendation_id: c.recommendationId, provenance: c.exercise ? 'simulator' : 'device', payload,
+  });
   if (error) throw new Error(`alerts insert: ${error.message}`);
-  const payload = buildDangerPayload({ alertId: alert.id, level: c.level, exercise: alert.exercise ?? c.exercise, eventId: c.ev.id, expiresAt, messages: c.messages });
-  await db().from('alerts').update({ payload }).eq('id', alert.id);
   // checkSendAllowed already refused a real alert without ALERTS_LIVE, so a real one here goes to its zones.
-  const push = await rpc<{ users: number; devices: number }>('danger_alert_fanout', { p_alert_id: alert.id, p_payload: payload, p_push: c.channels.includes('push'), p_test_only: false });
-  return { alertId: alert.id as string, exercise: !!(alert.exercise ?? c.exercise), zones: c.zones, channels: c.channels, push, sms, expiresAt, sentAt: now.toISOString() };
+  const push = await rpc<{ users: number; devices: number }>('danger_alert_fanout', { p_alert_id: alertId, p_payload: payload, p_push: c.channels.includes('push'), p_test_only: false });
+  return { alertId, exercise: c.exercise, zones: c.zones, channels: c.channels, push, sms, expiresAt, sentAt: now.toISOString() };
 }
 
 async function logSent(ev: Row, exercise: boolean, actor: Actor | null, sent: { alertId: string; channels: Channel[]; push: { devices: number } }) {
@@ -270,27 +277,31 @@ export interface ComposeInput { eventId: string; level: number; zones: string[];
  * analyst-confirmed event; a real alert also needs ALERTS_LIVE=true and typing SEND; a critical level needs an admin).
  */
 export async function sendComposed(input: ComposeInput, actor: Actor): Promise<Row> {
-  const { data: ev } = await db().from('events').select('id, code, level, confidence, status, analyst_override, run_id, affected_zones, origin_time').eq('id', input.eventId).maybeSingle();
+  const [{ data: ev }, { data: rule }, { data: zoneRows }] = await Promise.all([
+    db().from('events').select('id, code, level, confidence, status, analyst_override, run_id, affected_zones, origin_time').eq('id', input.eventId).maybeSingle(),
+    db().from('alert_rules').select('critical_level, critical_confidence').eq('active', true).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+    db().from('zones').select('id, name'),
+  ]);
   if (!ev) throw new HttpError(404, 'not_found', undefined, 'No such event.');
   const exercise = !!ev.run_id;
   const refusal = checkSendAllowed({ status: 'pending', system: false, analystConfirmed: !!(ev.analyst_override && ev.status === 'confirmed'),
     exercise, alertsLive: env('ALERTS_LIVE', 'false') === 'true', confirm: input.confirm });
   if (refusal) throw new HttpError(refusal.status, refusal.code, undefined, refusal.message);
-  const { data: rule } = await db().from('alert_rules').select('critical_level, critical_confidence').eq('active', true).order('updated_at', { ascending: false }).limit(1).maybeSingle();
   if (input.level >= (rule?.critical_level ?? 5) && ev.confidence >= (rule?.critical_confidence ?? 90) && actor.role !== 'admin') {
     throw new HttpError(403, 'admin_required', undefined, 'A critical alert can only be sent by an administrator.');
   }
   const channels = normalizeChannels(input.channels);
   const chRefusal = checkChannels({ channels, exercise, smsEnabled: smsAlertsEnabled() });
   if (chRefusal) throw new HttpError(chRefusal.status, chRefusal.code, undefined, chRefusal.message);
-  const { data: zoneRows } = await db().from('zones').select('id, name');
   const zoneNames = input.zones.map((id) => zoneRows?.find((z) => z.id === id)?.name ?? id);
   const t = templateDraft(input.level, zoneNames, exercise);
   const messages: DraftMessage = { title: t.title, body: { en: input.text.en, fr: input.text.fr }, sms: { en: input.text.en, fr: input.text.fr }, safety_tips: t.safety_tips };
   const sent = await createDangerAlert({ ev, exercise, level: input.level, zones: input.zones, channels, messages, actor, recommendationId: null });
-  await rpc('audit', { p_action: 'alert_composed_sent', p_target_type: 'alert', p_target: sent.alertId, p_actor: actor.id,
-    p_details: { eventId: ev.id, eventCode: ev.code, exercise, level: input.level, zones: input.zones, channels, devices: sent.push.devices } }).catch(() => undefined);
-  await logSent({ ...ev, level: input.level }, exercise, actor, sent);
+  await Promise.all([
+    rpc('audit', { p_action: 'alert_composed_sent', p_target_type: 'alert', p_target: sent.alertId, p_actor: actor.id,
+      p_details: { eventId: ev.id, eventCode: ev.code, exercise, level: input.level, zones: input.zones, channels, devices: sent.push.devices } }).catch(() => undefined),
+    logSent({ ...ev, level: input.level }, exercise, actor, sent),
+  ]);
   return sent;
 }
 

@@ -178,7 +178,7 @@
     '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 50px">',
     '<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #4A3D36">Count <input type="number" min="0" max="40" value="{{f.nReports}}" onChange="{{setCount}}" style="width: 64px; min-height: 34px; box-sizing: border-box; border: 1px solid #E3D6CB; border-radius: 8px; padding: 0 8px; font-family: inherit; font-size: 13px"></label>',
     '<span style="font-size: 12px; font-weight: 600; color: #4A3D36">Fakes</span><sc-for list="{{fakes}}" as="k"><button onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>',
-    '<span style="flex-basis: 100%; font-size: 11px; color: #6B5A50">Synthetic runs add 5 late reports (one every 6 s) in towns already confirmed: the AI re-reads the settled event, as the recommendation needs 4 agreeing analyses.</span>',
+    '<span style="flex-basis: 100%; font-size: 11px; color: #6B5A50">Synthetic runs add 6 late reports (one every 6 s) in towns already confirmed: the AI re-reads the settled event, as the recommendation needs 4 agreeing analyses.</span>',
     '</div>',
     '</sc-if>',
     '<div style="display: flex; align-items: center; gap: 10px"><button aria-pressed="{{f.allowVirtual}}" onClick="{{toggleVirtual}}" style="{{virtualSw}}"><span style="' + KNOB + '"></span></button>',

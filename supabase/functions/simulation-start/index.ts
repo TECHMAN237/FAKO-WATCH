@@ -247,7 +247,8 @@ async function execute(runId: string, code: string, plan: SimPlan, p: SimParams,
     // Never rejects; writes nothing on a run stopped meanwhile.
     const aiDone = (async () => {
       try {
-        const ai = await callFunction('explain-event', { eventId: main.id, force: false });
+        // The run's final analysis (as after a Stop): the AI re-reads the event's final state once more.
+        const ai = await callFunction('explain-event', { eventId: main.id, force: true, final: true, trigger: 'final' });
         if (!(await isStopped(runId))) await step(runId, 'ai_summary', `AI summary ready (${ai?.source ?? 'n/a'})`, { summary: ai?.summary ?? null, source: ai?.source ?? null });
       } catch (e) {
         if (!(await isStopped(runId))) await step(runId, 'ai_summary', `AI summary failed: ${e instanceof Error ? e.message : String(e)}`, {}, 'warn');
