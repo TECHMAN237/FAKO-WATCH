@@ -6,6 +6,8 @@
 <title>Fako Watch – Sensor network</title>
 <link rel="icon" href="assets/fakowatch-icon.png" type="image/png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/components.css">
 <style>
 body{margin:0;background:#FBF6F1}
 a{color:#B23F0A}a:hover{color:#8A2F06}
@@ -20,17 +22,19 @@ button{font-family:inherit;cursor:pointer}
 <script src="assets/fako-runtime.js"></script>
 <script type="text/x-dc-template" id="tpl-Sidebar">
 
-<nav aria-label="Main" style="font-family: Inter, system-ui, sans-serif; width: 88px; min-height: 900px; box-sizing: border-box; background: #2A1D17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0">
-<a href="index.html" aria-label="Fako Watch home" style="display: flex; padding: 4px"><img src="assets/fakowatch-icon.png" alt="Fako Watch" width="59" height="30" style="display:block;object-fit:contain"></a>
-<div style="height: 14px"></div>
+<div class="sidebar" style="font-family: Inter, system-ui, sans-serif; background: #2A1D17">
+<a href="index.html" aria-label="Fako Watch home" class="sidebar-logo"><img src="assets/fakowatch-icon.png" alt="Fako Watch" width="59" height="30" style="display:block;object-fit:contain"></a>
+<nav aria-label="Main" class="sidebar-nav">
 <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
-<a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
+<a href="{{it.href}}" class="sidebar-item" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
 </sc-for>
-<div style="flex: 1"></div>
+</nav>
+<div class="sidebar-footer">
 <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
 <div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="{{userEmail}}">{{initials}}</div>
 <button type="button" onClick="{{signOut}}" title="Sign out of Fako Watch" style="width: 72px; padding: 8px 0 2px; border: 0; border-radius: 12px; background: transparent; color: #D9C9BE; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9C9BE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H9"></path></svg>Sign out</button>
-</nav>
+</div>
+</div>
 </script>
 <script>__dcRegister('Sidebar', document.getElementById('tpl-Sidebar').textContent, (function () {
 class Component extends DCLogic {
@@ -38,7 +42,7 @@ class Component extends DCLogic {
     const active = this.props.active ?? 'monitor';
     const defs = [
       ['monitor', 'Monitor', 'index.html', 'M2 12h4l3-8 4 16 3-8h6'],
-      ['inbox', 'Inbox', 'inbox.html', 'M4 4h16v12H4zM4 12h5l2 3h2l2-3h5'],
+      ['inbox', 'Sources', 'inbox.html', 'M4 4h16v12H4zM4 12h5l2 3h2l2-3h5'],
       ['events', 'Events', 'events.html', 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v4l3 2'],
       ['sensors', 'Sensors', 'sensors.html', 'M12 3 3 20h18zM10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
       ['alerts', 'Alerts', 'alerts.html', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
@@ -49,7 +53,7 @@ class Component extends DCLogic {
       return {
         label, href, d,
         stroke: on ? '#F7935B' : '#D9C9BE',
-        style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
+        style: 'width: 72px; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
       };
     });
     return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut() };
@@ -58,9 +62,9 @@ class Component extends DCLogic {
 
 return Component; })());</script>
 <script type="text/x-dc-template" id="tpl-Root">
+<div class="app-shell" style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
 
-<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
-<div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="sensors" hint-size="88px,900px"></dc-import></div>
+<div class="sidebar-col" style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="sensors" hint-size="88px,900px"></dc-import></div>
 <main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
 <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
 <div>

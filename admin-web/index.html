@@ -7,13 +7,17 @@
 <link rel="icon" href="assets/fakowatch-icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/components.css">
 <style>
 body{margin:0;background:#FBF6F1}
 a{color:#B23F0A}a:hover{color:#8A2F06}
 button{font-family:inherit;cursor:pointer}
 </style>
 </head>
-<body>
+<body class="monitor">
+<div class="monitor-bg" aria-hidden="true"></div>
+<div class="monitor-overlay" aria-hidden="true"></div>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script src="assets/auth-config.js"></script>
@@ -92,7 +96,7 @@ class Component extends DCLogic {
     };
     const r = this.props.report ?? sample;
     const chip = 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; ';
-    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Review: 'background: #FFF1D6; color: #7A4A00', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B' };
+    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B' };
     const lv = { Light: 'background: #E7F4EA; color: #1E6B34', Moderate: 'background: #FFF1D6; color: #7A4A00', Strong: 'background: #C9480E; color: #FFFFFF', Severe: 'background: #A3271B; color: #FFFFFF' };
     const checks = (r.checks || []).map((c) => ({ ...c, flag: !c.ok, style: 'display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.4; ' + (c.ok ? 'background: #F2F8F3; color: #1F3B27' : 'background: #FFF1D6; color: #6E4300') }));
     return {
@@ -109,17 +113,19 @@ class Component extends DCLogic {
 return Component; })());</script>
 <script type="text/x-dc-template" id="tpl-Sidebar">
 
-<nav aria-label="Main" style="font-family: Inter, system-ui, sans-serif; width: 88px; min-height: 900px; box-sizing: border-box; background: #2A1D17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0">
-<a href="index.html" aria-label="Fako Watch home" style="display: flex; padding: 4px"><img src="assets/fakowatch-icon.png" alt="Fako Watch" width="59" height="30" style="display:block;object-fit:contain"></a>
-<div style="height: 14px"></div>
+<div class="sidebar" style="font-family: Inter, system-ui, sans-serif; background: #2A1D17">
+<a href="index.html" aria-label="Fako Watch home" class="sidebar-logo"><img src="assets/fakowatch-icon.png" alt="Fako Watch" width="59" height="30" style="display:block;object-fit:contain"></a>
+<nav aria-label="Main" class="sidebar-nav">
 <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
-<a href="{{it.href}}" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
+<a href="{{it.href}}" class="sidebar-item" style="{{it.style}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{it.stroke}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>{{it.label}}</a>
 </sc-for>
-<div style="flex: 1"></div>
+</nav>
+<div class="sidebar-footer">
 <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #D9C9BE"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC27A"></span>Online</div>
 <div style="width: 40px; height: 40px; border-radius: 50%; background: #F26A1B; color: #2A1D17; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800" title="{{userEmail}}">{{initials}}</div>
 <button type="button" onClick="{{signOut}}" title="Sign out of Fako Watch" style="width: 72px; padding: 8px 0 2px; border: 0; border-radius: 12px; background: transparent; color: #D9C9BE; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9C9BE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H9"></path></svg>Sign out</button>
-</nav>
+</div>
+</div>
 </script>
 <script>__dcRegister('Sidebar', document.getElementById('tpl-Sidebar').textContent, (function () {
 class Component extends DCLogic {
@@ -127,7 +133,7 @@ class Component extends DCLogic {
     const active = this.props.active ?? 'monitor';
     const defs = [
       ['monitor', 'Monitor', 'index.html', 'M2 12h4l3-8 4 16 3-8h6'],
-      ['inbox', 'Inbox', 'inbox.html', 'M4 4h16v12H4zM4 12h5l2 3h2l2-3h5'],
+      ['inbox', 'Sources', 'inbox.html', 'M4 4h16v12H4zM4 12h5l2 3h2l2-3h5'],
       ['events', 'Events', 'events.html', 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v4l3 2'],
       ['sensors', 'Sensors', 'sensors.html', 'M12 3 3 20h18zM10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
       ['alerts', 'Alerts', 'alerts.html', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
@@ -138,7 +144,7 @@ class Component extends DCLogic {
       return {
         label, href, d,
         stroke: on ? '#F7935B' : '#D9C9BE',
-        style: 'width: 72px; padding: 10px 0; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
+        style: 'width: 72px; border-radius: 14px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: ' + (on ? '700' : '500') + '; background: ' + (on ? '#4A3329' : 'transparent') + '; color: ' + (on ? '#FFFFFF' : '#D9C9BE')
       };
     });
     return { items, initials: FakoAuth.initials(), userEmail: FakoAuth.email(), signOut: () => FakoAuth.signOut() };
@@ -148,21 +154,20 @@ class Component extends DCLogic {
 return Component; })());</script>
 <script type="text/x-dc-template" id="tpl-Root">
 
-<div style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; background: #FBF6F1; min-height: 100vh; display: flex; flex-wrap: wrap">
+<div class="app-shell" style="font-family: Inter, system-ui, sans-serif; color: #2A1D17; min-height: 100vh; display: flex; flex-wrap: wrap">
 
-<div style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="monitor" hint-size="88px,900px"></dc-import></div>
+<div class="sidebar-col" style="flex: 0 0 88px; background: #2A1D17"><dc-import name="Sidebar" active="monitor" hint-size="88px,900px"></dc-import></div>
 
-<main style="flex: 999 1 560px; min-width: 0; padding: 20px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<main class="monitor-main" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column">
 
 <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; justify-content: space-between">
 <div>
-<div style="font-size: 12px; font-weight: 600; color: #6B5A50; letter-spacing: 0.04em; text-transform: uppercase">Fako Watch · Civil Protection Buea</div>
-<h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800">Live monitor · Mount Cameroon</h1>
+<div style="font-size: 12px; font-weight: 600; color: #D9C9BE; letter-spacing: 0.04em; text-transform: uppercase">Fako Watch · Civil Protection Buea</div>
+<h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 800; color: #F5ECE6">Live monitor · Mount Cameroon</h1>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
 <a href="sensors.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2F8A4C"></span>Sensors 7/8 online</a>
 <a href="inbox.html" style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EFE4DA; font-size: 13px; font-weight: 600; color: #2A1D17; text-decoration: none">47 reports · 24h</a>
-<a href="inbox.html" style="padding: 8px 12px; border-radius: 999px; background: #FFF1D6; font-size: 13px; font-weight: 700; color: #7A4A00; text-decoration: none">5 pending review</a>
 <div role="group" aria-label="Language" style="display: inline-flex; border: 1px solid #EFE4DA; border-radius: 999px; overflow: hidden; background: #FFFFFF">
 <button style="border: 0; padding: 8px 12px; background: #2A1D17; color: #FFFFFF; font-size: 12px; font-weight: 700">EN</button>
 <button style="border: 0; padding: 8px 12px; background: #FFFFFF; color: #2A1D17; font-size: 12px; font-weight: 600">FR</button>
@@ -172,9 +177,9 @@ return Component; })());</script>
 </div>
 </header>
 
-<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<div class="monitor-grid" style="display: flex; flex-wrap: wrap; align-items: stretch">
 
-<section aria-label="Data inbox" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<section aria-label="Data inbox" class="glass-card" style="flex: 1 1 320px; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Data inbox</h2>
 <a href="inbox.html" style="font-size: 12px; font-weight: 700">Open full inbox</a>
@@ -217,7 +222,8 @@ return Component; })());</script>
 </div>
 </section>
 
-<section aria-label="Map" style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<div class="map-column" style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<section aria-label="Map" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Event map</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 6px">
@@ -229,45 +235,64 @@ return Component; })());</script>
 </div>
 <sc-if value="{{lowOff}}" hint-placeholder-val="{{ true }}">
 <div style="position: relative; border-radius: 16px; overflow: hidden; background: #E9F0EA">
-<svg viewBox="0 0 600 440" style="display: block; width: 100%; height: auto" role="img" aria-label="Map of Mount Cameroon with sensors, event zone and eyewitness heatmap">
+<svg viewBox="0 0 600 440" style="display: block; width: 100%; height: auto" role="img" aria-label="Map of Mount Cameroon showing terrain, coastline, towns, monitoring sensors and the selected event">
 <defs>
-<radialGradient id="heat" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#E5361B" stop-opacity="0.75"></stop><stop offset="55%" stop-color="#F26A1B" stop-opacity="0.35"></stop><stop offset="100%" stop-color="#F7B267" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="heat" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#E5361B" stop-opacity="0.42"></stop><stop offset="55%" stop-color="#F26A1B" stop-opacity="0.2"></stop><stop offset="100%" stop-color="#F7B267" stop-opacity="0"></stop></radialGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#D6E8F1"></stop><stop offset="100%" stop-color="#C2DCEA"></stop></linearGradient>
 </defs>
 <rect width="600" height="440" fill="#EAF0E6"></rect>
-<path d="M0 250 C 60 280 120 320 170 360 C 210 392 240 410 270 418 C 300 426 330 432 360 440 L0 440 Z" fill="#CFE3EE"></path>
-<path d="M470 440 C 490 400 520 380 560 372 C 580 368 600 366 600 366 L600 440 Z" fill="#CFE3EE"></path>
+<path d="M0 250 C 60 280 120 320 170 360 C 210 392 240 410 270 418 C 300 426 330 432 360 440 L0 440 Z" fill="url(#sea)"></path>
+<path d="M470 440 C 490 400 520 380 560 372 C 580 368 600 366 600 366 L600 440 Z" fill="url(#sea)"></path>
+<path d="M0 250 C 60 280 120 320 170 360 C 210 392 240 410 270 418 C 300 426 330 432 360 440" fill="none" stroke="#9FBECF" stroke-width="2"></path>
+<path d="M470 440 C 490 400 520 380 560 372 C 580 368 600 366 600 366" fill="none" stroke="#9FBECF" stroke-width="2"></path>
 <ellipse cx="228" cy="176" rx="210" ry="150" fill="#E4E2CF"></ellipse>
+<ellipse cx="228" cy="174" rx="186" ry="132" fill="none" stroke="#D3C7AC" stroke-width="1"></ellipse>
 <ellipse cx="228" cy="172" rx="160" ry="112" fill="#DCD3BC"></ellipse>
+<ellipse cx="227" cy="171" rx="136" ry="94" fill="none" stroke="#CBBDA0" stroke-width="1"></ellipse>
 <ellipse cx="226" cy="170" rx="110" ry="76" fill="#D2C2A6"></ellipse>
+<ellipse cx="226" cy="170" rx="86" ry="59" fill="none" stroke="#C3B08F" stroke-width="1"></ellipse>
 <ellipse cx="226" cy="170" rx="62" ry="42" fill="#C6AE8E"></ellipse>
+<ellipse cx="226" cy="170" rx="40" ry="27" fill="none" stroke="#B69D79" stroke-width="1"></ellipse>
 <ellipse cx="227" cy="172" rx="22" ry="15" fill="#B89878"></ellipse>
-<path d="M219 168 l8 -10 l8 10" fill="none" stroke="#6B4A33" stroke-width="2"></path>
-<text x="240" y="160" font-size="12" font-weight="700" fill="#4A3329" font-family="Inter, sans-serif">Fako summit · 4 040 m</text>
-<circle cx="320" cy="233" r="70" fill="url(#heat)"></circle>
-<circle cx="387" cy="213" r="52" fill="url(#heat)"></circle>
-<circle cx="345" cy="250" r="44" fill="url(#heat)"></circle>
-<circle cx="267" cy="408" r="26" fill="url(#heat)" opacity="0.6"></circle>
-<circle cx="293" cy="200" r="36" fill="#F26A1B" fill-opacity="0.16" stroke="#C9480E" stroke-width="2" stroke-dasharray="6 5"></circle>
-<circle cx="293" cy="200" r="7" fill="#C9480E" stroke="#FFFFFF" stroke-width="3"></circle>
+<path d="M219 168 l8 -10 l8 10" fill="none" stroke="#6B4A33" stroke-width="2" stroke-linejoin="round"></path>
+<text x="212" y="160" text-anchor="end" font-size="12" font-weight="700" fill="#4A3329" font-family="Inter, sans-serif" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Fako summit · 4 040 m</text>
+<circle cx="320" cy="233" r="60" fill="url(#heat)"></circle>
+<circle cx="387" cy="213" r="46" fill="url(#heat)"></circle>
+<circle cx="345" cy="250" r="38" fill="url(#heat)"></circle>
+<circle cx="267" cy="408" r="22" fill="url(#heat)" opacity="0.5"></circle>
+<circle cx="293" cy="200" r="34" fill="#F26A1B" fill-opacity="0.06" stroke="#C9480E" stroke-width="1.5" stroke-opacity="0.6" stroke-dasharray="5 5"></circle>
+<g fill="#2F8A4C" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round">
+<path d="M190 112 l9 15 h-18 z"></path><path d="M330 162 l9 15 h-18 z"></path><path d="M250 252 l9 15 h-18 z"></path><path d="M150 202 l9 15 h-18 z"></path><path d="M420 242 l9 15 h-18 z"></path>
+</g>
+<g fill="#14857A" stroke="#FFFFFF" stroke-width="2">
+<circle cx="360" cy="222" r="8"></circle><circle cx="300" cy="302" r="8"></circle>
+</g>
+<g fill="#FFFFFF">
+<circle cx="360" cy="222" r="2.5"></circle><circle cx="300" cy="302" r="2.5"></circle>
+</g>
+<g>
+<circle cx="140" cy="108" r="8" fill="#9C918A" stroke="#FFFFFF" stroke-width="2"></circle>
+<path d="M135 103 L145 113" stroke="#3F3A36" stroke-width="2" stroke-linecap="round"></path>
+</g>
+<text x="152" y="104" font-size="11" font-weight="600" fill="#5E524B" font-family="Inter, sans-serif" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">SC02 offline</text>
+<g font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#3A2B22">
+<circle cx="320" cy="233" r="3" fill="#FFFFFF" stroke="#3A2B22" stroke-width="1.5"></circle><text x="328" y="246" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Buea</text>
+<circle cx="387" cy="213" r="3" fill="#FFFFFF" stroke="#3A2B22" stroke-width="1.5"></circle><text x="395" y="210" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Muea</text>
+<circle cx="440" cy="147" r="3" fill="#FFFFFF" stroke="#3A2B22" stroke-width="1.5"></circle><text x="448" y="151" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Ekona</text>
+<circle cx="413" cy="320" r="3" fill="#FFFFFF" stroke="#3A2B22" stroke-width="1.5"></circle><text x="421" y="324" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Mutengene</text>
+<circle cx="480" cy="340" r="3" fill="#FFFFFF" stroke="#3A2B22" stroke-width="1.5"></circle><text x="488" y="344" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Tiko</text>
+<circle cx="267" cy="408" r="3" fill="#FFFFFF" stroke="#3A2B22" stroke-width="1.5"></circle><text x="275" y="404" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Limbe</text>
+<circle cx="300" cy="255" r="3" fill="#FFFFFF" stroke="#3A2B22" stroke-width="1.5"></circle><text x="308" y="268" paint-order="stroke" stroke="#EAF0E6" stroke-width="3">Molyko</text>
+</g>
+<path d="M281 138 L293 189" stroke="#2A1D17" stroke-width="1.5"></path>
+<g>
+<path d="M293 189 l8 11 l-8 11 l-8 -11 z" fill="#C9480E" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"></path>
+<path d="M293 194 l4 6 l-4 6 l-4 -6 z" fill="#FFFFFF" opacity="0.9"></path>
+</g>
 <rect x="196" y="98" width="170" height="40" rx="10" fill="#2A1D17"></rect>
 <text x="208" y="115" font-size="12" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">EV-1207-01 · Level 4</text>
 <text x="208" y="130" font-size="11" fill="#F7C4A3" font-family="Inter, sans-serif">85% confidence · ±3 km</text>
-<path d="M281 138 L293 190" stroke="#2A1D17" stroke-width="1.5"></path>
-<g fill="#2F8A4C" stroke="#FFFFFF" stroke-width="2">
-<path d="M190 112 l9 15 h-18 z"></path><path d="M330 162 l9 15 h-18 z"></path><path d="M250 252 l9 15 h-18 z"></path><path d="M150 202 l9 15 h-18 z"></path><path d="M420 242 l9 15 h-18 z"></path>
-<circle cx="360" cy="222" r="8" fill="#14857A"></circle><circle cx="300" cy="302" r="8" fill="#14857A"></circle>
-</g>
-<circle cx="140" cy="108" r="8" fill="#9C918A" stroke="#FFFFFF" stroke-width="2"></circle>
-<text x="152" y="104" font-size="11" fill="#5E524B" font-family="Inter, sans-serif">SC02 offline</text>
-<g font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#2A1D17">
-<circle cx="320" cy="233" r="3"></circle><text x="326" y="246">Buea</text>
-<circle cx="387" cy="213" r="3"></circle><text x="393" y="210">Muea</text>
-<circle cx="440" cy="147" r="3"></circle><text x="446" y="151">Ekona</text>
-<circle cx="413" cy="320" r="3"></circle><text x="419" y="324">Mutengene</text>
-<circle cx="480" cy="340" r="3"></circle><text x="486" y="344">Tiko</text>
-<circle cx="267" cy="408" r="3"></circle><text x="273" y="404">Limbe</text>
-</g>
-<text x="40" y="420" font-size="11" fill="#3E6A85" font-style="italic" font-family="Inter, sans-serif">Atlantic Ocean</text>
+<text x="40" y="420" font-size="11" fill="#3E6A85" font-style="italic" font-family="Inter, sans-serif" paint-order="stroke" stroke="#CFE3EE" stroke-width="2">Atlantic Ocean</text>
 </svg>
 <span style="position: absolute; top: 10px; right: 10px; padding: 5px 9px; border-radius: 8px; background: rgba(255,255,255,0.92); font-size: 11px; font-weight: 600; color: #5E524B">Google Maps layer · deck.gl heatmap</span>
 </div>
@@ -287,7 +312,7 @@ return Component; })());</script>
 </div>
 </section>
 
-<section aria-label="AI analysis" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<section aria-label="AI analysis" class="glass-card" style="flex: 0 0 auto; min-width: 0; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9480E" stroke-width="2" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"></path><path d="M19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"></path></svg>AI analysis</h2>
 <a href="events.html" style="font-size: 12px; font-weight: 700">EV-1207-01</a>
@@ -307,7 +332,7 @@ return Component; })());</script>
 <div style="font-size: 12px; color: #5E524B; line-height: 1.45">East flank · 4.18°N 9.22°E · ±3 km<br>7 Dec 2026 · 18:14:01</div>
 </div>
 </div>
-<p style="margin: 0; font-size: 13px; line-height: 1.55">4 of 5 stations recorded P-waves within 3 seconds, and seismoscopes SC01 and SC03 confirm north-east ground motion. 23 eyewitness reports from Buea, Muea and Molyko answered “Strong” or “Moderate”, consistent with the estimated distance. No ash or lava reported; 1 gas smell report near Tiko is held for review.</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.55">4 of 5 stations recorded P-waves within 3 seconds, and seismoscopes SC01 and SC03 confirm north-east ground motion. 23 eyewitness reports from Buea, Muea and Molyko answered “Strong” or “Moderate”, consistent with the estimated distance. No ash or lava reported.</p>
 <div style="display: flex; flex-direction: column; gap: 9px">
 <div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Confidence breakdown</div>
 <div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>Seismic stations</span><span>38 / 40</span></div><div style="height: 8px; border-radius: 4px; background: #F4ECE5"><div style="width: 95%; height: 8px; border-radius: 4px; background: #2A1D17"></div></div></div>
@@ -316,7 +341,7 @@ return Component; })());</script>
 </div>
 <div style="display: flex; flex-direction: column; gap: 8px">
 <div style="font-size: 12px; font-weight: 700; color: #6B5A50; text-transform: uppercase; letter-spacing: 0.04em">Flags for the analyst</div>
-<div style="padding: 10px 12px; border-radius: 12px; background: #FFF1D6; color: #6E4300; font-size: 12px; line-height: 1.45"><strong>Limbe report answered “Severe”</strong>, above the expected level at 17 km. Held for review.</div>
+<div style="padding: 10px 12px; border-radius: 12px; background: #FFF1D6; color: #6E4300; font-size: 12px; line-height: 1.45"><strong>Limbe report answered “Severe”</strong>, above the expected level at 17 km.</div>
 <div style="padding: 10px 12px; border-radius: 12px; background: #F4ECE5; color: #4A3D36; font-size: 12px; line-height: 1.45"><strong>FKO-SC02 offline</strong> for 2 h: the north-west flank is not covered.</div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 6px">
@@ -369,8 +394,9 @@ return Component; })());</script>
 </sc-if>
 </section>
 </div>
+</div>
 
-<section aria-label="Timeline" style="background: #FFFFFF; border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
+<section aria-label="Timeline" class="glass-card" style="border: 1px solid #EFE4DA; border-radius: 20px; padding: 18px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 18px rgba(42,29,23,0.06)">
 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Source alignment · 18:13:30 – 18:20</h2>
 <span style="font-size: 12px; color: #6B5A50">All three sources line up within 40 s of the origin time</span>
@@ -404,7 +430,7 @@ return Component; })());</script>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { tab: 'all', mode: 'recent', low: false, sel: null, aiTab: 'analysis', draft: '',
+    this.state = { tab: 'all', mode: 'recent', low: false, sel: null, aiTab: 'ask', draft: '',
       msgs: [{ who: 'ai', text: 'Hi! Ask me about EV-1207-01 or any data in the inbox. I answer from the fusion engine results, not guesses.' }] };
   }
   reports() {
@@ -413,9 +439,9 @@ class Component extends DCLogic {
     return {
       'R-2041': { id: 'R-2041', time: '18:14:41', felt: '7 Dec 2026 · 18:14', channel: 'SMS', place: 'Molyko, Buea', gps: 'From SMS keyword “MOLYKO”', level: 'Strong', mmi: '≈ MMI V', text: 'Felt strong shaking for about 10 seconds in Molyko. I also heard a loud rumble.', duration: '10 s', sound: 'Rumble', signs: 'None', evidence: [], reporter: 'Zali Steeve', initials: 'ZS', phone: '+237 6•• •• 34 56 · verified', trusted: true, history: '12 reports, 92% matched', status: 'Linked', checks: [ok('Linked to EV-1207-01 · 4.2 km from epicenter'), ok('Expected level here: Strong · matches'), ok('4 stations triggered within 60 s'), ok('No other report from this number in 10 min')] },
       'R-2042': { id: 'R-2042', time: '18:14:55', felt: '7 Dec 2026 · 18:14', channel: 'App', place: 'Muea', gps: 'GPS 4.171°N 9.286°E', level: 'Strong', mmi: '≈ MMI V', text: 'Strong shaking, objects fell from the shelves. Rumbling sound.', duration: '8 s', sound: 'Rumble', signs: 'None', evidence: ['Photo'], reporter: 'Ngwa Brenda', initials: 'NB', phone: '+237 6•• •• 71 02 · verified', trusted: false, history: '3 reports, 100% matched', status: 'Linked', checks: [ok('Linked to EV-1207-01 · 5.1 km from epicenter'), ok('Expected level here: Strong · matches'), ok('Photo checked: indoor objects fallen'), ok('No duplicate')] },
-      'R-2045': { id: 'R-2045', time: '18:15:30', felt: '7 Dec 2026 · 18:15', channel: 'App', place: 'Limbe', gps: 'GPS 4.016°N 9.204°E', level: 'Severe', mmi: '≈ MMI VI–VII', text: 'Everything is shaking, people are running outside!!', duration: '20 s', sound: 'Boom', signs: 'None', evidence: ['Video'], reporter: 'Mbah Kevin', initials: 'MK', phone: '+237 6•• •• 55 13 · verified', trusted: false, history: 'First report', status: 'Review', checks: [ok('Candidate for EV-1207-01 · 17 km from epicenter'), no('Expected level here: Light–Moderate · reported Severe'), no('Duration 20 s, instruments show 8 s'), ok('No duplicate')] },
+      'R-2045': { id: 'R-2045', time: '18:15:30', felt: '7 Dec 2026 · 18:15', channel: 'App', place: 'Limbe', gps: 'GPS 4.016°N 9.204°E', level: 'Severe', mmi: '≈ MMI VI–VII', text: 'Everything is shaking, people are running outside!!', duration: '20 s', sound: 'Boom', signs: 'None', evidence: ['Video'], reporter: 'Mbah Kevin', initials: 'MK', phone: '+237 6•• •• 55 13 · verified', trusted: false, history: 'First report', status: 'Linked', checks: [ok('Candidate for EV-1207-01 · 17 km from epicenter'), no('Expected level here: Light–Moderate · reported Severe'), no('Duration 20 s, instruments show 8 s'), ok('No duplicate')] },
       'R-2046': { id: 'R-2046', time: '18:16:12', felt: '7 Dec 2026 · 18:14', channel: 'SMS', place: 'Molyko, Buea', gps: 'From SMS keyword “MOLYKO”', level: 'Strong', mmi: '≈ MMI V', text: 'SHAKE STRONG MOLYKO', duration: '—', sound: '—', signs: 'None', evidence: [], reporter: 'Zali Steeve', initials: 'ZS', phone: '+237 6•• •• 34 56 · verified', trusted: true, history: '12 reports, 92% matched', status: 'Duplicate', checks: [no('Same number as R-2041, 91 s apart'), ok('Linked to EV-1207-01'), ok('Counted once in the confidence score')] },
-      'R-2048': { id: 'R-2048', time: '18:18:20', felt: '7 Dec 2026 · 18:15', channel: 'App', place: 'Tiko', gps: 'GPS 4.075°N 9.360°E', level: 'Moderate', mmi: '≈ MMI IV', text: 'Light tremor and a smell like gas near the creek.', duration: '4 s', sound: 'None', signs: 'Gas smell', evidence: ['Photo'], reporter: 'Ekane Joy', initials: 'EJ', phone: '+237 6•• •• 20 47 · verified', trusted: true, history: '6 reports, 83% matched', status: 'Review', checks: [ok('Linked to EV-1207-01 · 15 km from epicenter'), ok('Expected level here: Light–Moderate · matches'), no('Volcanic sign reported (gas) · sent to analyst')] },
+      'R-2048': { id: 'R-2048', time: '18:18:20', felt: '7 Dec 2026 · 18:15', channel: 'App', place: 'Tiko', gps: 'GPS 4.075°N 9.360°E', level: 'Moderate', mmi: '≈ MMI IV', text: 'Light tremor and a smell like gas near the creek.', duration: '4 s', sound: 'None', signs: 'Gas smell', evidence: ['Photo'], reporter: 'Ekane Joy', initials: 'EJ', phone: '+237 6•• •• 20 47 · verified', trusted: true, history: '6 reports, 83% matched', status: 'Linked', checks: [ok('Linked to EV-1207-01 · 15 km from epicenter'), ok('Expected level here: Light–Moderate · matches'), no('Volcanic sign reported (gas) · sent to analyst')] },
       'R-1988': { id: 'R-1988', time: '5 Dec 14:03', felt: '5 Dec 2026 · 14:02', channel: 'App', place: 'Bokwango', gps: 'GPS 4.170°N 9.223°E', level: 'Light', mmi: '≈ MMI III', text: 'Light shaking, the bed moved a little.', duration: '3 s', sound: 'None', signs: 'None', evidence: [], reporter: 'Fon Grace', initials: 'FG', phone: '+237 6•• •• 81 30 · verified', trusted: true, history: '8 reports, 100% matched', status: 'Linked', checks: [ok('Linked to EV-1205-02 · 3.0 km from epicenter'), ok('Expected level here: Light · matches')] },
       'R-1970': { id: 'R-1970', time: '3 Dec 22:47', felt: '3 Dec 2026 · 22:45', channel: 'SMS', place: 'Tiko', gps: 'From SMS keyword “TIKO”', level: 'Moderate', mmi: '≈ MMI IV', text: 'SHAKING TIKO MARKET', duration: '—', sound: '—', signs: 'None', evidence: [], reporter: 'Unknown number', initials: '?', phone: '+237 6•• •• 00 11 · not verified', trusted: false, history: 'First report', status: 'Rejected', checks: [no('No instrument trigger within 60 s and 15 km'), no('Only report in the zone')] }
     };
@@ -446,7 +472,7 @@ class Component extends DCLogic {
       scope: { label: 'Seismoscope', style: chip + 'background: #DDF0EE; color: #0E5A53' },
       report: { label: 'Report', style: chip + 'background: #FDE7DA; color: #9E3808' }
     };
-    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Review: 'background: #FFF1D6; color: #7A4A00', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B', Noise: 'background: #EEE9E4; color: #4F453F' };
+    const st = { Linked: 'background: #E7F4EA; color: #1E6B34', Duplicate: 'background: #EEE9E4; color: #4F453F', Rejected: 'background: #FBE4E1; color: #A3271B', Noise: 'background: #EEE9E4; color: #4F453F' };
     const base = this.state.mode === 'recent' ? recent : history;
     const rows = base.filter((r) => this.state.tab === 'all' || r.src === this.state.tab).map((r) => ({
       ...r, srcLabel: srcs[r.src].label, chipStyle: srcs[r.src].style, statusStyle: chip + st[r.status],
@@ -461,7 +487,7 @@ class Component extends DCLogic {
     const seg = (on) => 'flex: 1; border: 0; border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 700; background: ' + (on ? '#FFFFFF' : 'transparent') + '; color: #2A1D17; box-shadow: ' + (on ? '0 1px 3px rgba(42,29,23,0.15)' : 'none');
     const answers = {
       'Why 85% and not higher?': 'Seismoscopes score 22/30 because FKO-SC02 (north-west flank) is offline, so the event is seen from one side only. Stations (38/40) and reports (25/30) agree strongly. With SC02 back online, a similar event would score about 92%.',
-      'Which reports disagree with the instruments?': '2 reports: R-2045 Limbe answered “Severe” at 17 km where Light–Moderate is expected, and R-2048 Tiko mentions a gas smell. Both are held for review in the Inbox; R-2046 is a duplicate and counted once.',
+      'Which reports disagree with the instruments?': '2 reports: R-2045 Limbe answered “Severe” at 17 km where Light–Moderate is expected, and R-2048 Tiko mentions a gas smell. Both are in the Inbox; R-2046 is a duplicate and counted once.',
       'Compare with the 5 Dec event': 'EV-1205-02 (5 Dec, 14:02) was Level 3 at 4.20°N 9.16°E: 3 stations, 1 seismoscope, 9 reports. Tonight’s event is about 6 km further east, with roughly twice the amplitude and 2.5× more reports.',
       'Is this a sign of an eruption?': 'Not on its own. One Level 4 tremor is not an eruption signal. I flag a possible swarm when the event rate goes above 3× the 7-day baseline; it is 1.4× now. No ash, lava or rockfall reports so far.'
     };
