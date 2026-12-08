@@ -7,7 +7,21 @@
 import { env } from './http.ts';
 
 export type PushProvider = 'mock' | 'expo';
-export interface PushMessage { to: string; title: string; body: string; data: Record<string, unknown> }
+export interface PushMessage {
+  to: string; title: string; body: string; data: Record<string, unknown>;
+  /** Defaults: sound 'default', Android channel 'fako-alerts'. Critical alerts use pushStyle(). */
+  sound?: string; channelId?: string; interruptionLevel?: 'active' | 'time-sensitive' | 'critical' | 'passive';
+}
+
+/**
+ * Emergency style for critical alerts (and DEMO tests of them): the app bundles emergency.wav and creates the
+ * Android channel 'fako-critical' with that sound. iOS "critical" needs an Apple entitlement, so time-sensitive.
+ */
+export function pushStyle(data: Record<string, unknown>): Pick<PushMessage, 'sound' | 'channelId' | 'interruptionLevel'> {
+  return data.critical === true
+    ? { sound: 'emergency.wav', channelId: 'fako-critical', interruptionLevel: 'time-sensitive' }
+    : { sound: 'default', channelId: 'fako-alerts', interruptionLevel: 'active' };
+}
 export interface PushTicket { ok: boolean; ticketId: string | null; error: string | null; deviceGone: boolean }
 export interface PushReceipt { ok: boolean; error: string | null; deviceGone: boolean }
 
@@ -39,7 +53,9 @@ export async function sendPush(messages: PushMessage[], provider: PushProvider =
   for (let i = 0; i < messages.length; i += BATCH) {
     const batch = messages.slice(i, i + BATCH);
     const payload = batch.map((m) => ({
-      to: m.to, title: m.title, body: m.body, data: m.data, sound: 'default', priority: 'high', channelId: 'fako-alerts',
+      to: m.to, title: m.title, body: m.body, data: m.data, priority: 'high',
+      sound: m.sound ?? 'default', channelId: m.channelId ?? 'fako-alerts',
+      ...(m.interruptionLevel ? { interruptionLevel: m.interruptionLevel } : {}),
     }));
     try {
       const res = await fetch(EXPO_SEND, { method: 'POST', headers: headers(), body: JSON.stringify(payload) });

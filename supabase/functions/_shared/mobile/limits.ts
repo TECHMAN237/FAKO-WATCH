@@ -10,6 +10,7 @@ export const RATE = {
   read: { max: 120, windowS: 60 },
   deleteAccount: { max: 3, windowS: 86400 },
   publicFeed: { max: 60, windowS: 60 },
+  testAlert: { max: 5, windowS: 600 },
 } as const;
 
 /** Counts one request; throws 429 rate_limited when the window is full. */

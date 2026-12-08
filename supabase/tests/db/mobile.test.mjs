@@ -543,6 +543,119 @@ test('drills: simulated events are labelled on public cards and left out of the 
   assert.equal((await one(db, `select simulated from public.public_events where id = $1`, [real.id])).simulated, true);
 });
 
+// ── Emergency alerts ────────────────────────────────────────────────────────
+async function staff(role) {
+  const u = await one(db, `insert into auth.users (email, raw_app_meta_data) values ($1, $2) returning id`,
+    [`${role}-${++seq}@fakowatch.org`, JSON.stringify({ role })]);
+  return u.id;
+}
+async function proposal(level, confidence, over = {}) {
+  const e = await event({ level, confidence });
+  return one(db, `insert into public.alerts (event_id, kind, level, confidence, zones, channels, status, auto, provenance)
+                  values ($1, 'alert', $2, $3, $4, '{sms,app}', $5, false, 'device') returning *`,
+    [e.id, level, confidence, over.zones ?? ['buea'], over.status ?? 'pending_approval']);
+}
+
+test('critical proposal (level 5, ≥ 90%): severity critical, proposal recorded, administrator paged', async () => {
+  const a = await proposal(5, 92);
+  assert.equal(a.severity, 'critical');
+  const d = await all(db, `select decision from public.alert_decisions where alert_id = $1`, [a.id]);
+  assert.deepEqual(d.map((x) => x.decision), ['proposed']);
+  assert.ok(await one(db, `select 1 from public.notifications where kind = 'critical_approval_needed' and dedupe_key = $1`, [`critical:${a.id}`]));
+  const b = await proposal(4, 95);
+  assert.equal(b.severity, 'normal', 'level 4 is not critical');
+  const c = await proposal(5, 85);
+  assert.equal(c.severity, 'normal', 'below 90% is not critical');
+});
+
+test('a critical alert is never sent automatically and only an administrator can approve it', async () => {
+  const auto = await proposal(5, 95, { status: 'queued' });
+  assert.equal(auto.status, 'pending_approval', 'queued without an administrator → back to approval');
+  const analyst = await staff('analyst');
+  const admin = await staff('admin');
+  await as(db, user(analyst, 'analyst'), async () => {
+    await assert.rejects(db.query(`select public.approve_alert($1)`, [auto.id]), /critical alert needs an administrator/);
+  });
+  const before = (await one(db, `select count(*)::int n from net.http_request_queue where url like '%/send-alert'`)).n;
+  await as(db, user(admin, 'admin'), () => db.query(`select public.approve_alert($1)`, [auto.id]));
+  const after = await one(db, `select status, approved_by from public.alerts where id = $1`, [auto.id]);
+  assert.deepEqual([after.status, after.approved_by], ['queued', admin]);
+  assert.ok((await one(db, `select count(*)::int n from net.http_request_queue where url like '%/send-alert'`)).n > before, 'send-alert requested');
+  const trail = await all(db, `select decision, actor_id, actor_role from public.alert_decisions where alert_id = $1 order by created_at`, [auto.id]);
+  assert.deepEqual(trail.map((t) => t.decision), ['proposed', 'approved']);
+  assert.deepEqual([trail[1].actor_id, trail[1].actor_role], [admin, 'admin']);
+  // A normal alert can still be approved by an analyst.
+  const normal = await proposal(4, 80);
+  await as(db, user(analyst, 'analyst'), () => db.query(`select public.approve_alert($1)`, [normal.id]));
+  assert.equal((await one(db, `select status from public.alerts where id = $1`, [normal.id])).status, 'queued');
+});
+
+test('composer: an analyst cannot send a critical alert directly; rejection is recorded', async () => {
+  const analyst = await staff('analyst');
+  const e = await event({ level: 5, confidence: 96 });
+  const r = await as(db, user(analyst, 'analyst'), async () =>
+    (await one(db, `select public.compose_alert($1, 5, '{buea}', '{"en":"x","fr":"y"}'::jsonb) j`, [e.id])).j);
+  assert.equal(r.status, 'pending_approval');
+  assert.equal(r.severity, 'critical');
+  await as(db, user(analyst, 'analyst'), () => db.query(`select public.cancel_alert($1)`, [r.id]));
+  const trail = await all(db, `select decision from public.alert_decisions where alert_id = $1 order by created_at`, [r.id]);
+  assert.deepEqual(trail.map((t) => t.decision), ['proposed', 'rejected']);
+});
+
+test('DEMO alerts: never queued; fan-out only to test phones, personal DEMO notifications, no public message', async () => {
+  await assert.rejects(db.query(`insert into public.alerts (kind, level, confidence, zones, status, demo) values ('alert', 5, 100, '{buea}', 'queued', true)`),
+    /DEMO alerts are never distributed publicly/);
+  const tester = await signUp('237600000004');
+  const other = await signUp();
+  const dTest = await device(tester.id, { language: 'fr' });
+  const dOther = await device(other.id);
+  await db.query(`update public.profiles set preferred_language = 'fr' where user_id = $1`, [tester.id]);
+  const a = await one(db, `insert into public.alerts (kind, level, confidence, zones, status, demo, severity, messages, provenance)
+                           values ('alert', 5, 100, '{buea}', 'sent', true, 'critical', '{"en":"DEMO - TEST","fr":"DEMO - TEST FR"}', 'simulator') returning id`);
+  const msgsBefore = (await one(db, `select count(*)::int n from public.app_messages`)).n;
+  const r = (await one(db, `select public.demo_alert_fanout($1, $2::text[]) j`, [a.id, ['+237600000004']])).j;
+  assert.deepEqual(r, { users: 1, devices: 1 });
+  const q = await all(db, `select device_id, title, data from public.push_queue where data ->> 'alert_id' = $1`, [a.id]);
+  assert.deepEqual(q.map((x) => x.device_id), [dTest.id]);
+  assert.ok(!q.some((x) => x.device_id === dOther.id));
+  assert.equal(q[0].title, 'DÉMO – ALERTE FAKO (test)');
+  assert.deepEqual([q[0].data.demo, q[0].data.critical], [true, true]);
+  assert.equal((await one(db, `select count(*)::int n from public.app_messages`)).n, msgsBefore, 'nothing in the public feed');
+  const inbox = (await one(db, `select public.mobile_notifications($1) j`, [tester.id])).j;
+  assert.ok(inbox.items.some((x) => x.type === 'alert_test' && x.body === 'DEMO - TEST FR'));
+});
+
+test('critical public alert → pushes flagged critical (emergency sound); delivery report updates the outbox', async () => {
+  const u = await signUp();
+  await db.query(`update public.profiles set home_neighbourhood = 'ekona' where user_id = $1`, [u.id]);
+  const d = await device(u.id, { zone: 'ekona' });
+  const a = await proposal(5, 97, { zones: ['ekona'] });
+  const m = await one(db, `insert into public.app_messages (alert_id, kind, level, zones, title, headline, body_en, body_fr)
+                           values ($1, 'activity', 5, '{ekona}', 'Activity Update', 'Level 5', 'Go out now.', 'Sortez.') returning id`, [a.id]);
+  const q = await one(db, `select data from public.push_queue where app_message_id = $1 and device_id = $2`, [m.id, d.id]);
+  assert.equal(q.data.critical, true);
+  await db.query(`insert into public.outbox (channel, to_masked, body, status, provider, alert_id, reason, provider_message_id)
+                  values ('sms', '+237 6•• •• 00 01', 'x', 'sent', 'africastalking', $1, 'alert', 'ATXid_e2e_1')`, [a.id]);
+  assert.equal((await one(db, `select public.record_sms_delivery('ATXid_e2e_1', 'Success') n`)).n, 1);
+  const admin = await staff('admin');
+  const g = await as(db, user(admin, 'admin'), async () => (await one(db, `select public.get_alerts(500) j`)).j);
+  const row = g.alerts.find((x) => x.id === a.id);
+  assert.equal(row.severity, 'critical');
+  assert.equal(row.smsDelivered, 1);
+  assert.equal(row.decisions[0].decision, 'proposed');
+  assert.ok(g.outbox.some((o) => o.deliveryStatus === 'Success'));
+});
+
+test('SMS alert opt-in from the app: subscribes the phone for its zones, opt-out deactivates it', async () => {
+  const u = await signUp();
+  await db.query(`select public.mobile_update_profile($1, $2::jsonb)`, [u.id, JSON.stringify({ homeNeighbourhood: 'tiko', alertZones: ['limbe'], smsAlerts: true })]);
+  const s = await one(db, `select zone_ids, active, language, role from public.alert_subscribers where phone_hash = public.phone_hash($1)`, ['+' + u.phone]);
+  assert.deepEqual([s.active, s.role, [...s.zone_ids].sort()], [true, 'resident', ['limbe', 'tiko']]);
+  assert.equal((await one(db, `select public.mobile_profile($1) j`, [u.id])).j.smsAlerts, true);
+  await db.query(`select public.mobile_update_profile($1, $2::jsonb)`, [u.id, JSON.stringify({ smsAlerts: false })]);
+  assert.equal((await one(db, `select active from public.alert_subscribers where phone_hash = public.phone_hash($1)`, ['+' + u.phone])).active, false);
+});
+
 test('mobile SQL API is not callable by clients', async () => {
   const u = await signUp();
   for (const call of [`public.mobile_profile('${u.id}')`, `public.anonymize_account('${u.id}')`, `public.mobile_my_reports('${u.id}')`,

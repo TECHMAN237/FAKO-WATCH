@@ -4,7 +4,7 @@
 import { serve, json, env } from '../_shared/http.ts';
 import { requireInternalOrUser, rpc } from '../_shared/db.ts';
 import { normalizePhone } from '../_shared/phone.ts';
-import { getReceipts, pushProvider, sendPush } from '../_shared/push.ts';
+import { getReceipts, pushProvider, pushStyle, sendPush } from '../_shared/push.ts';
 
 interface Claimed {
   id: string; title: string; body: string; data: Record<string, unknown>; personal: boolean; alertId: string | null;
@@ -37,7 +37,7 @@ if (import.meta.main) {
 
     const claimed = await rpc<Claimed[]>('push_queue_claim', { p_limit: 500 });
     const { send, skipped } = plan(claimed, { provider, live, testNumbers });
-    const tickets = await sendPush(send.map((c) => ({ to: c.token, title: c.title, body: c.body, data: c.data })), provider);
+    const tickets = await sendPush(send.map((c) => ({ to: c.token, title: c.title, body: c.body, data: c.data, ...pushStyle(c.data) })), provider);
     const results: Result[] = [...skipped, ...tickets.map((t, i): Result => ({
       id: send[i].id, status: provider === 'mock' ? 'mocked' : t.ok ? 'sent' : 'failed',
       ticketId: t.ticketId, error: t.error, deviceGone: t.deviceGone,

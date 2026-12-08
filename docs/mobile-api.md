@@ -291,7 +291,12 @@ Retention policy (anonymize):
   - Public messages go to active devices whose neighbourhood, or whose owner's alert zones, are in the message zones. A message with no zones goes to every device.
   - Personal `report_update` notifications go to every active device of that user.
 - **Language:** the device language, which follows the profile.
-- **Safety:** while `ALERTS_LIVE=false`, public pushes only reach the phones of `SMS_TEST_NUMBERS`. `report_update` pushes are always sent.
+- **Safety:** while `ALERTS_LIVE=false`, public pushes only reach the phones of `SMS_TEST_NUMBERS` and `SMS_DEMO_NUMBERS`. `report_update` pushes are always sent.
+- **Critical alerts** (`data.critical: true`) arrive on the Android channel **`fako-critical`** with the sound **`emergency.wav`**, time-sensitive on iOS.
+  - In the app: bundle `emergency.wav` through the `expo-notifications` plugin (`sounds`), and create the `fako-critical` channel with that sound and maximum importance.
+  - Open the full-screen critical alert view when such a notification arrives or is tapped.
+- **DEMO alerts** (`data.demo: true`) are tests sent from the dashboard to test phones only. Always show a **DEMO** banner, and never present them as a real emergency. They are personal inbox items of type `alert_test`.
+- **SMS alerts:** `upsert-profile` with `{ "smsAlerts": true }` subscribes the phone number to SMS alerts for the home neighbourhood and alert zones (all zones when none is set). `false` stops them.
 
 Payload received by the app:
 
@@ -305,7 +310,8 @@ Payload received by the app:
 
 | `data.type` | Other fields | Deep link in the app |
 |---|---|---|
-| `alert` | `message_id`, `event_id`, `alert_id`, `level` | `notifications/[message_id]` (alert detail) |
+| `alert` | `message_id`, `event_id`, `alert_id`, `level`, `critical`, `demo` | `notifications/[message_id]` (alert detail); the critical screen when `critical` |
+| `alert` (DEMO test) | `notification_id`, `alert_id`, `level`, `critical: true`, `demo: true` | critical screen with the DEMO banner |
 | `activity`, `all_clear` | `message_id`, `event_id?`, `level` | `notifications/[message_id]` |
 | `weekly` | `message_id`, `level` | `notifications/[message_id]` (weekly report) |
 | `report_update` | `report_id`, `event_id`, `notification_id` | `(home)/reports/[report_id]` |
@@ -355,7 +361,7 @@ Realtime rows use `event_id`, `summary_en`/`summary_fr` and `advice_en`/`advice_
 ## 9. Operating notes (backend)
 
 - **Deploy:**
-  - Migrations `20261208100000`–`20261208100500`, after the admin and live-simulation migrations.
+  - Migrations `20261208100000`–`20261208100600`, after the admin and live-simulation migrations. The emergency workflow is described in [`emergency-alerts.md`](emergency-alerts.md).
   - The 12 functions listed in `supabase/config.jsonc`, plus `submit-report` and `send-alert` again (both changed).
   - Then run `node supabase/scripts/configure-mobile-auth.mjs --env-file .env.local` (a dry run; add `--apply`), which enables phone sign-in, the demo numbers and the two Auth hooks.
 - **Function secrets:** `PUSH_PROVIDER` (`mock`|`expo`), `EXPO_ACCESS_TOKEN` (optional), `SEND_SMS_HOOK_SECRETS`. See `supabase/functions/.env.example`.

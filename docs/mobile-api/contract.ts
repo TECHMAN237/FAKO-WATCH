@@ -35,6 +35,8 @@ export const UpsertProfileRequest = z.object({
   preferredLanguage: z.enum(LANGUAGES).optional(),
   homeNeighbourhood: Zone.nullable().optional(),
   alertZones: z.array(Zone).max(9).optional(),
+  /** SMS alerts for the home neighbourhood and alert zones (all zones when none is set). */
+  smsAlerts: z.boolean().optional(),
   avatar: z.object({ contentType: z.string().min(3).max(60), sizeBytes: z.number().int().min(1) }).strict().optional(),
   removeAvatar: z.boolean().optional(),
 }).strict();
@@ -88,6 +90,7 @@ export interface Profile {
   preferredLanguage: Language;
   homeNeighbourhood: ZoneId | null;
   alertZones: ZoneId[];
+  smsAlerts: boolean;
   role: 'citizen' | 'observer' | string;
   trustedObserver: boolean;
   trustScore: number | null;
@@ -139,6 +142,10 @@ export interface InboxItem {
 /** Data carried by every push notification (deep links). */
 export interface PushData {
   type: NotificationType;
+  /** Critical alert: open the full-screen emergency view; sound emergency.wav on channel fako-critical. */
+  critical?: boolean;
+  /** DEMO test alert: always show the DEMO banner; never a real emergency. */
+  demo?: boolean;
   event_id?: string | null;
   report_id?: string | null;
   message_id?: string;

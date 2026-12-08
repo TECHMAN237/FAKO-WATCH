@@ -5,12 +5,47 @@ import { checkMedia, DEFAULT_EVIDENCE_LIMITS } from '../_shared/mobile/limits.ts
 import { avatarPath, evidencePath, safeName } from '../_shared/mobile/evidence.ts';
 import { levelLabel, statusLabel } from '../_shared/mobile/i18n.ts';
 import { EvidenceUploadRequest, MarkReadRequest, RegisterDeviceRequest, UpsertProfileRequest, PublicFeedQuery } from '../_shared/mobile/contract.ts';
-import { isExpoToken, maskToken, sendPush } from '../_shared/push.ts';
+import { isExpoToken, maskToken, pushStyle, sendPush } from '../_shared/push.ts';
 import { otpMessage, verifyHook } from '../auth-send-sms-hook/index.ts';
 import { plan } from '../push-dispatch/index.ts';
 import { smsSegments } from '../_shared/alerts.ts';
+import { parseAfricasTalking } from '../_shared/smsadapter.ts';
+import { parseDeliveryReport } from '../sms-delivery-report/index.ts';
+import { demoMessages } from '../test-emergency-alert/index.ts';
 
 const MB = 1024 * 1024;
+
+Deno.test("Africa's Talking: success is the recipient statusCode, messageId kept for delivery reports", () => {
+  const ok = JSON.stringify({ SMSMessageData: { Message: 'Sent to 1/1', Recipients: [{ statusCode: 101, number: '+237600000001', status: 'Success', cost: 'XAF 0', messageId: 'ATXid_abc' }] } });
+  assertEquals(parseAfricasTalking(true, ok), { ok: true, messageId: 'ATXid_abc', status: 'Success' });
+  const bad = JSON.stringify({ SMSMessageData: { Message: 'Sent to 0/1', Recipients: [{ statusCode: 403, status: 'InvalidPhoneNumber', messageId: 'None' }] } });
+  assertEquals(parseAfricasTalking(true, bad), { ok: false, messageId: null, status: 'InvalidPhoneNumber' });
+  assertEquals(parseAfricasTalking(false, 'The supplied authentication is invalid').ok, false);
+});
+
+Deno.test('delivery reports: id and status required, details joined', () => {
+  assertEquals(parseDeliveryReport({ id: 'ATXid_abc', status: 'Failed', failureReason: 'AbsentSubscriber', networkCode: '62401', retryCount: '1' }),
+    { id: 'ATXid_abc', status: 'Failed', detail: 'AbsentSubscriber, network 62401, retries 1' });
+  assertEquals(parseDeliveryReport({ id: 'ATXid_abc', status: 'Success' }), { id: 'ATXid_abc', status: 'Success', detail: null });
+  assertEquals(parseDeliveryReport({ status: 'Success' }), null);
+});
+
+Deno.test('critical pushes use the emergency sound and channel; others the default', () => {
+  assertEquals(pushStyle({ critical: true }), { sound: 'emergency.wav', channelId: 'fako-critical', interruptionLevel: 'time-sensitive' });
+  assertEquals(pushStyle({ critical: false }).channelId, 'fako-alerts');
+  assertEquals(pushStyle({}).sound, 'default');
+});
+
+Deno.test('DEMO messages: marked DEMO in both languages, GSM-7, at most 2 SMS segments', () => {
+  const m = demoMessages({ level: 5, zones: ['Buea', 'Molyko'], originTime: Date.UTC(2026, 11, 8, 9, 0) });
+  assert(m.en.startsWith('DEMO - TEST, NOT A REAL ALERT.'));
+  assert(m.fr.startsWith('DEMO - TEST, PAS UNE VRAIE ALERTE.'));
+  for (const t of [m.en, m.fr]) {
+    const s = smsSegments(t);
+    assert(s.gsm7, t);
+    assert(s.segments <= 2, `${s.segments} segments: ${t}`);
+  }
+});
 
 Deno.test('evidence limits: photos ≤ 10 MB, videos ≤ 60 MB and 60 s, allowed types only', () => {
   assertEquals(checkMedia({ type: 'image', contentType: 'image/jpeg', sizeBytes: 9 * MB }), null);

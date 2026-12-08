@@ -35,7 +35,10 @@
     "notifications-mark-read": { "verify_jwt": false },
     "delete-account": { "verify_jwt": false },
     "push-dispatch": { "verify_jwt": false },
-    "mobile-maintenance": { "verify_jwt": false }
+    "mobile-maintenance": { "verify_jwt": false },
+    // Emergency alerts: Africa's Talking delivery reports (?key=SMS_WEBHOOK_SECRET) and the DEMO test (staff session).
+    "sms-delivery-report": { "verify_jwt": false },
+    "test-emergency-alert": { "verify_jwt": false }
   },
 
   "api": {

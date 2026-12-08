@@ -35,6 +35,7 @@ serve(async (req) => {
   if (b.preferredLanguage !== undefined) patch.preferredLanguage = b.preferredLanguage;
   if (b.homeNeighbourhood !== undefined) patch.homeNeighbourhood = b.homeNeighbourhood;
   if (b.alertZones !== undefined) patch.alertZones = [...new Set(b.alertZones)];
+  if (b.smsAlerts !== undefined) patch.smsAlerts = b.smsAlerts;
   if (b.removeAvatar) patch.avatarPath = null;
 
   let avatarUpload: { bucket: string; path: string; signedUrl: string; token: string; expiresInS: number } | null = null;
