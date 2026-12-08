@@ -49,7 +49,8 @@ export async function ingestSeismoscopeReadings(items: unknown[], sensorFor: (co
     .select('id, measured_at, run_id, provenance, peak_displacement_mm, direction, buffered, sensor_id');
   if (error) throw new Error(error.message);
   const now = new Date().toISOString();
-  await db().from('sensors').update({ last_seen: now, status: 'online' }).in('id', [...sensors.values()].map((s) => s.id));
+  // A virtual stand-in reading says nothing about the device: it must not make it look online.
+  if (opts.provenance !== 'virtual') await db().from('sensors').update({ last_seen: now, status: 'online' }).in('id', [...sensors.values()].map((s) => s.id));
 
   // Live timeline of the run (dashboard): the seismoscope reading arrived.
   for (const d of data ?? []) {
