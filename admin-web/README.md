@@ -22,9 +22,9 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 
 - Each page holds its HTML template and its logic (`class Component`, `renderVals()` returns the data shown).
 - `assets/fako-runtime.js` is a tiny dependency-free runtime: `{{holes}}`, `<sc-for>`, `<sc-if>`, events and shared components (`Sidebar`, `ReportDetail`).
-- All data is **sample data** written in each page's `renderVals()`. To connect the backend, replace those arrays with `fetch()` calls to your API (e.g. `/api/events`, `/api/reports`) and call `this.setState(...)` with the result.
-- The map is a drawn placeholder. Replace it with Google Maps JavaScript API + deck.gl `HeatmapLayer` (Google's own heatmap layer is no longer available).
-- The "Ask the AI" answers are canned for the demo; connect them to your AI agent endpoint.
+- Data comes from Supabase only: database RPCs and Edge Functions through `assets/fako-api.js`, live updates through Realtime (or a 60 s poll in low-bandwidth mode). No page holds sample arrays any more.
+- `assets/fako-live.js`: provenance badges and SIM tags, fresh-row highlights, and `<fako-map>` (Google Maps + deck.gl `HeatmapLayer` when a key is configured in Supabase secrets, otherwise a schematic SVG with the same live layers).
+- "Ask the AI" calls the `ask-ai` Edge Function; answers cite event codes and can be rated.
 - The Inter font loads from Google Fonts when online; offline, the system font is used.
 
 ## Sign-in (Supabase Auth)
@@ -47,7 +47,17 @@ Serve the folder: `python -m http.server 8000`, then open http://localhost:8000.
 
 ### What sign-in does and does not protect
 
-Sign-in hides the dashboard from people without an account. The HTML files themselves are still public static files, and today they contain sample data only. When real data comes from Supabase, protect the tables with Row Level Security (for example: only `authenticated` users can read). That is what actually protects the data.
+Sign-in hides the dashboard from people without an account. The HTML files themselves are still public static files; they contain no data. The data is protected by Row Level Security and role checks in the RPCs and Edge Functions (staff roles `admin` / `analyst`), which is what actually protects it.
+
+## Live simulation (Monitor page)
+
+**Run simulation** (admin and analyst) opens `assets/sim-panel.js`. It calls the `simulation-start` Edge Function, which drives the real backend for about a minute:
+- station readings (a real archived XB event re-timed to now, or a synthetic event at a chosen epicentre and level);
+- a `shake` command to the Wokwi seismoscope FKO-SC01 (`firmware/seismoscope`), with a clearly labelled **virtual** fallback;
+- eyewitness reports with planted fakes;
+- fusion, the AI summary and an **[EXERCISE]** alert to test numbers only.
+
+The panel follows `simulation_runs.steps` with Realtime. A SIMULATION banner shows on Monitor, Inbox and Sensors while a run is active, and every simulated row carries a provenance badge and a SIM tag. **Reset simulation data** (admin) calls `simulation-reset`, which deletes only rows tagged with a run id or with a simulated-only provenance. The same runs can be started from the CLI with `bun scripts/run_simulation.ts`.
 
 ## To fill in
 
