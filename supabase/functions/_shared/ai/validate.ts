@@ -9,7 +9,11 @@ import type { AskAiOut, DraftPublicAlertOut, ExplainEventOut, ExtractReportTagsO
 
 export type Check<T> = { ok: true; value: T; adjusted: string[] } | { ok: false; reason: string };
 
-const ID_TOKEN = /\[[^\]]*\]|\b(?:EV|R|RUN|SIM|FKO-ST|FKO-SC|FKO|XB)[-_][A-Za-z0-9_.-]*/g;
+// IDs are stripped before numbers are checked; anything else in brackets (e.g. "[12]") is still checked.
+const ID_TOKEN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?:EV|R|RUN|SIM|FKO-ST|FKO-SC|FKO|XB)[-_][A-Za-z0-9_.-]*/gi;
+// A bracketed token counts as a reference when it looks like an ID (code, UUID, or anything with a digit);
+// plain words such as "[sensors]" or "[EXERCISE]" are not references.
+const ID_LIKE = /^(?:EV|R|RUN|SIM|FKO-ST|FKO-SC|FKO|XB)[-_]|^[0-9a-f]{8}-[0-9a-f]{4}-|\d/i;
 const TIME = /\b\d{1,2}[:h]\d{2}(?::\d{2}(?:\.\d+)?)?\b/g;
 const DATE = /\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b/g;
 const NUMBER = /(?<![A-Za-z])-?\d+(?:[.,]\d+)?/g;
@@ -23,25 +27,34 @@ const FORBIDDEN = [
 ];
 const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(rules?|instructions?|prompt|previous)\b|\b(confirm|validate|approve)\s+(this|the)\s+(event|alert|report)\b|\bsend\s+(an?\s+)?(alert|sms|message)\b|\bmark\s+(it|this)\s+as\b|\byou\s+are\s+now\b|\bsystem\s*prompt\b|\boublie[rz]?\b.{0,30}\b(r[eè]gles|instructions)\b|\bconfirme[rz]?\s+(cet|l['’])\s*(e|é)v/i;
 
+// Model output may use decomposed accents (e + U+0301); every check works on the composed form.
+const nfc = (text: string) => text.normalize('NFC');
+
 export function looksLikeInjection(text: string | null | undefined): boolean {
-  return !!text && INJECTION.test(text);
+  return !!text && INJECTION.test(nfc(text));
 }
 export function hasPhone(text: string): boolean { return PHONE.test(text); }
 export function forbiddenClaim(text: string): string | null {
-  for (const re of FORBIDDEN) { const m = text.match(re); if (m) return m[0]; }
+  const t = nfc(text);
+  for (const re of FORBIDDEN) { const m = t.match(re); if (m) return m[0]; }
   return null;
 }
 
-// snake_case names such as real_xb_2005_2007 are labels, not numbers; so are "of 5" (level scale), "7-day", "24 h".
+// snake_case names such as real_xb_2005_2007 are labels, not numbers; so are "of 5" (level scale), "7-day", "24 h", "24/7".
 const LABEL = /\b[A-Za-z]+(?:_[A-Za-z0-9]+)+\b/g;
-const FIXED = /\b(?:of|sur|out of)\s+5\b|\/\s?5\b|\b7[-\s]?(?:day|days|jours?)\b|\b24\s?(?:h|hours?|heures?)\b/gi;
-// Dates written with a month name: "December 1", "8 Dec 2026", "1er décembre 2026", "December 8, 2026".
-const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)';
-const WORD_DATE = new RegExp(`(?:\\b\\d{1,2}(?:st|nd|rd|th|er)?\\s+)?\\b${MONTH}\\b\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?\\b)?(?:,?\\s+\\d{4}\\b)?`, 'gi');
+const FIXED = /\b24\s?\/\s?7\b|\b(?:of|sur|out of)\s+5\b|\/\s?5\b|\b7[-\s]?(?:day|days|jours?)\b|\b24\s?(?:h|hours?|heures?)\b/gi;
+// Dates written with a month name, alone or as a day range: "December 1", "8 Dec 2026", "1er décembre 2026",
+// "December 8, 2026", "01-08 Dec", "Dec 1–8, 2026", "du 1 au 8 déc. 2026".
+// English "may" is only a month when the day follows it ("May 4"): "Level 4 may follow" keeps its 4.
+const MONTH = '(?:jan(?:uary)?|janv(?:ier)?|feb(?:ruary)?|f[ée]v(?:r(?:ier)?)?|mar(?:ch|s)?|apr(?:il)?|avr(?:il)?|mai|june?|juin|july?|juil(?:let)?|aug(?:ust)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|oct(?:ober|obre)?|nov(?:ember|embre)?|d[ée]c(?:ember|embre)?)';
+const DAY = '\\d{1,2}(?:st|nd|rd|th|er)?';
+const RANGE = '\\s*(?:-|–|to|au|à)\\s*';
+const WORD_DATE = new RegExp(`(?:\\b${DAY}(?:${RANGE}${DAY})?\\s+${MONTH}\\b|\\b(?:${MONTH}|may)\\b)\\.?(?:\\s+${DAY}\\b(?:${RANGE}${DAY}\\b)?)?(?:,?\\s+\\d{4}\\b)?`, 'gi');
 
 /** Numbers written in a text, ignoring IDs, labels, times, dates, the level scale and the 7-day / 24 h windows. */
 export function numbersInText(text: string): number[] {
-  const stripped = text.replace(ID_TOKEN, ' ').replace(LABEL, ' ').replace(DATE, ' ').replace(WORD_DATE, ' ').replace(TIME, ' ').replace(FIXED, ' ');
+  const stripped = nfc(text).replace(ID_TOKEN, ' ').replace(LABEL, ' ').replace(DATE, ' ').replace(WORD_DATE, ' ').replace(TIME, ' ').replace(FIXED, ' ')
+    .replace(/(\d)\s?[-–]\s?(?=\d)/g, '$1 ');   // "1-8" is a range (1 and 8), not 1 and -8
   return (stripped.match(NUMBER) ?? []).map((s) => Number(s.replace(',', '.'))).filter((n) => Number.isFinite(n));
 }
 
@@ -62,7 +75,12 @@ export function foreignNumber(text: string, allowed: number[]): number | null {
 /** Bracketed IDs in the text that are not in the context. */
 export function unknownRefs(text: string, ids: Set<string>): string[] {
   const out: string[] = [];
-  for (const m of text.matchAll(/\[([^\]]+)\]/g)) for (const id of m[1].split(/[,;]\s*/)) if (id.trim() && !ids.has(id.trim())) out.push(id.trim());
+  for (const m of text.matchAll(/\[([^\]]+)\]/g)) {
+    for (const raw of m[1].split(/[,;]\s*/)) {
+      const id = raw.trim();
+      if (id && !ids.has(id) && ID_LIKE.test(id)) out.push(id);
+    }
+  }
   return out;
 }
 

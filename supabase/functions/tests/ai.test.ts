@@ -177,6 +177,24 @@ describe('WEEKLY_SUMMARY', () => {
     expect(numbersInText('From December 1 to December 8, 2026 and 1er décembre 2026.')).toEqual([]);
     expect(validateAnswer('WEEKLY_SUMMARY', { en: 'No confirmed events from December 1 to December 8, 2026. 7 of 8 sensors online.', fr: 'Aucun evenement du 1er decembre au 8 decembre 2026.', sms_en: 'Fako Watch: quiet week.' }, wctx).ok).toBe(true);
     expect(validateAnswer('WEEKLY_SUMMARY', { en: 'From December 1 to December 8: 12 small tremors.', fr: '12 secousses.', sms_en: '12 tremors.' }, wctx).ok).toBe(false);
+    expect(numbersInText('Fako Watch 01-08 Dec: quiet. Dec 1–8, 2026. Du 1 au 8 déc. 2026. 4 mai, May 4.')).toEqual([]);
+    expect(numbersInText('Level 4 may follow')).toEqual([4]);
+    expect(numbersInText('Monitoring 24/7, 7 days a week.')).toEqual([]);
+    expect(numbersInText('Résumé (1-8 déc.): 0 événement'.normalize('NFD'))).toEqual([0]);   // decomposed accents
+    expect(numbersInText('Stations 3-5 replied; residual -0.2 s')).toEqual([3, 5, -0.2]);
+    const long = 'Fako Watch week: no confirmed event, sensors are being checked. Keep water, a torch and your emergency contacts ready. Follow official Civil Protection messages only.';
+    const w = validateAnswer('WEEKLY_SUMMARY', { en: 'No confirmed event this week.', fr: 'Aucun evenement confirme cette semaine.', sms_en: long }, wctx);
+    expect(w.ok).toBe(true);
+    if (w.ok) { expect(w.value.sms_en.length).toBeLessThanOrEqual(160); expect(w.adjusted).toContain('sms_en_shortened'); }
+    expect(numbersInText('12 tremors from 1 to 8 Dec')).toEqual([12]);
+  });
+  test('bracketed words are not references; bracketed numbers are still checked', () => {
+    const c = ctx();
+    const ok = { answer: 'All [sensors] status is in the context; event [EV-1207-01] is Level 4.', sources: ['EV-1207-01'], confidence_note: 'From the engine.', follow_up_suggestions: [] };
+    expect(validateAnswer('ASK_AI', ok, c).ok).toBe(true);
+    const bad = { ...ok, answer: 'Event [EV-1207-01] was felt by [977] people.' };
+    const r = validateAnswer('ASK_AI', bad, c);
+    expect(r.ok).toBe(false);
   });
 });
 
