@@ -101,8 +101,8 @@ export default function LoginScreen() {
 
         {signInNotice ? <Text style={styles.notice}>{signInNotice}</Text> : null}
         <PrimaryButton label="Continue" onPress={handleSubmit(onSubmit)} loading={submitting} icon={<ArrowRight size={18} color={colors.white} />} style={styles.button} />
-        <Text style={styles.legal}>We will send you a one-time SMS code. Standard rates may apply.</Text>
-        <Text style={styles.legal}>Testing? Demo numbers 6 00 00 00 01 to 05 use the code 123456.</Text>
+        <Text style={styles.legal}>Demo sign-in: no SMS is sent.</Text>
+        <Text style={styles.legal}>Any phone number works with the code 12345678.</Text>
       </View>
 
       <View style={styles.photoWrap} pointerEvents="none">

@@ -2,11 +2,12 @@
 // delivered (received) → opened (screen shown) → stopped (alarm stopped) → acknowledged_safe ("I'm safe").
 // via: the online path that brought it (push | realtime | https); the app sends one "delivered" per path it saw, so
 // the Alerts page shows push / Realtime / HTTPS check counts. Signed-in citizen (Bearer access token; pushToken picks
-// the device), or without a session a known active push token. Statuses only move forward; each timestamp is set once
-// (record_alert_ack). Admins follow alert_deliveries live. Rate-limited per account.
+// the device), or without a session a known active push token (a phone with or without an account). A phone without
+// a session or a registered token is answered { ok: true, recorded: false } so its queue drains. Statuses only move
+// forward; each timestamp is set once (record_alert_ack). Admins follow alert_deliveries live. Rate-limited.
 import { serve, json, readJson, HttpError, bearer } from '../_shared/http.ts';
 import { db, rpc } from '../_shared/db.ts';
-import { citizenFromToken } from '../_shared/mobile/auth.ts';
+import { citizenFromToken, clientKey } from '../_shared/mobile/auth.ts';
 import { rateLimit } from '../_shared/mobile/limits.ts';
 import { fieldErrors, z } from '../_shared/schemas.ts';
 
@@ -24,7 +25,6 @@ serve(async (req) => {
   const b = parsed.data;
   const token = bearer(req);
   const citizen = token ? await citizenFromToken(token, false).catch(() => null) : null;
-  if (!citizen && !b.pushToken) throw new HttpError(401, 'sign_in_required');
 
   // The account (signed in, or the owner of a known push token) and, when known, this phone's device row.
   let userId = citizen?.userId ?? null;
@@ -35,17 +35,12 @@ serve(async (req) => {
     const { data: dev } = await q.maybeSingle();
     if (dev) { deviceId = dev.id; userId = userId ?? dev.user_id; }
   }
-  if (!userId) throw new HttpError(404, 'unknown_device', undefined, 'This phone is not registered for alerts.');
-  await rateLimit('alertAck', userId);
+  if (userId) await rateLimit('alertAck', userId);
+  else await rateLimit('alertAckAnon', await clientKey(req));
+  if (!userId && !deviceId) return json({ ok: true, recorded: false });
 
   const { data: alert } = await db().from('alerts').select('id, expires_at').eq('id', b.alertId).maybeSingle();
   if (!alert || !alert.expires_at) throw new HttpError(404, 'not_found', undefined, 'No such danger alert.');
-  try {
-    const row = await rpc<Record<string, unknown>>('record_alert_ack', { p_alert: b.alertId, p_user: userId, p_device: deviceId, p_status: b.status, p_via: b.via ?? null });
-    return json({ ok: true, status: row?.status ?? b.status });
-  } catch (e) {
-    const m = e instanceof Error ? e.message : String(e);
-    if (/not a recipient/i.test(m)) throw new HttpError(403, 'not_a_recipient', undefined, 'This alert was not sent to this account.');
-    throw e;
-  }
+  const row = await rpc<Record<string, unknown>>('record_alert_ack', { p_alert: b.alertId, p_user: userId, p_device: deviceId, p_status: b.status, p_via: b.via ?? null });
+  return json({ ok: true, recorded: true, status: row?.status ?? b.status });
 });

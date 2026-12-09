@@ -83,6 +83,18 @@ return Component; })());</script>
 <h2 style="margin: 0; font-size: 17px; font-weight: 800">Recommended alerts</h2>
 <span style="font-size: 12px; color: #6B5A50">{{recIntro}}</span>
 </div>
+<div aria-label="Demo alert, always ready" style="border: 2px dashed #3D2E91; border-radius: 16px; padding: 14px 16px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: #F7F3FF">
+<div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 800"><span style="padding: 2px 8px; border-radius: 6px; background: #E8E4FF; color: #3D2E91; font-size: 11px; font-weight: 800; letter-spacing: 0.04em">DEMO · ALWAYS READY</span> Danger alert for every app user</div>
+<div style="font-size: 13px; color: #5E524B; line-height: 1.5">{{demoInfo}}</div>
+<sc-if value="{{demoLast}}"><div style="font-size: 12px; color: #2A1D17; line-height: 1.5">{{demoLast}}</div></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<label style="display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700">Level <select value="{{demoLevel}}" onChange="{{onDemoLevel}}" style="min-height: 38px; border: 1px solid #E3D6CB; border-radius: 10px; padding: 0 8px; font-family: inherit; font-size: 13px"><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+<sc-if value="{{demoCanClear}}"><button type="button" onClick="{{demoClear}}" disabled="{{busy}}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: #1E6B34; color: #FFFFFF; font-size: 13px; font-weight: 800">Send all clear</button></sc-if>
+<button type="button" onClick="{{demoSend}}" disabled="{{busy}}" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: #8E1B12; color: #FFFFFF; font-size: 14px; font-weight: 800">Send to all app users</button>
+</div>
+</div>
 <sc-if value="{{noRecs}}"><div style="font-size: 14px; color: #5E524B; padding: 10px 12px; border-radius: 12px; background: #FBF6F1">{{noRecsText}}</div></sc-if>
 <sc-for list="{{recs}}" as="r">
 <article aria-label="{{r.aria}}" style="border: 2px solid #8E1B12; border-radius: 16px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; background: #FFFBF8">
@@ -376,7 +388,7 @@ class Component extends DCLogic {
     super(props);
     this.state = { rule: null, draft: null, alerts: [], outbox: [], events: [], zones: [], subscribers: [], eventId: new URLSearchParams(location.search).get('event'),
       lang: 'en', level: 3, sel: null, edits: {}, cch: new Set(['inapp', 'push']), busy: false, error: null, role: '', testResult: '',
-      recs: [], recError: null, recEdits: {}, recLang: {}, cfg: {} };
+      recs: [], recError: null, recEdits: {}, recLang: {}, cfg: {}, demoLevel: 4, demoTargets: null };
     // smsAlertsEnabled decides whether the SMS boxes can be ticked (the server checks it again).
     A.config().then((cfg) => this.setState({ cfg: cfg || {} })).catch(() => {});
     // Push statuses (push_queue) are not streamed: while an online alert is active, refresh its stats every 10 s.
@@ -389,11 +401,14 @@ class Component extends DCLogic {
   }
   async load() {
     try {
-      const [a, events, recs] = await Promise.all([
+      const [a, events, recs, demoTargets] = await Promise.all([
         A.rpc('get_alerts', { p_limit: 60 }),
         A.rpc('get_events', { p_from: new Date(Date.now() - 7 * 86400e3).toISOString(), p_to: new Date(Date.now() + 3600e3).toISOString(), p_status: null, p_limit: 60 }),
-        A.rpc('get_recommendations', { p_limit: 20 }).catch((e) => ({ error: e.message }))
+        A.rpc('get_recommendations', { p_limit: 20 }).catch((e) => ({ error: e.message })),
+        // Demo alert audience: every app account (zones 'all') and every registered phone.
+        A.rpc('count_danger_targets', { p_zones: ['all'], p_exercise: false }).catch(() => null)
       ]);
+      this.setState({ demoTargets });
       const usable = events.filter((e) => e.status !== 'noise' && e.status !== 'rejected');
       const eventId = this.state.eventId && usable.some((e) => e.id === this.state.eventId) ? this.state.eventId : (usable.find((e) => e.status === 'confirmed') || usable[0] || {}).id || null;
       const rule = a.rule;
@@ -576,7 +591,20 @@ class Component extends DCLogic {
         cancel: () => this.allClear(al.id, (r.eventCode || 'Danger alert') + ' · Level ' + r.level, !!r.isExercise)
       };
     });
+    // "Demo alert", always ready: [EXERCISE] danger alert to every signed-in app user, online only (no SMS).
+    const dt = s.demoTargets;
+    const lastDemo = s.alerts.find((a) => a.demo && a.online) || null;
+    const audience = dt ? dt.accounts + ' app account(s) in-app (Realtime + HTTPS check) and ' + dt.devices + ' phone(s) by push' : 'every app account';
     return {
+      demoLevel: String(s.demoLevel), onDemoLevel: (e) => this.setState({ demoLevel: Number(e.target.value) }),
+      demoInfo: 'Sends a DEMO danger alert (labelled [EXERCISE], EXERCISE banner) online to ' + audience + '. Phones with the app open show the red screen and the siren within seconds. No SMS.',
+      demoLast: lastDemo ? 'Last demo alert ' + A.time(lastDemo.createdAt) + (lastDemo.cancelledAt ? ' (all clear sent)' : '') + (lastDemo.deliveries ? ' · ' + channelStats(lastDemo.deliveries) : '') : '',
+      demoCanClear: dangerActive(lastDemo),
+      demoClear: () => this.allClear(lastDemo.id, 'Demo alert · Level ' + lastDemo.level, true),
+      demoSend: () => {
+        if (!confirm('Send a DEMO danger alert (Level ' + s.demoLevel + ') to ALL app users?\n\nOnline only: ' + audience + '. Labelled [EXERCISE]. No SMS.\nExpires after 2 hours; use "Send all clear" to stop it.')) return;
+        this.run((r) => 'Demo alert sent online: ' + ((r && r.push && r.push.devices) || 0) + ' phone(s) by push + in-app for every app user', () => A.fn('send-alert', { demo: { level: s.demoLevel } }));
+      },
       recIntro: (mode === 'automatic' ? 'Mode: automatic by rules' : 'Mode: AI-recommended · a person sends') + ' · the engine computes every number; the AI explains it',
       recs: pend.map(card), noRecs: pend.length === 0,
       noRecsText: s.recError ? 'Recommendations are not available: ' + s.recError

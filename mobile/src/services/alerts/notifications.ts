@@ -137,8 +137,8 @@ function easProjectId(): string | undefined {
 }
 
 /**
- * Sends this phone's Expo push token to `register-device` (docs/mobile-api.md §3.5). Call after every
- * sign-in. Skipped, with the reason, where remote push cannot work: Expo Go on Android (removed in
+ * Sends this phone's Expo push token to `register-device` (docs/mobile-api.md §3.5). Call at start when signed
+ * out and after every sign-in. Skipped, with the reason, where remote push cannot work: Expo Go on Android (removed in
  * SDK 53), no EAS projectId in app.json, or notifications not allowed. Never throws.
  */
 export async function registerPushDeviceAsync(language: Language, neighbourhood?: ZoneId): Promise<PushRegistration> {
@@ -147,7 +147,7 @@ export async function registerPushDeviceAsync(language: Language, neighbourhood?
     return { status: 'skipped', reason };
   };
   if (!supported) return skip('not a phone');
-  if (!getBackendSession()) return skip('not signed in');
+  // Signed in or not: a phone without an account is registered too and receives every danger alert.
   if (Platform.OS === 'android' && isRunningInExpoGo()) return skip('Expo Go on Android cannot receive remote push; use a development build');
   const projectId = easProjectId();
   if (!projectId) return skip('no EAS projectId in app.json (run `npx eas-cli init` once)');
@@ -158,7 +158,6 @@ export async function registerPushDeviceAsync(language: Language, neighbourhood?
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
     await callFunction('register-device', {
       method: 'POST',
-      requireAuth: true,
       body: {
         pushToken: token,
         provider: 'expo',

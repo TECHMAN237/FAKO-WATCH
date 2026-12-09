@@ -28,6 +28,8 @@
     // the app's HTTPS check), alert-cancel (staff), evaluate-recommendation (internal or staff). Each checks its caller.
     "alert-ack": { "verify_jwt": false },
     "alerts-active": { "verify_jwt": false },
+    // Demo sign-in for the app: any number + the shared code (no session yet, so no JWT to verify).
+    "phone-sign-in": { "verify_jwt": false },
     "alert-cancel": { "verify_jwt": false },
     "evaluate-recommendation": { "verify_jwt": false },
     "explain-event": { "verify_jwt": false },

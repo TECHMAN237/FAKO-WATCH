@@ -52,9 +52,11 @@ export function OtpInput({ length = 6, value, onChange, error = false, autoFocus
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  // Boxes share the width (6 or 8 digits fit a small phone), at most 48 wide.
+  row: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   box: {
-    width: 48,
+    flex: 1,
+    maxWidth: 48,
     height: 58,
     borderRadius: radius.md,
     borderWidth: 1.5,

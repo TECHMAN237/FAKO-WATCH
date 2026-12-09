@@ -16,7 +16,8 @@ import { sendSms, smsAlertsEnabled } from '../_shared/smsadapter.ts';
 import { appFanOut } from '../_shared/appfanout.ts';
 import { sendExerciseAlert } from '../_shared/exercise.ts';
 import { fieldErrors, z } from '../_shared/schemas.ts';
-import { deliverAlertOnline, sendComposed, sendRecommendation } from '../_shared/recommend.ts';
+import { deliverAlertOnline, sendComposed, sendDemoBroadcast, sendRecommendation } from '../_shared/recommend.ts';
+import { rateLimit } from '../_shared/mobile/limits.ts';
 
 type Recipient = { id: string; phone: string; phone_masked: string; language: string; role: string; test_number: boolean };
 
@@ -39,8 +40,18 @@ const Compose = z.object({
   }).strict(),
 }).strict();
 
+const Demo = z.object({ demo: z.object({ level: z.number().int().min(3).max(5).default(4) }).strict() }).strict();
+
 serve(async (req) => {
-  const b = (await readJson(req) ?? {}) as { alertId?: string; recommendationId?: string; compose?: unknown };
+  const b = (await readJson(req) ?? {}) as { alertId?: string; recommendationId?: string; compose?: unknown; demo?: unknown };
+  // Alerts page "Demo alert": [EXERCISE] danger alert to every signed-in app user, online only.
+  if (b.demo !== undefined) {
+    const staff = await requireUser(req, ['admin', 'analyst']);
+    const parsed = Demo.safeParse(b);
+    if (!parsed.success) throw new HttpError(400, 'validation_failed', fieldErrors(parsed.error));
+    await rateLimit('demoBroadcast', staff.id);
+    return json(await sendDemoBroadcast(parsed.data.demo.level, { id: staff.id, email: staff.email, role: staff.role }), 201);
+  }
   if (typeof b.recommendationId === 'string') {
     const staff = await requireUser(req, ['admin', 'analyst']);
     const parsed = SendRecommendation.safeParse(b);

@@ -212,13 +212,13 @@ async function queuedAckCount(): Promise<number> {
 export type CheckReason = 'start' | 'resume' | 'reconnect' | 'interval' | 'manual';
 
 /**
- * HTTPS check: asks alerts-active for this account's active danger alerts (not answered "I'm safe" yet) and the
- * recent "all clear"s. Covers a lost push and a dropped Realtime link. Signed-in only. Never throws.
+ * HTTPS check: asks alerts-active for the active danger alerts (minus the ones this account answered "I'm safe" to)
+ * and the recent "all clear"s. Covers a lost push and a dropped Realtime link. Works signed in or not (every phone
+ * receives every alert). Never throws.
  */
 export async function checkActiveDangerAlerts(reason: CheckReason): Promise<number> {
   try {
-    if (!(await getAccessToken())) return 0;
-    const json = await callFunction<unknown>('alerts-active', { method: 'GET', query: { reason }, timeoutMs: 12_000, requireAuth: true });
+    const json = await callFunction<unknown>('alerts-active', { method: 'GET', query: { reason }, timeoutMs: 12_000 });
     const { alerts, cancelled } = parseActiveDangerAlerts(json, new Date().toISOString());
     for (const id of cancelled) await handleDangerCancel(id);
     let shown = 0;
@@ -251,10 +251,11 @@ function realtimeClient(): DangerRealtime {
 }
 
 /**
- * Mount once in the root navigator. While the app is in the foreground and signed in: Supabase Realtime on
+ * Mount once in the root navigator. While the app is in the foreground, signed in or not: Supabase Realtime on
  * active_alerts (the alert shows within a second or two of "Send alert"), plus the HTTPS check at start, on resume,
- * after a reconnect (`reconnectCount` changes) and every 30 s. Queued acknowledgements are retried every 30 s and
- * after a reconnect. In the background the socket is closed; the push wakes the app.
+ * after a reconnect (`reconnectCount` changes) and every 30 s. A sign-in or sign-out reconnects the socket with the
+ * right identity. Queued acknowledgements are retried every 30 s and after a reconnect. In the background the socket
+ * is closed; the push wakes the app.
  */
 export function useDangerAlertOnline(enabled: boolean, signedIn: boolean, reconnectCount: number): void {
   const appActive = useRef(AppState.currentState === 'active');
@@ -276,11 +277,12 @@ export function useDangerAlertOnline(enabled: boolean, signedIn: boolean, reconn
   const firstReconnect = useRef(true);
   useEffect(() => {
     if (firstReconnect.current) { firstReconnect.current = false; return; }
-    if (enabled && signedIn && appActive.current) void checkActiveDangerAlerts('reconnect');
-  }, [enabled, signedIn, reconnectCount]);
+    if (enabled && appActive.current) void checkActiveDangerAlerts('reconnect');
+  }, [enabled, reconnectCount]);
 
+  // Runs for every phone; re-runs on sign-in / sign-out so the socket rejoins with the right identity.
   useEffect(() => {
-    if (!enabled || !signedIn) return;
+    if (!enabled) return;
     const rt = realtimeClient();
     if (appActive.current) {
       rt.start();

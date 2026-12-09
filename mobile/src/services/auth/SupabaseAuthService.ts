@@ -1,11 +1,16 @@
-import { ApiError, BackendSession, authRequest, getBackendSession, sessionFromAuthResponse, setBackendSession } from '@/services/backend/session';
+import { ApiError, BackendSession, authRequest, callFunction, getBackendSession, sessionFromAuthResponse, setBackendSession } from '@/services/backend/session';
 import { fetchProfile, profileToUser } from '@/services/profile/ProfileService';
 import { User } from '@/types/models';
 import { AuthError, AuthService, AuthSession, VerificationHandle } from './AuthService';
 
-/** Demo numbers configured on the project: no SMS, fixed code 123456 (docs/mobile-api.md §2). */
+/** Demo numbers configured on the project (docs/mobile-api.md §2). */
 const DEMO_NUMBER = /^\+2376000000(0[1-5])$/;
-const RESEND_AFTER_S = 60;
+/**
+ * Hackathon demo sign-in: ANY phone number with this shared code, no SMS (Edge Function `phone-sign-in`).
+ * Staff numbers are refused by the server.
+ */
+export const DEMO_SIGN_IN_CODE_LENGTH = 8;
+const RESEND_AFTER_S = 0;
 
 export function isDemoNumber(phone: string): boolean {
   return DEMO_NUMBER.test(phone);
@@ -77,25 +82,20 @@ function basicUser(s: BackendSession): User {
 export class SupabaseAuthService implements AuthService {
   readonly providerName = 'supabase';
 
-  devHintFor(phoneNumber: string): string | undefined {
-    if (isDemoNumber(phoneNumber)) return 'Demo number: the code is 123456.';
-    return 'Codes go through a test SMS gateway during the hackathon and may not reach this phone. To test, use a demo number (+237 600 000 001 to 005) with the code 123456.';
+  devHintFor(_phoneNumber: string): string | undefined {
+    return 'Demo sign-in: any phone number works with the code 12345678.';
   }
 
+  /** Demo sign-in: no SMS is sent; the next screen takes the shared code. */
   async sendVerificationCode(phoneNumber: string): Promise<VerificationHandle> {
     if (!/^\+\d{8,15}$/.test(phoneNumber)) throw new AuthError('invalid_phone', 'Enter a valid phone number.');
-    try {
-      await authRequest('/otp', { phone: phoneNumber, channel: 'sms' });
-    } catch (error) {
-      throw toAuthError(error, 'Could not send the code. Try again.');
-    }
     return { verificationId: phoneNumber, phoneNumber, resendAfterSeconds: RESEND_AFTER_S };
   }
 
   async confirmVerificationCode(verificationId: string, code: string): Promise<{ session: AuthSession; user: User }> {
     let session: BackendSession;
     try {
-      const body = await authRequest('/verify', { type: 'sms', phone: verificationId, token: code });
+      const body = await callFunction<unknown>('phone-sign-in', { method: 'POST', body: { phone: verificationId, code }, timeoutMs: 20_000 });
       session = sessionFromAuthResponse(body, verificationId);
     } catch (error) {
       throw toAuthError(error, 'Verification failed. Try again.');

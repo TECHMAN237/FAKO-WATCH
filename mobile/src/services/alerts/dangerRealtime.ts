@@ -1,7 +1,7 @@
 /**
  * Supabase Realtime for danger alerts, over a secure WebSocket (wss://, TLS): postgres_changes (INSERT / UPDATE) on
- * public.active_alerts. Row Level Security decides which rows this account receives (its zones; exercises only for
- * test accounts), with the user's access token sent in the join. No dependency: the global WebSocket of React
+ * public.active_alerts. Every phone receives every row (signed in: the user's access token in the join; signed out:
+ * anon through the publishable key; RLS allows both). No dependency: the global WebSocket of React
  * Native (also browsers and Bun), and no React Native import, so scripts can run it under bun.
  *
  * Protocol: Phoenix channels v1 (JSON objects): phx_join with { config: { postgres_changes: [...] }, access_token },
@@ -24,7 +24,7 @@ export interface DangerRealtimeOptions {
   url: string;
   /** The publishable (anon) key: the socket's apikey. */
   apiKey: string;
-  /** The signed-in user's access token (RLS). Null when signed out. */
+  /** The signed-in user's access token. Null when signed out: the channel then joins as anon. */
   getToken: () => Promise<string | null>;
   onRow: (row: ActiveAlertRow, event: 'INSERT' | 'UPDATE') => void;
   onStatus?: (status: RealtimeStatus, detail?: string) => void;
@@ -39,8 +39,11 @@ export function realtimeSocketUrl(httpUrl: string, apiKey: string): string {
   return `${httpUrl.replace(/^http/, 'ws').replace(/\/+$/, '')}/realtime/v1/websocket?apikey=${encodeURIComponent(apiKey)}&vsn=1.0.0`;
 }
 
-/** The join message: INSERT (new alert) and UPDATE ("all clear") of active_alerts, with the user's token. */
-export function joinMessage(ref: string, token: string) {
+/**
+ * The join message: INSERT (new alert) and UPDATE ("all clear") of active_alerts, with the user's token. Without a
+ * session (null) the channel joins as anon through the socket's apikey: every phone receives every danger alert.
+ */
+export function joinMessage(ref: string, token: string | null) {
   return {
     topic: REALTIME_TOPIC, event: 'phx_join', ref, join_ref: ref,
     payload: {
@@ -51,7 +54,7 @@ export function joinMessage(ref: string, token: string) {
           { event: 'UPDATE', schema: 'public', table: 'active_alerts' },
         ],
       },
-      access_token: token,
+      ...(token ? { access_token: token } : {}),
     },
   };
 }
@@ -129,9 +132,9 @@ export class DangerRealtime {
 
   private async connect(): Promise<void> {
     if (!this.running) return;
+    // No session: join as anon (the publishable key), RLS lets every phone read active_alerts.
     const token = await this.o.getToken().catch(() => null);
     if (!this.running) return;
-    if (!token) { this.scheduleRetry(); return; }
     const WS = this.o.WebSocketImpl ?? WebSocket;
     this.o.onStatus?.('connecting');
     let ws: WebSocket;

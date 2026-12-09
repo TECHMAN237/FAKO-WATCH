@@ -19,6 +19,10 @@ admin Alerts page, and how to test it. Languages: English and French.
   `send-alert` 0.9 s warm; "I'm safe" visible to the admin about 1 s after the tap.
 - Demo: admin → Monitor → Trigger simulation (about 100 s) → Alerts → Confirm event → Send exercise alert; the phone
   with the app open (signed in with a demo number) shows the red screen and the siren → Stop alarm → I'm safe.
+- Quick demo without a simulation: Alerts → **Demo alert (always ready)** → **Send to all app users**. It reaches every
+  signed-in app account (zones `all`, Realtime + HTTPS check + push), labelled [EXERCISE], no SMS; "Send all clear"
+  stops it. Monitor: **Update AI analysis** re-runs the AI on the current event; **Clear data** (admin) deletes all
+  simulated and test data (real data is kept) so a new collection starts clean.
 
 ## What the user sees
 

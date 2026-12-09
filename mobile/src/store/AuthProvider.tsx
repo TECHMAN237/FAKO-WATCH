@@ -11,6 +11,15 @@ import { User } from '@/types/models';
 
 export type AuthStatus = 'loading' | 'onboarding' | 'signed_out' | 'signed_in';
 
+/** The phone's language (en or fr) for a device registered without an account. */
+function deviceLanguage(): 'en' | 'fr' {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 /** Fields of the profile edited in the app. `photoUri` is a local file picked by the user. */
 export type ProfileUpdate = Partial<Pick<User, 'fullName' | 'zoneId' | 'locationLabel' | 'language' | 'alertSubscriptions' | 'photoUri'>> & {
   photoMimeType?: string | null;
@@ -139,13 +148,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [auth, clearLocalSession, saveUser]);
 
-  // After sign-in or restore: register this phone for push (skipped where push cannot work).
+  // Register this phone for push (skipped where push cannot work): after sign-in or restore with the account, and
+  // when signed out without one — every phone receives every danger alert.
   const userId = user?.id;
   const userLanguage = user?.language;
   const userZone = user?.zoneId;
   useEffect(() => {
-    if (status !== 'signed_in' || !userId || !getBackendSession()) return;
-    void registerPushDeviceAsync(userLanguage ?? 'en', userZone);
+    if (status === 'signed_in') {
+      if (!userId || !getBackendSession()) return;
+      void registerPushDeviceAsync(userLanguage ?? 'en', userZone);
+    } else if (status === 'signed_out') {
+      void registerPushDeviceAsync(deviceLanguage());
+    }
   }, [status, userId, userLanguage, userZone]);
 
   const completeOnboarding = useCallback(async () => {

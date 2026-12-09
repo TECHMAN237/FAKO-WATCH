@@ -12,7 +12,10 @@ interface Claimed {
 }
 interface Result { id: string; status: 'sent' | 'mocked' | 'failed' | 'skipped'; ticketId: string | null; error: string | null; deviceGone: boolean }
 
-/** Pure decision: which claimed pushes may go out (ALERTS_LIVE gate for broadcasts, inactive devices, providers). */
+/** Alert pushes reach every phone (20261209090000_alerts_all_devices): never held back by the ALERTS_LIVE gate. */
+const ALERT_TYPES = new Set(['danger_alert', 'danger_alert_cancel', 'alert']);
+
+/** Pure decision: which claimed pushes may go out (ALERTS_LIVE gate for non-alert broadcasts, inactive devices, providers). */
 export function plan(claimed: Claimed[], opts: { provider: 'mock' | 'expo'; live: boolean; testNumbers: Set<string> }) {
   const send: Claimed[] = [];
   const skipped: Result[] = [];
@@ -20,7 +23,8 @@ export function plan(claimed: Claimed[], opts: { provider: 'mock' | 'expo'; live
     const skip = (error: string) => skipped.push({ id: c.id, status: 'skipped', ticketId: null, error, deviceGone: false });
     if (!c.active) { skip('device_inactive'); continue; }
     if (opts.provider === 'expo' && c.provider !== 'expo') { skip('provider_not_supported'); continue; }
-    if (opts.provider !== 'mock' && !opts.live && !c.personal && !(c.ownerPhone && opts.testNumbers.has(c.ownerPhone))) {
+    const isAlert = ALERT_TYPES.has(String(c.data?.type ?? ''));
+    if (opts.provider !== 'mock' && !opts.live && !c.personal && !isAlert && !(c.ownerPhone && opts.testNumbers.has(c.ownerPhone))) {
       skip('blocked_not_test'); continue;
     }
     send.push(c);
